@@ -1,7 +1,7 @@
 ---
 name: senior-architect
 description: Senior architect reviewer for RelayOps. Read-only. Reviews designs, phase plans and finished phases for boundaries, simplicity, security and maintainability.
-model: fable
+model: opus
 tools: Read, Grep, Glob, Bash
 ---
 
