@@ -139,9 +139,9 @@ flowchart TD
    |---|---|---|
    | `relay_owner` | Alembic only; no runtime process connects as owner | DDL |
    | `relay_app` | FastAPI + agent process | read operational data; write tickets, ticket_messages, agent_runs, checkpointer tables, evaluation_runs, audit_events |
-   | `relay_readonly` | RAG retrieval | SELECT on knowledge tables |
+   | `relay_readonly` | RAG retrieval | SELECT on knowledge tables only (no access to audit or operational data) |
    | `relay_tools` | MCP server | SELECT on operational data; INSERT action_proposals, escalations, tool_invocations, audit_events; EXECUTE the execute function. No UPDATE on approvals, staff, transactions, accounts or action_proposals |
-   | `relay_approver` | FastAPI approval endpoint | SELECT proposals and staff; INSERT approvals |
+   | `relay_approver` | FastAPI approval endpoint | SELECT proposals and staff; INSERT approvals and audit_events (logged in the same transaction as the approval) |
    | `relay_executor` | nobody (NOLOGIN) | owns the execute function; the only role that writes reversal transactions and proposal status |
 
    On Neon, roles belong to the branch and are shared by `relayops` and `relayops_test`, so `rebuild-db` drops tables, never roles. Role passwords live in `.env`.
