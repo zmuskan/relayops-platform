@@ -1,0 +1,41 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# ML / data artefacts (kept outside the repo, but guard anyway)
+mlruns/
+mlartifacts/
+*.pt
+*.bin
+*.safetensors
+*.joblib
+*.pkl
+data/raw/
+data/cache/
+.cache/
+
+# Node / frontend
+node_modules/
+apps/web/dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
