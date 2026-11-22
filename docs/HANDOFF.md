@@ -3,8 +3,10 @@
 Read this first when resuming. Updated after every task.
 
 ## Current
-- Phase: 0/1 — architect review (Opus) applied to design; owner answered 3 questions (manual reversal after 2 business days, card unblock = approval + KYC, CLINC150 for OOD).
-- Next step: user approves design → write Phase 1 plan (`superpowers:writing-plans`). Phase 1 migration must include roles `relay_app` and `relay_executor` (NOLOGIN) per design §6.
+- Phase 1 in progress on branch `phase-1`. Plan: `docs/superpowers/plans/2026-11-22-phase1-scaffolding.md`.
+- Ledger: Task 1 complete. Next: Task 2 (`tasks.py`, Codex).
+- Ruling: per-task review by lead (not a reviewer subagent per task) — CLAUDE.md + token budget — cost if wrong: defects found later at phase-end QA/architect review.
+- Ruling: `docs/` excluded from ruff (ruff 0.15+ formats Markdown code blocks) — cost if wrong: none.
 
 ## Done
 - 2026-11-22: Design doc `docs/superpowers/specs/2026-11-22-relayops-design.md`.
