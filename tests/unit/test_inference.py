@@ -9,7 +9,7 @@ from relayops.ml import inference
 from relayops.ml.artifact import ArtifactError, ModelMetadata, write_metadata
 from relayops.ml.inference import IntentClassifier, Prediction, load_intent_classifier
 
-LABELS = ["failed_transfer", "card_arrival", "age_limit", "refund_not_showing_up"]
+LABELS = ["failed_transfer", "card_arrival", "age_limit", "Refund_not_showing_up"]
 
 
 class FakeModel:
@@ -109,3 +109,37 @@ def test_build_app_follows_selected_pointer(
 
 def test_load_intent_classifier_none_when_no_model(tmp_path: Path) -> None:
     assert load_intent_classifier(MLSettings(models_dir=tmp_path, _env_file=None)) is None
+
+
+def _write(tmp_path: Path, labels: list[str]) -> Path:
+    meta = _meta(0.5)
+    write_metadata(tmp_path, ModelMetadata(**{**meta.__dict__, "labels": labels}))
+    return tmp_path
+
+
+def test_load_refuses_labels_outside_the_intent_mapping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(inference.LOADERS, "fake_kind", lambda _d: FakeModel([1, 0, 0, 0]))
+
+    with pytest.raises(ArtifactError, match="unknown intent labels"):
+        IntentClassifier.load(_write(tmp_path, [*LABELS[:3], "bogus_label"]))
+
+
+def test_load_refuses_logit_width_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(inference.LOADERS, "fake_kind", lambda _d: FakeModel([1, 0, 0]))
+
+    with pytest.raises(ArtifactError, match="outputs 3 scores"):
+        IntentClassifier.load(_write(tmp_path, LABELS))
+
+
+def test_unreadable_model_files_leave_api_without_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(_d: Path) -> FakeModel:
+        raise OSError("weights missing")
+
+    monkeypatch.setitem(inference.LOADERS, "fake_kind", broken)
+    settings = MLSettings(intent_model_dir=_write(tmp_path, LABELS))
+
+    assert load_intent_classifier(settings) is None

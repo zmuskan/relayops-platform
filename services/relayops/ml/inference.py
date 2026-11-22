@@ -58,7 +58,17 @@ class IntentClassifier:
         loader = LOADERS.get(metadata.model_kind)
         if loader is None:
             raise ArtifactError(f"unknown model_kind {metadata.model_kind!r} in {model_dir}")
-        return cls(loader(model_dir), metadata)
+        unknown = sorted(set(metadata.labels) - set(INTENT_WORKFLOWS))
+        if unknown:
+            raise ArtifactError(f"{model_dir}: unknown intent labels {unknown[:5]}")
+        model = loader(model_dir)
+        width = model.logits(["health check"]).shape[1]  # fail at load, not at first request
+        if width != len(metadata.labels):
+            raise ArtifactError(
+                f"{model_dir}: model outputs {width} scores but metadata lists "
+                f"{len(metadata.labels)} labels"
+            )
+        return cls(model, metadata)
 
     def predict(self, text: str) -> Prediction:
         logits = self.model.logits([text])
@@ -77,6 +87,7 @@ def load_intent_classifier(settings: MLSettings) -> IntentClassifier | None:
     try:
         model_dir = settings.intent_model_dir or selected_model_dir(settings.models_dir / "intent")
         return IntentClassifier.load(model_dir)
-    except ArtifactError as exc:
+    except (ArtifactError, OSError, ValueError) as exc:
+        # The API must still start (model "not_loaded") when files are missing or corrupt.
         logger.warning("intent model not loaded: %s", exc)
         return None

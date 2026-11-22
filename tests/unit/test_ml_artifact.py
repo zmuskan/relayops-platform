@@ -1,3 +1,5 @@
+import json
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -67,3 +69,30 @@ def test_cannot_select_incomplete_model(tmp_path: Path) -> None:
 def test_missing_pointer_raises(tmp_path: Path) -> None:
     with pytest.raises(ArtifactError, match="selected.json"):
         selected_model_dir(tmp_path)
+
+
+@pytest.mark.parametrize("name", ["../outside", "..", "a/b", r"a\b", r"C:\x", ""])
+def test_selected_pointer_must_be_a_plain_child_name(tmp_path: Path, name: str) -> None:
+    (tmp_path / "selected.json").write_text(json.dumps({"model_dir": name}), encoding="utf-8")
+
+    with pytest.raises(ArtifactError, match="plain directory name"):
+        selected_model_dir(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("temperature", 0.0),
+        ("temperature", float("nan")),
+        ("threshold", 1.5),
+        ("threshold", -0.1),
+        ("labels", []),
+        ("labels", ["a", "a"]),
+    ],
+)
+def test_metadata_values_are_validated(tmp_path: Path, field: str, value: object) -> None:
+    raw = {**asdict(metadata()), field: value}
+    (tmp_path / "metadata.json").write_text(json.dumps(raw), encoding="utf-8")
+
+    with pytest.raises(ArtifactError):
+        read_metadata(tmp_path)
