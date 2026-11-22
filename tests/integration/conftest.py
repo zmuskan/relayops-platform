@@ -1,0 +1,61 @@
+"""Fixtures for tests against the Neon TEST database only (never dev).
+
+Once per session: ensure roles, then rebuild the schema with Alembic (downgrade base,
+upgrade head), so every run starts from the migrations, not from leftover state.
+"""
+
+import subprocess
+import sys
+from collections.abc import Callable, Iterator
+
+import pytest
+from sqlalchemy import Engine
+
+from relayops.core.config import Settings, load_settings, role_url
+from relayops.db.engine import create_engine_for
+from relayops.db.roles import ensure_roles, passwords_from, psycopg_url
+
+
+@pytest.fixture(scope="session")
+def settings() -> Settings:
+    return load_settings()
+
+
+@pytest.fixture(scope="session")
+def test_owner_url(settings: Settings) -> str:
+    assert settings.test_owner_database_url is not None
+    return psycopg_url(settings.test_owner_database_url.get_secret_value())
+
+
+def run_alembic(*args: str) -> None:
+    subprocess.run([sys.executable, "-m", "alembic", "-x", "target=test", *args], check=True)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_test_db(settings: Settings, test_owner_url: str) -> None:
+    ensure_roles(test_owner_url, passwords_from(settings))
+    run_alembic("downgrade", "base")
+    run_alembic("upgrade", "head")
+
+
+@pytest.fixture(scope="session")
+def owner_engine(test_owner_url: str) -> Iterator[Engine]:
+    engine = create_engine_for(test_owner_url)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def role_engine(settings: Settings, test_owner_url: str) -> Iterator[Callable[[str], Engine]]:
+    """Factory: an engine logged in as the given runtime role on the test database."""
+    passwords = passwords_from(settings)
+    engines: dict[str, Engine] = {}
+
+    def make(role: str) -> Engine:
+        if role not in engines:
+            engines[role] = create_engine_for(role_url(test_owner_url, role, passwords[role]))
+        return engines[role]
+
+    yield make
+    for engine in engines.values():
+        engine.dispose()
