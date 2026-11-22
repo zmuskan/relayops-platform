@@ -36,7 +36,6 @@ def run_migrations_online() -> None:
 
 if context.is_offline_mode():
     raise SystemExit(
-        "Offline (--sql) migrations are disabled. "
-        "Run: python tasks.py migrate --target dev|test"
+        "Offline (--sql) migrations are disabled. Run: python tasks.py migrate --target dev|test"
     )
 run_migrations_online()
