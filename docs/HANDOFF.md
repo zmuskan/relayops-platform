@@ -4,7 +4,9 @@ Read this first when resuming. Updated after every task.
 
 ## Current
 - Phase 1 APPROVED, merged to master. Phase 2 plan APPROVED (docs/superpowers/plans/2026-11-22-phase2-data.md); executing on branch `phase-2`.
-- Ledger P2: ALL TASKS + review fixes complete, awaiting owner approval. 309 tests, check ~5.7 min. Golden: dataset 2736ab1c…, db c65a2796… (dev + test). Migration 0004 adds reversal + ticket-owner triggers. Policy constants in relayops.core.policy. Owner calls: mapping approved as drafted; card scenario reason wrong_pin_attempts.
+- Phase 2 APPROVED, merged to master (3ca2221).
+- Phase 3 plan APPROVED (docs/superpowers/plans/2026-11-22-phase3-ml.md), branch `phase-3`. Ledger P3: Task 1 complete (torch 2.14.1+cu126 on Windows / 2.15.0+cpu on Linux via explicit uv indexes; MLSettings; train-intent, gpu-check, test --model; check excludes slow+model; ADR 0009). Next: Task 2 datasets (junior) + Codex handwritten OOD file.
+- Note: MLflow prints an 'agent hint' on import; silenced via MLFLOW_DISABLE_AGENT_HINT=1 (tasks.py + relayops.ml.configure_environment).
 - Final state: 156 tests pass (incl. integration on Neon); ruff/mypy clean; demo + probe reports in `reports/phase1/`.
 - Review gate done: functional QA all PASS; adversarial QA nothing broke; architect BLOCKING items fixed (empty .env values, test-DB guard) + should-fixes (column-limited audit INSERT via migration 0002, P0001 asserts, demo owner trigger steps, URL helpers in db/engine.py, tasks.py cwd anchoring + `api` command, CI --locked). Low items parked in docs/backlog.md (P1-R01..R05).
 - Rulings: per-task review by lead; docs/ excluded from ruff; never commit unless `python tasks.py check` exit code is 0.

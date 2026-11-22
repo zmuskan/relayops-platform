@@ -15,6 +15,31 @@ dependencies = [
     "pgvector>=0.5.1",
     "tzdata>=2026.6",
     "pyarrow>=26.0.1",
+    "torch>=2.14.1",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "numpy>=2.5.5",
+    "joblib>=1.6.0",
+    "sentence-transformers>=6.3.0",
+    "transformers>=5.24.0",
+    "mlflow>=3.18.0",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+# CUDA build on Windows (GTX 1650 dev machine); CPU build on Linux so CI stays small.
+torch = [
+    { index = "pytorch-cu126", marker = "sys_platform == 'win32'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
 ]
 
 [dependency-groups]
@@ -52,7 +77,11 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: needs the Neon test database"]
+markers = [
+    "integration: needs the Neon test database",
+    "model: needs a trained model artifact (python tasks.py test --model)",
+    "slow: downloads or trains; run explicitly",
+]
 
 [[tool.mypy.overrides]]
 module = ["pyarrow", "pyarrow.*"]

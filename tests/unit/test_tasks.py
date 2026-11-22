@@ -14,14 +14,17 @@ def test_check_runs_format_check_lint_typecheck_then_tests() -> None:
         ["uv", "run", "ruff", "format", "--check", "."],
         ["uv", "run", "ruff", "check", "."],
         ["uv", "run", "mypy"],
-        ["uv", "run", "pytest"],
+        ["uv", "run", "pytest", "-m", "not slow and not model"],
     ]
 
 
 def test_unit_flag_excludes_integration() -> None:
     args = tasks.build_parser().parse_args(["test", "--unit"])
 
-    assert args_marker(tasks.plan_commands(args)[0]) == ["-m", "not integration"]
+    assert args_marker(tasks.plan_commands(args)[0]) == [
+        "-m",
+        "not integration and not slow and not model",
+    ]
 
 
 def args_marker(command: list[str]) -> list[str]:
@@ -70,7 +73,7 @@ def test_commands_are_lists_not_shell_strings() -> None:
             assert isinstance(command, list)
             for part in command:
                 assert isinstance(part, str)
-                assert " " not in part or part == "not integration"
+                assert " " not in part or part.startswith("not ")  # pytest marker expressions
 
 
 def test_env_sets_external_venv_when_unset() -> None:
@@ -168,3 +171,40 @@ def test_main_runs_commands_from_repo_root(monkeypatch: pytest.MonkeyPatch) -> N
 
     assert tasks.main(["lint"]) == 0
     assert calls[0]["cwd"] == tasks.ROOT
+
+
+def test_build_env_sets_hf_home_outside_repo() -> None:
+    env = tasks.build_env({})
+
+    assert env["HF_HOME"] == str(Path.home() / ".relayops" / "hf")
+    assert env["MLFLOW_DISABLE_AGENT_HINT"] == "1"
+
+
+def test_build_env_keeps_existing_hf_home() -> None:
+    assert tasks.build_env({"HF_HOME": "X"})["HF_HOME"] == "X"
+
+
+def test_train_intent_command() -> None:
+    plain = tasks.plan_commands(tasks.build_parser().parse_args(["train-intent"]))
+    quick = tasks.plan_commands(tasks.build_parser().parse_args(["train-intent", "--quick"]))
+
+    assert plain == [["uv", "run", "python", "-m", "relayops.ml.experiment"]]
+    assert quick == [["uv", "run", "python", "-m", "relayops.ml.experiment", "--quick"]]
+
+
+def test_gpu_check_command() -> None:
+    args = tasks.build_parser().parse_args(["gpu-check"])
+
+    assert tasks.plan_commands(args) == [["uv", "run", "python", "-m", "relayops.ml.gpu_check"]]
+
+
+def test_test_model_flag() -> None:
+    args = tasks.build_parser().parse_args(["test", "--model"])
+
+    assert tasks.plan_commands(args) == [["uv", "run", "pytest", "-m", "model"]]
+
+
+def test_check_excludes_slow_and_model() -> None:
+    commands = tasks.plan_commands(tasks.build_parser().parse_args(["check"]))
+
+    assert commands[-1] == ["uv", "run", "pytest", "-m", "not slow and not model"]

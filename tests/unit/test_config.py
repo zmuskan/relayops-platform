@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.engine import make_url
 
-from relayops.core.config import ConfigError, Settings, load_settings, role_url
+from relayops.core.config import ConfigError, Settings, load_ml_settings, load_settings, role_url
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -77,3 +77,21 @@ def test_env_example_lists_every_settings_field() -> None:
 
     for name in Settings.model_fields:
         assert f"RELAYOPS_{name.upper()}=" in text
+
+
+def test_ml_settings_need_no_db_secrets(tmp_path: Path) -> None:
+    env_file = _write_env(tmp_path, "RELAYOPS_OWNER_DATABASE_URL=\n")
+
+    settings = load_ml_settings(env_file)
+
+    assert settings.models_dir == Path.home() / ".relayops" / "models"
+
+
+def test_ml_paths_default_under_home(tmp_path: Path) -> None:
+    s = load_ml_settings(_write_env(tmp_path, ""))
+    home = Path.home() / ".relayops"
+
+    assert s.hf_home == home / "hf"
+    assert s.mlflow_artifacts_dir == home / "mlartifacts"
+    assert s.mlflow_tracking_uri == f"sqlite:///{(home / 'mlflow.db').as_posix()}"
+    assert s.intent_model_dir is None

@@ -7,7 +7,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
 ENV_PREFIX = "RELAYOPS_"
-DEFAULT_DATA_DIR = Path.home() / ".relayops" / "data"
+RELAYOPS_HOME = Path.home() / ".relayops"  # heavy files live here, outside OneDrive
+DEFAULT_DATA_DIR = RELAYOPS_HOME / "data"
 
 
 class ConfigError(Exception):
@@ -40,6 +41,20 @@ class DataSettings(BaseSettings):
 
 def load_data_settings(env_file: str | None = ".env") -> DataSettings:
     return DataSettings(_env_file=env_file)
+
+
+class MLSettings(DataSettings):
+    """Paths for training and serving models; like DataSettings, needs no DB secrets."""
+
+    models_dir: Path = RELAYOPS_HOME / "models"
+    hf_home: Path = RELAYOPS_HOME / "hf"
+    mlflow_tracking_uri: str = f"sqlite:///{(RELAYOPS_HOME / 'mlflow.db').as_posix()}"
+    mlflow_artifacts_dir: Path = RELAYOPS_HOME / "mlartifacts"
+    intent_model_dir: Path | None = None  # overrides models_dir/intent/selected.json
+
+
+def load_ml_settings(env_file: str | None = ".env") -> MLSettings:
+    return MLSettings(_env_file=env_file)
 
 
 def load_settings(env_file: str | None = ".env") -> Settings:

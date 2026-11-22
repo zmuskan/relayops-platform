@@ -10,6 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
+# Training smoke tests and model-dependent tests are opt-in (see pyproject markers).
+DEFAULT_TEST_MARKERS = "not slow and not model"
+
 PASSWORD_KEYS = (
     "RELAYOPS_RELAY_APP_PASSWORD",
     "RELAYOPS_RELAY_READONLY_PASSWORD",
@@ -33,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
         "demo",
         "api",
         "data-download",
+        "gpu-check",
     ):
         commands.add_parser(name)
 
@@ -40,6 +44,10 @@ def build_parser() -> argparse.ArgumentParser:
     test_flags = test_parser.add_mutually_exclusive_group()
     test_flags.add_argument("--unit", action="store_true")
     test_flags.add_argument("--integration", action="store_true")
+    test_flags.add_argument("--model", action="store_true")
+
+    train_parser = commands.add_parser("train-intent")
+    train_parser.add_argument("--quick", action="store_true")
 
     for name in ("db-roles", "migrate"):
         target_parser = commands.add_parser(name)
@@ -66,16 +74,20 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
     if command == "test":
         planned = ["uv", "run", "pytest"]
         if args.unit:
-            planned.extend(["-m", "not integration"])
+            planned.extend(["-m", "not integration and not slow and not model"])
         elif args.integration:
             planned.extend(["-m", "integration"])
+        elif args.model:
+            planned.extend(["-m", "model"])
+        else:
+            planned.extend(["-m", DEFAULT_TEST_MARKERS])
         return [planned]
     if command == "check":
         return [
             ["uv", "run", "ruff", "format", "--check", "."],
             ["uv", "run", "ruff", "check", "."],
             ["uv", "run", "mypy"],
-            ["uv", "run", "pytest"],
+            ["uv", "run", "pytest", "-m", DEFAULT_TEST_MARKERS],
         ]
     if command == "db-roles":
         return [["uv", "run", "python", "-m", "relayops.db.roles", "--target", args.target]]
@@ -86,6 +98,13 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         if args.yes:
             planned.append("--yes")
         return [planned]
+    if command == "train-intent":
+        return [
+            ["uv", "run", "python", "-m", "relayops.ml.experiment"]
+            + (["--quick"] if args.quick else [])
+        ]
+    if command == "gpu-check":
+        return [["uv", "run", "python", "-m", "relayops.ml.gpu_check"]]
     if command == "db-check":
         return [["uv", "run", "python", "-m", "relayops.db.check"]]
     if command == "api":
@@ -102,6 +121,8 @@ def build_env(base: dict[str, str]) -> dict[str, str]:
     env = base.copy()
     if "UV_PROJECT_ENVIRONMENT" not in env:
         env["UV_PROJECT_ENVIRONMENT"] = str(Path.home() / ".relayops" / "venv")
+    env.setdefault("HF_HOME", str(Path.home() / ".relayops" / "hf"))
+    env.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
     # The uv installer puts uv here; shells opened before the install don't have it on PATH.
     uv_dir = str(Path.home() / ".local" / "bin")
     env["PATH"] = os.pathsep.join([uv_dir, env.get("PATH", "")])
