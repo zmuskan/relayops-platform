@@ -1,10 +1,19 @@
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
 
+from relayops.core.config import load_data_settings
 from relayops.data import banking77
-from relayops.data.banking77 import DatasetIntegrityError, download, render_report, validate
+from relayops.data.banking77 import (
+    DatasetIntegrityError,
+    check_labels_match_committed,
+    download,
+    fetch_label_names,
+    render_report,
+    validate,
+)
 
 LABELS = ["card_arrival", "lost_or_stolen_card"]
 
@@ -99,3 +108,56 @@ def test_render_report_mentions_revision_and_licence() -> None:
 
     assert banking77.REVISION in text
     assert "CC BY 4.0" in text
+
+
+def label_body(names: object) -> bytes:
+    info = {"dataset_info": {"default": {"features": {"label": {"names": names}}}}}
+    return json.dumps(info).encode()
+
+
+def test_fetch_label_names_accepts_77_unique_names() -> None:
+    names = [f"label_{i}" for i in range(77)]
+
+    assert fetch_label_names(lambda _url: label_body(names)) == names
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        ["only_one"],
+        [f"label_{i}" for i in range(76)] + ["label_0"],
+        [f"label_{i}" for i in range(76)] + [""],
+        [f"label_{i}" for i in range(76)] + [5],
+    ],
+)
+def test_fetch_label_names_rejects_bad_responses(names: list[object]) -> None:
+    with pytest.raises(DatasetIntegrityError):
+        fetch_label_names(lambda _url: label_body(names))
+
+
+def test_check_labels_match_committed_raises_on_mismatch(tmp_path: Path) -> None:
+    committed = tmp_path / "banking77_labels.json"
+    committed.write_text(json.dumps(["a", "b"]), encoding="utf-8")
+
+    with pytest.raises(DatasetIntegrityError):
+        check_labels_match_committed(["a", "c"], committed)
+
+
+def test_check_labels_match_committed_allows_missing_or_equal(tmp_path: Path) -> None:
+    committed = tmp_path / "banking77_labels.json"
+
+    check_labels_match_committed(["a"], committed)  # nothing committed yet
+    committed.write_text(json.dumps(["a"]), encoding="utf-8")
+    check_labels_match_committed(["a"], committed)
+
+
+def test_data_dir_resolves_without_database_urls(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for key in ("OWNER_DATABASE_URL", "RELAY_APP_PASSWORD"):
+        monkeypatch.delenv(f"RELAYOPS_{key}", raising=False)
+    monkeypatch.setenv("RELAYOPS_DATA_DIR", str(tmp_path))
+
+    settings = load_data_settings(env_file=None)
+
+    assert settings.data_dir == tmp_path

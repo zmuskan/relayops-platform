@@ -3,7 +3,8 @@
 Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); everything else lands in Phase 2 (operational + knowledge tables) and Phase 5–6 (proposals, approvals, runs).
 
 Conventions:
-- Primary keys: `bigint GENERATED ALWAYS AS IDENTITY` unless an external code is the natural key (noted).
+- Primary keys: `bigint GENERATED ALWAYS AS IDENTITY` unless an external code is the natural key (noted). Identity columns are GENERATED ALWAYS; fixtures load explicit ids via COPY (verified on PG18).
+- Migration 0004 adds DB triggers: a reversal credit on `transactions` must reference a failed or reversed debit on the same account with the same amount; `tickets.transaction_id` must belong to the ticket's customer.
 - Money: `bigint` **paise**, `CHECK (amount_paise > 0)`. Never floats.
 - Time: `timestamptz`, stored UTC. Business-day logic uses IST (design §8).
 - Status columns are `text` with a `CHECK (status IN (...))` list; transitions enforced in code and integrity tests.
@@ -41,7 +42,7 @@ erDiagram
 
 **accounts** — `id` PK · `customer_id → customers NOT NULL` · `account_number text UNIQUE NOT NULL` (displayed masked to last 4) · `account_type text NOT NULL CHECK IN ('savings','current')` · `status text NOT NULL CHECK IN ('active','frozen','closed')` · `opening_balance_paise bigint NOT NULL CHECK (>= 0)` · `opened_at timestamptz NOT NULL`. Balance is **derived**: opening + Σ posted credits − Σ posted debits (posted = `posted_at IS NOT NULL`; design §7).
 
-**cards** — `id` PK · `account_id → accounts NOT NULL` · `last4 char(4) NOT NULL` · `status text NOT NULL CHECK IN ('active','blocked','expired','replaced')` · `blocked_reason text NULL` · `issued_at timestamptz NOT NULL`.
+**cards** — `id` PK · `account_id → accounts NOT NULL` · `last4 text NOT NULL CHECK (last4 ~ '^[0-9]{4}$')` · `status text NOT NULL CHECK IN ('active','blocked','expired','replaced')` · `blocked_reason text NULL` · `issued_at timestamptz NOT NULL`.
 
 **transactions** — `id` PK · `account_id → accounts NOT NULL` · `direction text NOT NULL CHECK IN ('debit','credit')` · `amount_paise bigint NOT NULL CHECK (> 0)` · `rail text NOT NULL CHECK IN ('UPI','IMPS','NEFT','CARD')` · `status text NOT NULL CHECK IN ('initiated','pending','completed','failed','reversed')` · `reference text UNIQUE NOT NULL` (UTR-like) · `counterparty text NOT NULL` · `merchant text NULL` (card/UPI merchant; duplicate-charge rule) · `reverses_transaction_id → transactions NULL UNIQUE` (a reversal credit points at the original; UNIQUE ⇒ at most one reversal per original) · `posted_at timestamptz NULL` · `created_at timestamptz NOT NULL` · `updated_at timestamptz NOT NULL`.
 - `CHECK (reverses_transaction_id IS NULL OR direction = 'credit')`.

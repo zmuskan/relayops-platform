@@ -1,20 +1,18 @@
 """Loader and checksum against the real test database."""
 
-import time
-
 import pytest
 from sqlalchemy import Engine, text
 
 from relayops.data.fixtures import build_population
 from relayops.data.intent_workflows import INTENT_WORKFLOWS
-from relayops.data.load import db_checksum, load_dataset
-from relayops.data.rebuild import rebuild_test_database
+from relayops.data.load import db_checksum
 from relayops.data.scenarios import add_scenarios
 from relayops.db import tables
+from tests.integration.conftest import SessionDatabase
 
 pytestmark = pytest.mark.integration
 
-GOLDEN_DB_CHECKSUM = "e0caba0795ec5309c929410fe6662ae8d3fb17a225a05dd4913e60262e647dda"
+GOLDEN_DB_CHECKSUM = "c65a2796db96bd2d16c065eac76070cd8387ef1b83f03589b162363866969b74"
 LOAD_BUDGET_SECONDS = 30.0
 
 
@@ -46,13 +44,6 @@ def test_db_checksum_matches_golden(owner_engine: Engine) -> None:
     assert db_checksum(owner_engine) == GOLDEN_DB_CHECKSUM
 
 
-def test_rebuild_reproduces_session_checksum(owner_engine: Engine) -> None:
-    before = db_checksum(owner_engine)
-    rebuild_test_database()
-
-    assert db_checksum(owner_engine) == before
-
-
 def test_identity_continues_after_load(owner_engine: Engine) -> None:
     with owner_engine.connect() as conn:
         top = conn.execute(text("SELECT max(id) FROM staff")).scalar_one()
@@ -67,14 +58,6 @@ def test_identity_continues_after_load(owner_engine: Engine) -> None:
     assert new_id == top + 1
 
 
-def test_load_within_budget(owner_engine: Engine) -> None:
-    ds = add_scenarios(build_population())
-    with owner_engine.connect() as conn:
-        conn.execute(text("TRUNCATE " + ", ".join(t.name for t in reversed(tables.PHASE2_TABLES))))
-        conn.commit()
-
-    started = time.monotonic()
-    load_dataset(owner_engine, ds)
-    elapsed = time.monotonic() - started
-
-    assert elapsed < LOAD_BUDGET_SECONDS
+def test_load_within_budget(session_db: SessionDatabase) -> None:
+    """The session setup timed the full load on Neon."""
+    assert session_db.load_seconds < LOAD_BUDGET_SECONDS

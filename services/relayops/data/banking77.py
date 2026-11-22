@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
-from relayops.core.config import load_settings
+from relayops.core.config import load_data_settings
 
 REVISION = "1846984189f2bc0ac51c6fc3a600fa9e1714e0c6"
 URL_TEMPLATE = (
@@ -27,10 +27,12 @@ EXPECTED_SHA256 = {
 LICENCE = "CC BY 4.0"
 REPORT_DIR = Path(__file__).resolve().parents[3] / "reports" / "phase2"
 HTTP_TIMEOUT_SECONDS = 60
+LABEL_COUNT = 77
+LABELS_FILE = REPORT_DIR / "banking77_labels.json"
 
 
-class DatasetIntegrityError(Exception):
-    """Downloaded data does not match the pinned SHA-256."""
+class DatasetIntegrityError(ValueError):
+    """Downloaded data does not match what was pinned or committed."""
 
 
 @dataclass(frozen=True)
@@ -81,8 +83,22 @@ def download(dest: Path, fetch: Callable[[str], bytes] = http_get) -> dict[str, 
 def fetch_label_names(fetch: Callable[[str], bytes] = http_get) -> list[str]:
     """The 77 intent names, in label-id order."""
     info = json.loads(fetch(LABELS_URL))
-    names: list[str] = info["dataset_info"]["default"]["features"]["label"]["names"]
-    return names
+    names = info["dataset_info"]["default"]["features"]["label"]["names"]
+    valid = (
+        isinstance(names, list)
+        and len(names) == LABEL_COUNT
+        and all(isinstance(n, str) and n.strip() for n in names)
+        and len(set(names)) == LABEL_COUNT
+    )
+    if not valid:
+        raise DatasetIntegrityError(f"label names must be {LABEL_COUNT} unique non-empty strings")
+    return list(names)
+
+
+def check_labels_match_committed(labels: list[str], path: Path = LABELS_FILE) -> None:
+    """The label endpoint is not pinned, so compare with the committed copy if there is one."""
+    if path.exists() and json.loads(path.read_text(encoding="utf-8")) != labels:
+        raise DatasetIntegrityError(f"downloaded labels differ from committed {path.name}")
 
 
 def load_split(path: Path) -> list[tuple[str, int]]:
@@ -163,7 +179,7 @@ def render_report(r: ValidationReport) -> str:
 
 def main() -> None:
     """Download, validate, write both report files, print a 3-line summary."""
-    settings = load_settings()
+    settings = load_data_settings()
     paths = download(settings.data_dir / "banking77")
     labels = fetch_label_names()
     train = load_split(paths["train"])
@@ -174,10 +190,9 @@ def main() -> None:
         downloaded_on=datetime.now(UTC).date().isoformat(),
     )
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    check_labels_match_committed(labels)
     (REPORT_DIR / "banking77_validation.md").write_text(render_report(report), encoding="utf-8")
-    (REPORT_DIR / "banking77_labels.json").write_text(
-        json.dumps(labels, indent=2) + "\n", encoding="utf-8"
-    )
+    LABELS_FILE.write_text(json.dumps(labels, indent=2) + "\n", encoding="utf-8")
     print(f"rows: train {report.train_rows}, test {report.test_rows}, labels {report.label_count}")
     print(f"empty texts: {report.empty_texts}, train dups: {report.train_duplicates}")
     print(f"test dups: {report.test_duplicates}, cross-split dups: {report.cross_split_duplicates}")

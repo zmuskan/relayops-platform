@@ -4,7 +4,7 @@ Read this first when resuming. Updated after every task.
 
 ## Current
 - Phase 1 APPROVED, merged to master. Phase 2 plan APPROVED (docs/superpowers/plans/2026-11-22-phase2-data.md); executing on branch `phase-2`.
-- Ledger P2: Tasks 1-8 complete (latest: integrity suite). 256 tests, check ~7.5 min. Mapping approved as drafted. Dev rebuilt (checksum e0caba07…, audit kept). Next: Task 9 review gate.
+- Ledger P2: ALL TASKS + review fixes complete, awaiting owner approval. 309 tests, check ~5.7 min. Golden: dataset 2736ab1c…, db c65a2796… (dev + test). Migration 0004 adds reversal + ticket-owner triggers. Policy constants in relayops.core.policy. Owner calls: mapping approved as drafted; card scenario reason wrong_pin_attempts.
 - Final state: 156 tests pass (incl. integration on Neon); ruff/mypy clean; demo + probe reports in `reports/phase1/`.
 - Review gate done: functional QA all PASS; adversarial QA nothing broke; architect BLOCKING items fixed (empty .env values, test-DB guard) + should-fixes (column-limited audit INSERT via migration 0002, P0001 asserts, demo owner trigger steps, URL helpers in db/engine.py, tasks.py cwd anchoring + `api` command, CI --locked). Low items parked in docs/backlog.md (P1-R01..R05).
 - Rulings: per-task review by lead; docs/ excluded from ruff; never commit unless `python tasks.py check` exit code is 0.

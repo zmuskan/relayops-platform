@@ -70,3 +70,5 @@ Items below reflect the phase deliverables and acceptance in the [design specifi
 - [ ] **P1-R04** `DatabaseUnavailable(str(exc))` may hold the host; never log it verbatim.
 - [ ] **P1-R05** Replace httpx in Starlette TestClient when the deprecation becomes an error.
 - [ ] **P2-N01** BANKING77 has 7 texts present in both train and test (reports/phase2/banking77_validation.md). Phase 3: report test metrics both with and without those rows; never drop official test rows silently.
+- [ ] **P2-N02** SLA due dates (first_response_due_at, resolution_due_at) computed with business-hours logic — Phase 6.
+- [ ] **P2-N03** Split fixtures.py dataclasses into data/records.py (readability).

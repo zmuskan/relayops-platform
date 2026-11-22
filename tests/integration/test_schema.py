@@ -4,13 +4,14 @@ Write tests run inside a transaction that is always rolled back, so they never c
 the shared fixture data loaded for the session.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import Connection, Engine, Table, text
 from sqlalchemy.exc import DBAPIError
 
 from relayops.db.tables import PHASE2_TABLES
+from tests.integration.conftest import SessionDatabase
 
 pytestmark = pytest.mark.integration
 
@@ -161,23 +162,6 @@ def test_embedding_dimension_is_384(owner_engine: Engine) -> None:
     assert type_name == "vector(384)"
 
 
-def test_migration_round_trip(owner_engine: Engine, run_alembic_cmd: Callable[..., None]) -> None:
-    """Downgrade to 0002 and back must leave the same columns."""
-
-    def snapshot() -> list[tuple[str, str, str]]:
-        with owner_engine.connect() as conn:
-            return [
-                tuple(row)
-                for row in conn.execute(
-                    text(
-                        "SELECT table_name, column_name, data_type FROM information_schema.columns "
-                        "WHERE table_schema = 'public' ORDER BY 1, 2"
-                    )
-                )
-            ]
-
-    before = snapshot()
-    run_alembic_cmd("downgrade", "0002")
-    run_alembic_cmd("upgrade", "head")
-
-    assert snapshot() == before
+def test_migration_round_trip(session_db: SessionDatabase) -> None:
+    """Downgrade to 0002 and back (done once in the session setup) leaves the same columns."""
+    assert session_db.schema_after_round_trip == session_db.schema_before_round_trip

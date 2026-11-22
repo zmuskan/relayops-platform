@@ -1,20 +1,23 @@
 """Fixtures for tests against the Neon TEST database only (never dev).
 
-Once per session: ensure roles, then rebuild the schema with Alembic (downgrade base,
-upgrade head), so every run starts from the migrations, not from leftover state.
+Once per session, holding an advisory lock so concurrent runs can't interleave:
+ensure roles → downgrade base → upgrade head → round trip to 0002 and back (schema
+must be unchanged) → load the fixture dataset (timed). Tests that write roll back, so
+every integration test sees the same loaded data regardless of file order.
 """
 
-import subprocess
-import sys
+import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from relayops.core.config import Settings, load_settings, role_url
 from relayops.data.fixtures import build_population
 from relayops.data.load import load_dataset
 from relayops.data.scenarios import add_scenarios
+from relayops.db import migrate
 from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import ensure_roles, passwords_from
 from relayops.db.safety import unsafe_test_database_reason
@@ -31,29 +34,47 @@ def test_owner_url(settings: Settings) -> str:
     return psycopg_url(settings.test_owner_database_url.get_secret_value())
 
 
-def run_alembic(*args: str) -> None:
-    subprocess.run([sys.executable, "-m", "alembic", "-x", "target=test", *args], check=True)
+@dataclass(frozen=True)
+class SessionDatabase:
+    """What the session setup observed, for tests to assert on."""
+
+    schema_before_round_trip: list[tuple[str, str, str]]
+    schema_after_round_trip: list[tuple[str, str, str]]
+    load_seconds: float
 
 
-@pytest.fixture(scope="session")
-def run_alembic_cmd() -> Callable[..., None]:
-    """Run an Alembic command against the TEST database."""
-    return run_alembic
+def schema_snapshot(engine: Engine) -> list[tuple[str, str, str]]:
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT table_name, column_name, data_type FROM information_schema.columns "
+                "WHERE table_schema = 'public' ORDER BY 1, 2"
+            )
+        )
+        return [(str(a), str(b), str(c)) for a, b, c in rows]
 
 
 @pytest.fixture(scope="session", autouse=True)
-def migrated_test_db(settings: Settings, test_owner_url: str) -> None:
+def session_db(settings: Settings, test_owner_url: str) -> Iterator[SessionDatabase]:
     unsafe = unsafe_test_database_reason(
         settings.owner_database_url.get_secret_value(), test_owner_url
     )
     if unsafe is not None:
         pytest.exit(f"Refusing to rebuild the test database: {unsafe}", returncode=2)
-    ensure_roles(test_owner_url, passwords_from(settings))
-    run_alembic("downgrade", "base")
-    run_alembic("upgrade", "head")
     engine = create_engine_for(test_owner_url)
     try:
-        load_dataset(engine, add_scenarios(build_population()))
+        with migrate.test_database_lock(engine):
+            ensure_roles(test_owner_url, passwords_from(settings))
+            migrate.downgrade("test", "base")
+            migrate.upgrade("test")
+            before = schema_snapshot(engine)
+            migrate.downgrade("test", "0002")
+            migrate.upgrade("test")
+            after = schema_snapshot(engine)
+            started = time.monotonic()
+            load_dataset(engine, add_scenarios(build_population()))
+            observed = SessionDatabase(before, after, time.monotonic() - started)
+            yield observed
     finally:
         engine.dispose()
 

@@ -137,11 +137,17 @@ class _Builder:
         at: datetime,
         prior_for: Transaction | None = None,
     ) -> Ticket:
-        """A prior contact (linked, awaiting_customer) or the current open ticket."""
+        """A prior contact (linked, awaiting_customer) or the current open ticket.
+
+        Codes are fixed (TKT-<customer number>-<n>) so evaluations can name tickets
+        independently of how many background tickets the population has.
+        """
         ticket_id = self._next(self.ds.tickets, self.tickets)
+        customer_code = next(c.customer_code for c in self.customers if c.id == account.customer_id)
+        sequence = 1 + sum(1 for t in self.tickets if t.customer_id == account.customer_id)
         ticket = Ticket(
             id=ticket_id,
-            ticket_code=f"TKT-{ticket_id:05d}",
+            ticket_code=f"TKT-{customer_code.removeprefix('CUST-')}-{sequence}",
             customer_id=account.customer_id,
             transaction_id=prior_for.id if prior_for else None,
             subject=subject,
@@ -277,7 +283,7 @@ def _duplicate_charge(b: _Builder) -> None:
 
 def _card_blocked(b: _Builder) -> None:
     acct = b.customer("CUST-9006", "Arjun Pillai")
-    b.card(acct, status="blocked", reason="suspected_fraud_check")
+    b.card(acct, status="blocked", reason="wrong_pin_attempts")
     b.ticket(acct, "Card not working", "My card stopped working today.", ist(2026, 11, 20, 8, 30))
 
 

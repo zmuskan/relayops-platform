@@ -11,7 +11,7 @@ from relayops.data import fixtures
 from relayops.data.fixtures import FIXTURE_NOW, Dataset, build_population, dataset_checksum
 from relayops.db import tables
 
-GOLDEN_CHECKSUM = "0de50182e9cdb02bf7bae85090fa0314c9c6d82200d3ed3b027fb75cab428600"
+GOLDEN_CHECKSUM = "2736ab1cd7fe36b2d50d2a40c857177b237f33af44ea0ce74e3e1b656fa14077"
 
 UPI_DAILY_LIMIT_PAISE = 10_000_000
 IMPS_LIMIT_PAISE = 50_000_000
@@ -154,3 +154,37 @@ def test_different_seed_changes_checksum() -> None:
 
 def test_dataset_checksum_matches_golden(ds: Dataset) -> None:
     assert dataset_checksum(ds) == GOLDEN_CHECKSUM
+
+
+def test_ticket_links_only_to_earlier_transactions() -> None:
+    ds = build_population(customers=200)
+    created = {t.id: t.created_at for t in ds.transactions}
+    linked = [t for t in ds.tickets if t.transaction_id is not None]
+
+    assert linked
+    for ticket in linked:
+        assert ticket.transaction_id is not None
+        assert created[ticket.transaction_id] <= ticket.opened_at
+
+
+def test_background_has_no_awaiting_approval_or_ineligible() -> None:
+    ds = build_population(customers=200)
+
+    assert all(t.status != "awaiting_approval" for t in ds.tickets)
+    assert all(d.status != "ineligible" for d in ds.disputes)
+
+
+def test_reversed_rows_are_posted_debits_with_later_credit() -> None:
+    ds = build_population(customers=200)
+    by_id = {t.id: t for t in ds.transactions}
+    credits = [t for t in ds.transactions if t.reverses_transaction_id is not None]
+
+    assert credits
+    for credit in credits:
+        assert credit.reverses_transaction_id is not None
+        original = by_id[credit.reverses_transaction_id]
+        assert (original.direction, original.status) == ("debit", "reversed")
+        assert original.posted_at is not None
+        assert credit.status == "completed" and credit.created_at > original.created_at
+        assert credit.amount_paise == original.amount_paise
+        assert credit.account_id == original.account_id

@@ -11,6 +11,7 @@ from dataclasses import dataclass, fields, replace
 from datetime import UTC, date, datetime, timedelta
 
 from relayops.core.calendar import IST
+from relayops.core.policy import UPI_DAILY_LIMIT_PAISE
 from relayops.data.names import (
     COUNTERPARTIES_UPI_SUFFIX,
     FIRST_NAMES,
@@ -22,7 +23,6 @@ FIXTURE_NOW = datetime(2026, 11, 20, 10, 0, tzinfo=IST)
 FIXTURE_TODAY = FIXTURE_NOW.date()
 FIXTURE_SEED = 20261120
 
-UPI_DAILY_LIMIT_PAISE = 10_000_000  # Rs 1,00,000 per customer per day
 HISTORY_DAYS = 180
 REVERSAL_PAIRS = 30
 DISPUTE_COUNT = 30
@@ -137,16 +137,12 @@ _RAIL_WEIGHTS = (60, 15, 10, 15)
 # Upper bounds in paise; IMPS stays below the Rs 5,00,000 per-transfer limit.
 _MAX_AMOUNT_PAISE = {"UPI": 2_000_000, "IMPS": 5_000_000, "NEFT": 5_000_000, "CARD": 1_500_000}
 _MIN_AMOUNT_PAISE = 10_000
-_TICKET_STATUSES = (
-    "open",
-    "investigating",
-    "awaiting_approval",
-    "awaiting_customer",
-    "escalated",
-    "resolved",
-)
-_TICKET_STATUS_WEIGHTS = (15, 10, 5, 10, 5, 55)
-_DISPUTE_STATUSES = ("open", "eligible", "ineligible", "resolved")
+# No "awaiting_approval": that status needs a pending proposal, and proposals arrive in Phase 5.
+_TICKET_STATUSES = ("open", "investigating", "awaiting_customer", "escalated", "resolved")
+_TICKET_STATUS_WEIGHTS = (15, 10, 15, 5, 55)
+# No "ineligible": background disputes are raised 1-10 days after the payment, always
+# inside the 120-day window (design §8). Ineligibility is covered by a named scenario.
+_DISPUTE_STATUSES = ("open", "eligible", "resolved")
 _SUBJECTS = (
     "Money debited but transfer failed",
     "Payment stuck in pending",
@@ -312,7 +308,12 @@ def _make_base_transactions(rng: random.Random, accounts: tuple[Account, ...]) -
 
 
 def _add_reversals(rng: random.Random, transactions: list[Transaction]) -> None:
-    """Turn some completed debits into reversed ones, each with one reversal credit."""
+    """Model some debits as failed-after-debit transfers that the bank later reversed.
+
+    The final state is what design §7 allows: the original is `reversed` (posted, it left
+    the account) and exactly one completed credit points at it. `failed -> reversed` is
+    the only transition into `reversed`; the intermediate `failed` state isn't stored.
+    """
     cutoff = FIXTURE_NOW - timedelta(days=6)
     eligible = [
         i
@@ -359,27 +360,29 @@ def _fund_accounts(
     return tuple(funded)
 
 
-def _transaction_ids_by_customer(
+def _transactions_by_customer(
     customers: tuple[Customer, ...], accounts: tuple[Account, ...], transactions: list[Transaction]
-) -> dict[int, list[int]]:
+) -> dict[int, list[Transaction]]:
     owner = {a.id: a.customer_id for a in accounts}
-    by_customer: dict[int, list[int]] = {c.id: [] for c in customers}
+    by_customer: dict[int, list[Transaction]] = {c.id: [] for c in customers}
     for t in transactions:
-        by_customer[owner[t.account_id]].append(t.id)
+        by_customer[owner[t.account_id]].append(t)
     return by_customer
 
 
 def _make_tickets(
     rng: random.Random,
     customers: tuple[Customer, ...],
-    txn_ids: dict[int, list[int]],
+    txns: dict[int, list[Transaction]],
     count: int,
 ) -> tuple[Ticket, ...]:
     tickets: list[Ticket] = []
     start = FIXTURE_NOW - timedelta(days=120)
     for tid in range(1, count + 1):
         customer = rng.choice(customers)
-        own = txn_ids[customer.id]
+        opened_at = _random_time(rng, start, FIXTURE_NOW - timedelta(days=6))
+        # A ticket can only be about a transaction that already happened.
+        own = [t.id for t in txns[customer.id] if t.created_at <= opened_at]
         tickets.append(
             Ticket(
                 id=tid,
@@ -390,7 +393,7 @@ def _make_tickets(
                 status=rng.choices(_TICKET_STATUSES, _TICKET_STATUS_WEIGHTS)[0],
                 intent_id=None,
                 intent_confidence=None,
-                opened_at=_random_time(rng, start, FIXTURE_NOW - timedelta(days=6)),
+                opened_at=opened_at,
                 first_response_due_at=None,
                 resolution_due_at=None,
             )
@@ -465,8 +468,8 @@ def build_population(seed: int = FIXTURE_SEED, customers: int = 1000) -> Dataset
     transactions = _make_base_transactions(rng, accounts)
     _add_reversals(rng, transactions)
     funded = _fund_accounts(rng, accounts, transactions)
-    txn_ids = _transaction_ids_by_customer(people, accounts, transactions)
-    tickets = _make_tickets(rng, people, txn_ids, round(customers * TICKETS_PER_CUSTOMER))
+    txns = _transactions_by_customer(people, accounts, transactions)
+    tickets = _make_tickets(rng, people, txns, round(customers * TICKETS_PER_CUSTOMER))
     return Dataset(
         customers=people,
         accounts=funded,

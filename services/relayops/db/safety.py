@@ -15,8 +15,27 @@ def unsafe_test_database_reason(dev_url: str, test_url: str) -> str | None:
     clearly a separate *_test database.
     """
     dev, test = make_url(dev_url), make_url(test_url)
-    if not (test.database or "").endswith("_test"):
-        return f"test database name must end with '_test' (got {test.database!r})"
-    if (dev.host, dev.database) == (test.host, test.database):
+    test_db = _effective_database(test_url)
+    if not test_db.endswith("_test"):
+        return f"test database name must end with '_test' (got {test_db!r})"
+    if (_canonical_host(dev.host), _effective_database(dev_url)) == (
+        _canonical_host(test.host),
+        test_db,
+    ):
         return "test database URL points at the dev database"
     return None
+
+
+def _canonical_host(host: str | None) -> str:
+    """Neon serves the same database on `<endpoint>` and `<endpoint>-pooler`; hosts are
+    case-insensitive and may carry a trailing dot. Compare them in one canonical form."""
+    return (host or "").lower().rstrip(".").replace("-pooler.", ".")
+
+
+def _effective_database(url: str) -> str:
+    """libpq lets `?dbname=` override the path database; honour it like libpq does."""
+    parsed = make_url(url)
+    override = parsed.query.get("dbname")
+    if isinstance(override, tuple):
+        override = override[-1]
+    return (override or parsed.database or "").lower()

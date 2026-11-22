@@ -8,8 +8,9 @@ stable; afterwards each identity sequence is moved past the loaded ids.
 import hashlib
 import json
 from collections.abc import Iterator, Sequence
-from dataclasses import astuple
+from dataclasses import astuple, fields
 from datetime import UTC, datetime
+from typing import Any
 
 import psycopg
 from psycopg import sql
@@ -19,20 +20,13 @@ from relayops.data.fixtures import Dataset
 from relayops.data.intent_workflows import INTENT_WORKFLOWS
 from relayops.db import tables
 
-# Tables a Dataset carries; intents come from INTENT_WORKFLOWS, knowledge stays empty.
-_DATASET_TABLES = (
-    tables.customers,
-    tables.accounts,
-    tables.cards,
-    tables.transactions,
-    tables.tickets,
-    tables.ticket_messages,
-    tables.disputes,
-    tables.staff,
-)
+
+def copy_columns(record_type: type) -> list[str]:
+    """COPY column names in dataclass field order, so values and columns always line up."""
+    return [f.name for f in fields(record_type)]
 
 
-def _intent_rows() -> list[tuple[int, str, str]]:
+def _intent_rows() -> list[tuple[object, ...]]:
     """Intents get ids 1..N in label order, so they are the same on every load."""
     return [
         (i, label, INTENT_WORKFLOWS[label])
@@ -40,22 +34,37 @@ def _intent_rows() -> list[tuple[int, str, str]]:
     ]
 
 
-def _rows_for(table: Table, ds: Dataset) -> Sequence[tuple[object, ...]]:
-    """Rows in id order; dataclass field order equals table column order."""
-    if table is tables.intents:
-        return _intent_rows()
-    records = sorted(getattr(ds, table.name), key=lambda record: record.id)
-    return [astuple(record) for record in records]
+def _records_to_rows(records: Sequence[Any]) -> list[tuple[object, ...]]:
+    """Rows in id order; astuple follows the same field order as copy_columns."""
+    return [astuple(record) for record in sorted(records, key=lambda record: record.id)]
+
+
+def _columns_and_rows(ds: Dataset) -> dict[str, tuple[list[str], list[tuple[object, ...]]]]:
+    """Per table name: (COPY columns, rows). Tables with no rows are absent."""
+    by_table: dict[str, tuple[list[str], list[tuple[object, ...]]]] = {
+        "intents": (["id", "label", "workflow"], _intent_rows())
+    }
+    for table_field in fields(ds):
+        records = getattr(ds, table_field.name)
+        if records:
+            by_table[table_field.name] = (
+                copy_columns(type(records[0])),
+                _records_to_rows(records),
+            )
+    return by_table
 
 
 def _copy_table(
-    cur: psycopg.Cursor[tuple[object, ...]], table: Table, rows: Sequence[object]
+    cur: psycopg.Cursor[tuple[object, ...]],
+    table: Table,
+    columns: list[str],
+    rows: Sequence[tuple[object, ...]],
 ) -> None:
-    columns = sql.SQL(", ").join(sql.Identifier(c.name) for c in table.columns)
-    statement = sql.SQL("COPY {} ({}) FROM STDIN").format(sql.Identifier(table.name), columns)
+    column_list = sql.SQL(", ").join(sql.Identifier(c) for c in columns)
+    statement = sql.SQL("COPY {} ({}) FROM STDIN").format(sql.Identifier(table.name), column_list)
     with cur.copy(statement) as copy:
         for row in rows:
-            copy.write_row(row)  # type: ignore[arg-type]
+            copy.write_row(row)
 
 
 def _advance_identity(cur: psycopg.Cursor[tuple[object, ...]], table: Table) -> None:
@@ -75,13 +84,12 @@ def load_dataset(engine: Engine, ds: Dataset) -> dict[str, int]:
     try:
         conn: psycopg.Connection[tuple[object, ...]] = raw.driver_connection  # type: ignore[assignment]
         with conn.cursor() as cur:
+            by_table = _columns_and_rows(ds)
             for table in tables.PHASE2_TABLES:
-                if table is tables.intents or table in _DATASET_TABLES:
-                    rows = _rows_for(table, ds)
-                    _copy_table(cur, table, rows)
-                    counts[table.name] = len(rows)
-                else:
-                    counts[table.name] = 0
+                columns, rows = by_table.get(table.name, ([], []))
+                if rows:
+                    _copy_table(cur, table, columns, rows)
+                counts[table.name] = len(rows)
                 _advance_identity(cur, table)
         conn.commit()
     finally:

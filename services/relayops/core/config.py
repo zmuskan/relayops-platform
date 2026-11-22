@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
 ENV_PREFIX = "RELAYOPS_"
+DEFAULT_DATA_DIR = Path.home() / ".relayops" / "data"
 
 
 class ConfigError(Exception):
@@ -26,7 +27,19 @@ class Settings(BaseSettings):
     relay_tools_password: SecretStr
     relay_approver_password: SecretStr
     log_level: str = "INFO"
-    data_dir: Path = Path.home() / ".relayops" / "data"
+    data_dir: Path = DEFAULT_DATA_DIR
+
+
+class DataSettings(BaseSettings):
+    """Only what dataset download needs, so it works without any database URL."""
+
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", env_ignore_empty=True)
+
+    data_dir: Path = DEFAULT_DATA_DIR
+
+
+def load_data_settings(env_file: str | None = ".env") -> DataSettings:
+    return DataSettings(_env_file=env_file)
 
 
 def load_settings(env_file: str | None = ".env") -> Settings:
