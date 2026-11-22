@@ -14,7 +14,7 @@ from sqlalchemy import Engine
 from relayops.core.config import Settings, load_settings, role_url
 from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import ensure_roles, passwords_from
-from tests.conftest import unsafe_test_database_reason
+from relayops.db.safety import unsafe_test_database_reason
 
 
 @pytest.fixture(scope="session")
