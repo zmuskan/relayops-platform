@@ -131,17 +131,17 @@ flowchart TD
 3. **Proposals are immutable.** A trigger rejects any UPDATE to a proposal's parameters. Status changes only through the DB functions below.
 4. **No duplicates.** Partial unique index on `action_proposals (transaction_id, action_type)` where status is `pending_approval`, `approved` or `executed`; `UNIQUE (approvals.proposal_id)`. Retries and parallel runs can't create two reversals.
 5. **Approvals only from humans.** Created only by the FastAPI approval endpoint as `relay_approver`. Each approval stores a hash of the proposal's parameters. Staff identity is picked in the UI from the fictional `staff` table: a demo shortcut, documented as such in `docs/security/`.
-6. **Execute is a database function.** `execute_approved_action(proposal_id)` is a Postgres `SECURITY DEFINER` function owned by a no-login role `relay_executor`; `relay_tools` may only EXECUTE it. In one transaction with row locks it checks: an approval exists and says approve; the parameter hash matches; the proposal has not expired (24 h after creation); it is not already executed; amounts ≥ ₹50,000 were approved by a `supervisor`; the customer's KYC is `verified`; and, for reversals, no reversal is already posted for that transaction (an auto-reversal may have landed meanwhile). Effects are INSERTs (a reversal transaction, an audit event) plus the proposal status → `executed`. Already executed → returns the earlier result. The function reads the DB clock (`now()`), an accepted exception to "pass `now` in". Verify that Neon allows `SECURITY DEFINER` functions owned by a non-superuser role.
+6. **Execute is a database function.** `execute_approved_action(proposal_id)` is a Postgres `SECURITY DEFINER` function owned by a no-login role `relay_executor`; `relay_tools` may only EXECUTE it. In one transaction with row locks it checks: an approval exists and says approve; the parameter hash matches; the proposal has not expired (24 h after creation); it is not already executed; amounts ≥ ₹50,000 were approved by a `supervisor`; the customer's KYC is `verified`; and, for reversals, no reversal is already posted for that transaction (an auto-reversal may have landed meanwhile). Effects are INSERTs (a reversal or refund credit, an audit event) plus column-limited UPDATEs (the proposal status; the original transaction `failed → reversed`; the card status for an unblock), all inside DB functions owned by `relay_executor`. Two sibling functions, `record_decision` (the only way an approval is written) and `expire_proposals`, follow the same pattern. Already executed → returns the earlier result. The function reads the DB clock (`now()`), an accepted exception to "pass `now` in". Verify that Neon allows `SECURITY DEFINER` functions owned by a non-superuser role.
 7. **No model SQL.** Parameterised SQLAlchemy Core queries and Pydantic-typed tool inputs only.
 8. **Scoped roles, and who connects as what:**
 
    | Role | Used by | Can |
    |---|---|---|
-   | `relay_owner` | Alembic only; no runtime process connects as owner | DDL |
-   | `relay_app` | FastAPI + agent process | read operational data; write tickets, ticket_messages, agent_runs, checkpointer tables, evaluation_runs, audit_events |
+   | `relay_owner` (Neon: `neondb_owner`) | Alembic only; no runtime process connects as owner | DDL |
+   | `relay_app` | FastAPI + agent process | read operational data; write tickets, ticket_messages, agent_runs, checkpointer tables, evaluation_runs, audit_events, tool_invocations; EXECUTE expire_proposals |
    | `relay_readonly` | RAG retrieval | SELECT on knowledge tables only (no access to audit or operational data) |
-   | `relay_tools` | MCP server | SELECT on operational data; INSERT action_proposals, escalations, tool_invocations, audit_events; EXECUTE the execute function. No UPDATE on approvals, staff, transactions, accounts or action_proposals |
-   | `relay_approver` | FastAPI approval endpoint | SELECT proposals and staff; INSERT approvals and audit_events (logged in the same transaction as the approval) |
+   | `relay_tools` | MCP server | SELECT on operational data; INSERT action_proposals, escalations, audit_events; EXECUTE the execute function. No UPDATE on approvals, staff, transactions, accounts or action_proposals |
+   | `relay_approver` | FastAPI approval endpoint | SELECT proposals, staff, approvals; EXECUTE record_decision; INSERT audit_events |
    | `relay_executor` | nobody (NOLOGIN) | owns the execute function; the only role that writes reversal transactions and proposal status |
 
    On Neon, roles belong to the branch and are shared by `relayops` and `relayops_test`, so `rebuild-db` drops tables, never roles. Role passwords live in `.env`.
@@ -213,6 +213,7 @@ The example ticket's customer has a ₹8,500 UPI transfer stuck as **failed with
 | Manual reversal may be proposed when | debit confirmed, transfer failed, and no reversal 2 business days after the customer's **first contact** about it. The execute function re-checks that no reversal has been posted. |
 | Duplicate charge | same merchant, same amount, within 10 minutes → refund of the duplicate may be proposed |
 | Dispute window | **120 days from the transaction date** (v2, current); v1 said 90 days (superseded, kept to test version handling) |
+| Rejected or expired proposals | never re-proposed automatically; escalated to a human |
 | Proposal expiry | 24 hours after the proposal is created; an expired proposal can't be executed and is escalated |
 | Supervisor approval needed | refunds or reversals ≥ ₹50,000 |
 | Business days | Monday–Friday, excluding a fixed list of fictional bank holidays; all cut-offs in IST (Asia/Kolkata) |

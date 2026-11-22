@@ -58,6 +58,7 @@ Items below reflect the phase deliverables and acceptance in the [design specifi
 
 - [ ] **P1-C01** Track Starlette TestClient warning that httpx is deprecated — acceptance: revisit the replacement.
 - [ ] **P1-C02** Revisit integration suite duration — acceptance: integration suite is currently about 80–90 seconds; reassess if it grows.
-- [ ] **P1-C03** Resolve ERD debit-status question — acceptance: decide which debit statuses count as posted in the Phase 2 plan.
-- [ ] **P1-C04** Confirm API contract choices — acceptance: confirm API contract details in Phase 5.
-- [ ] **P1-C05** Confirm MCP DRAFT CHOICES — acceptance: confirm MCP draft choices in Phase 6.
+- [x] **P1-C03** ERD debit-status question — resolved: `transactions.posted_at` (erd.md).
+- [x] **P1-C04** API contract draft choices — resolved by architect + lead rulings (contracts.md).
+- [x] **P1-C05** MCP draft choices — resolved by architect + lead rulings (mcp-tools.md).
+- [ ] **P1-C06** Verify LangGraph Postgres checkpointer DDL and privileges (it may need DELETE and its own migrations table); copy its DDL into Alembic (Phase 6).

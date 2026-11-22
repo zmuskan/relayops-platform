@@ -1,18 +1,19 @@
 # API contracts
 
-All times are ISO-8601 UTC. Money is integer paise. Fields and constraints not stated by the design are marked **[DRAFT CHOICE: …]** for lead review. `relay_app` is used for all API operations except the decision endpoint, which uses `relay_approver` (§6.8). Agent runs execute as FastAPI background tasks; starting a run returns immediately.
+All times are ISO-8601 UTC. Money is integer paise. `relay_app` is used for all API operations except the decision endpoint, which uses `relay_approver` (§6.8). Agent runs execute as FastAPI background tasks; starting a run returns immediately.
 
 ## Shared conventions
 
-- **[DRAFT CHOICE: IDs are UUID strings; page limits are positive integers.]** The design does not specify identifier or pagination formats.
-- **[DRAFT CHOICE: Error bodies use `{"detail": string}` unless a response shape is given below.]**
+- All IDs are `int` (Postgres `bigint`) except `run_id`, which is a UUID. `staff_id` is an `int`.
+- List endpoints take `limit: int` (1–200, default 50) and `offset: int` (≥ 0, default 0).
+- Error bodies are `{"detail": str}` unless a response shape is given below. Validation errors (422) use the standard FastAPI body.
 - Staff identity is selected from the fictional `staff` table in the UI. This is a demo shortcut; there is no real authentication. Before the UI exists, decisions are made through `/docs`.
 
 ## Endpoints
 
 ### `GET /health`
 
-Purpose: report DB and model readiness. Role: `relay_app`.
+Purpose: report DB readiness. Role: `relay_app`.
 
 Request: none.
 
@@ -21,130 +22,137 @@ Request: none.
 | 200 | `{"status": "ok", "db": "ok"}` |
 | 503 | `{"status": "degraded", "db": "unavailable"}` |
 
-**[DRAFT CHOICE: Model readiness is not represented in the response because the design specifies only these two bodies.]**
+Phase 3 adds `"model": "ok" | "not_loaded"` to both bodies.
 
 ### `POST /classify`
 
 Purpose: classify text and return calibrated confidence, top alternatives, and uncertainty. Role: `relay_app`.
 
-Request model: `text: str` (required; **[DRAFT CHOICE: non-empty after trimming]**).
+Request model: `text: str` (required; non-empty after trimming, at most 2,000 characters).
 
-Response `200`: `intent: str`, `confidence: float`, `top3: list[IntentScore]`, `uncertain: bool`; `IntentScore = {intent: str, confidence: float}`. **[DRAFT CHOICE: numeric confidence range is 0.0–1.0 and `top3` contains up to three entries.]**
+Response `200`: `intent: str`, `confidence: float` (0.0–1.0), `top3: list[IntentScore]` (at most 3 items), `uncertain: bool`; `IntentScore = {intent: str, confidence: float}`.
 
 | Status | Meaning |
 |---|---|
 | 200 | Classification returned |
-| 422 | Invalid request (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 422 | Invalid request |
 
 ### `GET /tickets`
 
 Purpose: list the ticket queue, filterable by status. Role: `relay_app`.
 
-Query: `status: str | None` (optional; **[DRAFT CHOICE: must be a known ticket status]**); **[DRAFT CHOICE: `limit: int = 50`, `offset: int = 0` pagination]**.
+Query: `status: Literal["open","investigating","awaiting_approval","awaiting_customer","escalated","resolved"] | None` (the ticket statuses in `erd.md`); `limit`, `offset` as in the shared conventions.
 
-Response `200`: `tickets: list[TicketSummary]`; **[DRAFT CHOICE: `TicketSummary = {id: UUID, status: str, subject: str, customer_id: UUID, created_at: datetime}`; response envelope chosen because design gives no fields.]**
+Response `200`: `tickets: list[TicketSummary]`; `TicketSummary = {id: int, ticket_code: str, customer_id: int, status: str, subject: str, opened_at: datetime}`.
 
 | Status | Meaning |
 |---|---|
 | 200 | Queue returned |
-| 422 | Invalid query (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 422 | Invalid query |
 
 ### `GET /tickets/{id}`
 
 Purpose: return a ticket, its messages, and runs. Role: `relay_app`.
 
-Path: `id: UUID` (**[DRAFT CHOICE: identifier format]**). Request body: none.
+Path: `id: int`. Request body: none.
 
-Response `200`: `ticket: Ticket`, `messages: list[TicketMessage]`, `runs: list[RunSummary]`. **[DRAFT CHOICE: `Ticket = {id: UUID, customer_id: UUID, status: str, subject: str, created_at: datetime}`; `TicketMessage = {id: UUID, role: str, content: str, created_at: datetime}`; `RunSummary = {run_id: UUID, status: str}`. Design does not specify these fields.]**
+Response `200`: `ticket: Ticket`, `messages: list[TicketMessage]`, `runs: list[RunSummary]`.
+- `Ticket = {id: int, ticket_code: str, customer_id: int, status: str, subject: str, opened_at: datetime}`
+- `TicketMessage = {id: int, sender: str, body: str, sent_at: datetime}`
+- `RunSummary = {run_id: UUID, status: str}`
 
 | Status | Meaning |
 |---|---|
 | 200 | Ticket found |
 | 404 | Ticket not found |
-| 422 | Invalid path (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 422 | Invalid path |
 
 ### `POST /tickets/{id}/runs`
 
 Purpose: start an agent run as a background task. Role: `relay_app`.
 
-Path: `id: UUID` (**[DRAFT CHOICE: identifier format]**). Request: **[DRAFT CHOICE: no body; design specifies no request fields]**.
+Path: `id: int`. Request: no body.
 
-Response `202`: `{run_id: UUID, status: Literal["running"]}` (**[DRAFT CHOICE: 202 and initial `running` status; design says immediate response but omits status code/value]**).
+Response `202`: `{run_id: UUID, status: "running"}`.
 
 | Status | Meaning |
 |---|---|
-| 202 | Run accepted and started in background (**[DRAFT CHOICE: status code]**) |
-| 404 | Ticket not found (**[DRAFT CHOICE: missing-ticket behavior]**) |
-| 422 | Invalid path (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 202 | Run accepted and started in background |
+| 404 | Ticket not found |
+| 409 | The ticket already has a run in `running` or `awaiting_approval` |
+| 422 | Invalid path |
 
 ### `GET /runs/{run_id}`
 
 Purpose: poll run state, timeline (steps, tool calls, chunks), and response. Role: `relay_app`.
 
-Path: `run_id: UUID` (**[DRAFT CHOICE: identifier format]**). Request body: none.
+Path: `run_id: UUID`. Request body: none.
 
-Response `200`: `run_id: UUID`, `status: Literal["running", "awaiting_approval", "completed", "escalated", "failed"]`, `timeline: list[TimelineEvent]`, `response: str | None`. **[DRAFT CHOICE: TimelineEvent fields `{type: str, timestamp: datetime, detail: dict[str, Any]}`; response nullable until available.]**
+Response `200`: `run_id: UUID`, `status: Literal["running", "awaiting_approval", "completed", "escalated", "failed"]`, `timeline: list[TimelineEvent]`, `response: str | None` (null until available), `proposal_id: int | None`, `citations: list[Citation]`, `failure_reason: str | None`.
+- `TimelineEvent = {kind: "node" | "tool" | "chunk" | "approval", at: datetime, detail: dict[str, Any]}`
+- `Citation = {source_id: str, version: int, section: str}`
 
 | Status | Meaning |
 |---|---|
 | 200 | Run found |
 | 404 | Run not found |
-| 422 | Invalid path (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 422 | Invalid path |
 
 ### `POST /runs/{run_id}/resume`
 
 Purpose: retry resuming a run whose approval is recorded but whose resume failed. Resume work runs in the background. Role: `relay_app`.
 
-Path: `run_id: UUID` (**[DRAFT CHOICE: identifier format]**). Request body: none (**[DRAFT CHOICE: no fields are described by the design]**).
+Path: `run_id: UUID`. Request body: none.
 
-Response `202`: `{run_id: UUID, status: str}` (**[DRAFT CHOICE: 202 accepted and response shape; exact status value unspecified]**).
+Response `202`: `{run_id: UUID, status: str}`.
 
 | Status | Meaning |
 |---|---|
-| 202 | Resume retry accepted (**[DRAFT CHOICE: status code]**) |
-| 404 | Run not found (**[DRAFT CHOICE: missing-run behavior]**) |
-| 409 | Run has no recorded approval needing resume (**[DRAFT CHOICE: conflict condition]**) |
-| 422 | Invalid path (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 202 | Resume retry accepted |
+| 404 | Run not found |
+| 409 | Run status is not `awaiting_approval`, or no decision is recorded |
+| 422 | Invalid path |
 
 ### `GET /proposals?status=pending_approval`
 
-Purpose: return the approval queue. Role: `relay_app`.
+Purpose: return the approval queue. Role: `relay_app`. Calls `expire_proposals()` first, and resumes each affected run with `approval = "expired"` (see `agent-state.md`).
 
-Query: `status: str = "pending_approval"` (**[DRAFT CHOICE: optional filter default as shown; accepted values unspecified]**). Request body: none.
+Query: `status: Literal["pending_approval","approved","rejected","expired","executed"] = "pending_approval"` (the proposal statuses in `erd.md`); `limit`, `offset` as in the shared conventions. Request body: none.
 
-Response `200`: `proposals: list[Proposal]`. **[DRAFT CHOICE: `Proposal = {id: UUID, transaction_id: UUID, action_type: str, amount_paise: int, status: str, created_at: datetime, expires_at: datetime}`; schema details are not specified.]**
+Response `200`: `proposals: list[Proposal]`; `Proposal = {id: int, run_id: UUID, ticket_id: int, action_type: str, transaction_id: int | None, card_id: int | None, amount_paise: int | None, status: str, created_at: datetime, expires_at: datetime}`.
 
 | Status | Meaning |
 |---|---|
 | 200 | Queue returned |
-| 422 | Invalid query (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 422 | Invalid query |
 
 ### `POST /proposals/{id}/decision`
 
-Purpose: record a human decision, then resume the run in the background. Role: `relay_approver` (reads proposal/staff and inserts approval plus audit event in the same transaction).
+Purpose: record a human decision, then resume the run in the background. Role: `relay_approver`. The endpoint calls the `record_decision()` DB function, which reads the proposal and staff, inserts the approval and an audit event in one locked transaction.
 
-Path: `id: UUID` (**[DRAFT CHOICE: identifier format]**).
+Path: `id: int`.
 
-Request model: `staff_id: UUID` (required), `decision: Literal["approve", "reject"]` (required), `note: str | None` (optional). The `staff_id` comes from the demo staff picker; it is not authenticated identity.
+Request model: `staff_id: int` (required), `decision: Literal["approve", "reject"]` (required), `note: str | None` (optional). The `staff_id` comes from the demo staff picker; it is not authenticated identity.
 
-Response `200`: `{proposal_id: UUID, decision: Literal["approve", "reject"], run_resume: str}`. **[DRAFT CHOICE: response fields and `run_resume` value; design does not define the body.]**
+Response `200`: `{proposal_id: int, status: str, run_resume: "scheduled"}` where `status` is the new proposal status (`approved` or `rejected`).
 
 | Status | Meaning |
 |---|---|
 | 200 | Decision committed; run resume scheduled in background |
-| 404 | Proposal or staff not found (**[DRAFT CHOICE: staff behavior]**) |
-| 409 | Proposal already decided; no second decision is recorded (**[DRAFT CHOICE: exact conflict status/body]**) |
+| 404 | Proposal or staff not found |
+| 409 | Proposal is not `pending_approval`; no second decision is recorded |
+| 409 | `{"detail": "proposal_expired"}` when the proposal is past `expires_at` |
 | 422 | Invalid request |
 
 ### `GET /evaluations`
 
 Purpose: list saved evaluation runs. Role: `relay_app`.
 
-Request: **[DRAFT CHOICE: no filters or pagination; design gives none]**.
+Query: `kind: Literal["intent","retrieval","rag_answer","agent","regression"] | None`; `limit`, `offset` as in the shared conventions.
 
-Response `200`: `evaluations: list[EvaluationRun]`. **[DRAFT CHOICE: `EvaluationRun = {id: UUID, created_at: datetime, status: str}`; design does not specify fields.]**
+Response `200`: `evaluations: list[EvaluationRun]`; `EvaluationRun = {id: int, kind: str, model_id: str | None, metrics: dict[str, Any], report_path: str, git_commit: str, started_at: datetime, finished_at: datetime}`.
 
 | Status | Meaning |
 |---|---|
 | 200 | Saved runs returned |
-| 422 | Invalid query (**[DRAFT CHOICE: standard FastAPI validation body]**) |
+| 422 | Invalid query |

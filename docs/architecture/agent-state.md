@@ -16,12 +16,15 @@ class Citation(BaseModel):
     version: int
     section: str
 
+EscalationReason = Literal["repeat_contact", "high_amount", "incomplete_evidence", "low_confidence", "rejected_proposal", "expired_proposal"]  # same list as erd.md `escalations.reason`
+
+
 class ExtractedFields(BaseModel):   # output of `understand`, schema-validated
     amount_paise: int | None
     transfer_date: date | None
     rail: Literal["UPI", "IMPS", "NEFT", "CARD"] | None
     reference: str | None
-    prior_contacts_mentioned: int | None
+    prior_contacts_mentioned: int | None  # display only; never used by `validate`
 
 class RunState(TypedDict):
     run_id: UUID
@@ -56,18 +59,23 @@ class Decision(BaseModel):
     target_transaction_id: int | None
     target_card_id: int | None
     escalate: bool
-    escalation_reasons: list[str]
+    escalation_reasons: list[EscalationReason]
     missing_information: list[str]
     policy_basis: list[Citation]
 ```
 
 `validate` takes `RunState` facts plus `now` and returns a `Decision`; no I/O, no model call. It is the most heavily unit-tested function in the project.
 
+Facts for `validate`:
+- Code (not the model) fetches the ticket history and links `tickets.transaction_id` before `validate` runs. The prior-contact count and the first-contact date come from those DB rows, never from `ExtractedFields.prior_contacts_mentioned`.
+- If a fact `validate` needs is missing from the evidence, `evidence_complete = False` and the run escalates (reason `incomplete_evidence`).
+- Rejected or expired proposals are never re-proposed automatically. `validate` returns `escalate_only` (reason `rejected_proposal` or `expired_proposal`) if any rejected or expired proposal exists for the same target and `action_type`.
+
 ## Nodes
 
 | Node | Reads | Writes | Side effects | Tools allowed | On failure |
 |---|---|---|---|---|---|
-| `understand` | messages | fields | model call (structured output) | none | schema fails twice → `ask_customer` path |
+| `understand` | messages | fields | model call (structured output) | none | schema validation fails after 2 retries (3 attempts total) → `ask_customer` path |
 | `classify` | messages | intent, workflow, intent_confidence, uncertain | ML service call | none | service down → `failed` |
 | `clarify` | intent, uncertain | response, status | none | none | — |
 | `retrieve` | workflow, fields | policy_chunks | RAG query (`relay_readonly`) | none | no evidence → flag, continue; `respond` says so |
@@ -81,15 +89,16 @@ class Decision(BaseModel):
 | `respond` | evidence, decision, citations | response, citations | model call (grounded answer) | none | model error after retries → `failed` |
 | `save` | state | — | final `agent_runs` row + audit event | none | — |
 
-Edges (design §5 diagram): `understand → classify → (clarify | retrieve) → investigate → validate → {ask_customer | respond | propose (+ escalate) | escalate}`; `propose → wait_for_approval → (execute | escalate) → respond → save`.
+Edges (design §5 diagram): `understand → classify → (clarify | retrieve) → investigate → validate → {ask_customer | respond | escalate | escalate → propose | propose}`; `propose → wait_for_approval → (execute | escalate) → respond → save`. When a run both escalates and proposes, the order is escalate → propose → wait_for_approval.
 
 ## Pause and resume
 
 - **Resume re-runs the interrupted node from its start** (verify in installed LangGraph). Therefore `wait_for_approval` contains only `interrupt()`; inserts live in `propose`, execution in `execute`.
 - The approval endpoint commits the approval, then resumes the run in a background task. If the resume fails, `POST /runs/{id}/resume` retries it.
 - `execute` is idempotent: an already executed proposal returns its stored result.
+- Expiry wake-up: on API startup and on `GET /proposals`, call `expire_proposals()` and resume each affected run with `approval = "expired"`.
 - On API startup, runs left in `running` are marked `failed` with `failure_reason = 'process_restart'`.
 
 ## Recording
 
-Every node appends an audit event (`actor = 'agent'`, `event_type = 'node.<name>'`, `run_id`). Every tool call writes a `tool_invocations` row (including refused calls with `allowed = false`). Token counts, cost and duration accumulate on `agent_runs` (design §12 Observability).
+Every node appends an audit event (`actor = 'agent'`, `event_type = 'node.<name>'`, `run_id`). Every tool call writes a `tool_invocations` row (including refused calls with `allowed = false`). The MCP client wrapper, running as `relay_app`, is the only writer of that table. Token counts, cost and duration accumulate on `agent_runs` (design §12 Observability).
