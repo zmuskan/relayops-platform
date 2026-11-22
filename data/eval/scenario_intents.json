@@ -1,0 +1,12 @@
+{
+  "CUST-9001": "failed_transfer",
+  "CUST-9002": "pending_transfer",
+  "CUST-9003": "failed_transfer",
+  "CUST-9004": "failed_transfer",
+  "CUST-9005": "duplicate_charge",
+  "CUST-9006": "card_problem",
+  "CUST-9007": "dispute",
+  "CUST-9008": "dispute",
+  "CUST-9009": "failed_transfer",
+  "CUST-9010": "failed_transfer"
+}

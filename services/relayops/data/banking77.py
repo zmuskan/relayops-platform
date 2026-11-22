@@ -1,9 +1,7 @@
 """Download, verify and validate the BANKING77 dataset (pinned revision, SHA-256 checked)."""
 
-import hashlib
 import json
 import statistics
-import urllib.request
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -13,6 +11,16 @@ from pathlib import Path
 import pyarrow.parquet as pq
 
 from relayops.core.config import load_data_settings
+from relayops.data import clinc
+from relayops.data.pinned import (
+    DatasetIntegrityError,
+    download_pinned,
+    http_get,
+    normalise_text,
+)
+
+# Re-exported: callers and tests import these from here (kept since Phase 2).
+__all__ = ["DatasetIntegrityError", "download", "http_get", "load_split", "validate"]
 
 REVISION = "1846984189f2bc0ac51c6fc3a600fa9e1714e0c6"
 URL_TEMPLATE = (
@@ -26,13 +34,8 @@ EXPECTED_SHA256 = {
 }
 LICENCE = "CC BY 4.0"
 REPORT_DIR = Path(__file__).resolve().parents[3] / "reports" / "phase2"
-HTTP_TIMEOUT_SECONDS = 60
 LABEL_COUNT = 77
 LABELS_FILE = REPORT_DIR / "banking77_labels.json"
-
-
-class DatasetIntegrityError(ValueError):
-    """Downloaded data does not match what was pinned or committed."""
 
 
 @dataclass(frozen=True)
@@ -51,33 +54,13 @@ class ValidationReport:
     downloaded_on: str = ""
 
 
-def http_get(url: str) -> bytes:
-    """Plain stdlib GET; kept tiny so tests can swap in a fake."""
-    with urllib.request.urlopen(url, timeout=HTTP_TIMEOUT_SECONDS) as response:  # noqa: S310
-        data: bytes = response.read()
-    return data
-
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
 def download(dest: Path, fetch: Callable[[str], bytes] = http_get) -> dict[str, Path]:
     """Return local parquet paths; reuse a cached file only if its hash matches."""
-    dest.mkdir(parents=True, exist_ok=True)
-    paths: dict[str, Path] = {}
-    for split, expected in EXPECTED_SHA256.items():
-        path = dest / f"{split}.parquet"
-        paths[split] = path
-        if path.exists() and _sha256(path.read_bytes()) == expected:
-            continue
-        data = fetch(URL_TEMPLATE.format(revision=REVISION, split=split))
-        if _sha256(data) != expected:
-            raise DatasetIntegrityError(f"{split} split does not match pinned SHA-256")
-        temp = path.with_suffix(".parquet.tmp")
-        temp.write_bytes(data)
-        temp.replace(path)
-    return paths
+    files = {
+        split: (URL_TEMPLATE.format(revision=REVISION, split=split), digest)
+        for split, digest in EXPECTED_SHA256.items()
+    }
+    return download_pinned(files, dest, fetch)
 
 
 def fetch_label_names(fetch: Callable[[str], bytes] = http_get) -> list[str]:
@@ -109,10 +92,6 @@ def load_split(path: Path) -> list[tuple[str, int]]:
     return list(zip(texts, labels, strict=True))
 
 
-def _normalise(text: str) -> str:
-    return " ".join(text.lower().split())
-
-
 def _per_label_stats(rows: list[tuple[str, int]], label_count: int) -> tuple[int, int, int]:
     counts = Counter(label for _, label in rows)
     values = [counts.get(i, 0) for i in range(label_count)]
@@ -129,8 +108,8 @@ def validate(
     train: list[tuple[str, int]], test: list[tuple[str, int]], labels: list[str]
 ) -> ValidationReport:
     """Pure checks over both splits; duplicates are compared after case/space folding."""
-    train_texts = [_normalise(text) for text, _ in train]
-    test_texts = [_normalise(text) for text, _ in test]
+    train_texts = [normalise_text(text) for text, _ in train]
+    test_texts = [normalise_text(text) for text, _ in test]
     lengths = sorted(len(text) for text, _ in train + test)
     return ValidationReport(
         train_rows=len(train),
@@ -196,6 +175,8 @@ def main() -> None:
     print(f"rows: train {report.train_rows}, test {report.test_rows}, labels {report.label_count}")
     print(f"empty texts: {report.empty_texts}, train dups: {report.train_duplicates}")
     print(f"test dups: {report.test_duplicates}, cross-split dups: {report.cross_split_duplicates}")
+    clinc_paths = clinc.download(settings.data_dir / "clinc")
+    print(f"clinc ({clinc.LICENCE}): " + ", ".join(f"{k} verified" for k in clinc_paths))
 
 
 if __name__ == "__main__":
