@@ -84,5 +84,5 @@ markers = [
 ]
 
 [[tool.mypy.overrides]]
-module = ["pyarrow", "pyarrow.*"]
+module = ["pyarrow", "pyarrow.*", "scipy", "scipy.*", "sklearn", "sklearn.*"]
 ignore_missing_imports = true
