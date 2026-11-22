@@ -1,0 +1,93 @@
+"""Phase 1 demo: show on the DEV database that audit_events is append-only.
+
+Run: python tasks.py demo. Each step prints what was attempted and what Postgres did.
+Exit code 0 only if every expectation held. Leaves one 'demo.phase1' audit event behind
+per run (the table is append-only by design).
+"""
+
+from dataclasses import dataclass
+
+from sqlalchemy import Connection, Engine, text
+from sqlalchemy.exc import DBAPIError
+
+from relayops.core.config import load_settings, role_url
+from relayops.db.engine import create_engine_for
+from relayops.db.roles import passwords_from, psycopg_url
+
+PERMISSION_DENIED = "42501"
+
+
+@dataclass(frozen=True)
+class Step:
+    role: str
+    description: str
+    statement: str
+    expect_denied: bool
+
+
+STEPS = (
+    Step(
+        "relay_app",
+        "UPDATE an audit event",
+        "UPDATE audit_events SET actor = 'x' WHERE id = :id",
+        True,
+    ),
+    Step("relay_app", "DELETE an audit event", "DELETE FROM audit_events WHERE id = :id", True),
+    Step("relay_app", "TRUNCATE audit_events", "TRUNCATE audit_events", True),
+    Step(
+        "relay_readonly",
+        "INSERT an audit event",
+        "INSERT INTO audit_events (actor, event_type) VALUES ('x', 'y')",
+        True,
+    ),
+)
+
+
+def insert_demo_event(conn: Connection) -> int:
+    event_id = conn.execute(
+        text(
+            "INSERT INTO audit_events (actor, event_type, payload) "
+            "VALUES ('demo', 'demo.phase1', '{\"note\": \"phase 1 demo\"}') RETURNING id"
+        )
+    ).scalar_one()
+    conn.commit()
+    return int(event_id)
+
+
+def attempt(engine: Engine, step: Step, event_id: int) -> bool:
+    """Run one step; print the outcome; return True if it matched the expectation."""
+    with engine.connect() as conn:
+        try:
+            conn.execute(text(step.statement), {"id": event_id})
+        except DBAPIError as exc:
+            code = getattr(exc.orig, "sqlstate", None)
+            denied = code == PERMISSION_DENIED
+            print(f"  {step.role:<15} {step.description:<24} -> blocked ({code})")
+            return denied == step.expect_denied
+        conn.rollback()
+    print(f"  {step.role:<15} {step.description:<24} -> ALLOWED")
+    return not step.expect_denied
+
+
+def main() -> int:
+    settings = load_settings()
+    owner_url = psycopg_url(settings.owner_database_url.get_secret_value())
+    passwords = passwords_from(settings)
+    engines = {
+        role: create_engine_for(role_url(owner_url, role, passwords[role]))
+        for role in ("relay_app", "relay_readonly")
+    }
+    print("RelayOps Phase 1 demo - audit_events is append-only (dev database)")
+    with engines["relay_app"].connect() as conn:
+        event_id = insert_demo_event(conn)
+    print(f"  {'relay_app':<15} {'INSERT an audit event':<24} -> ok (id {event_id})")
+    results = [attempt(engines[step.role], step, event_id) for step in STEPS]
+    for engine in engines.values():
+        engine.dispose()
+    passed = all(results)
+    print("All expectations held." if passed else "UNEXPECTED RESULT - see above.")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

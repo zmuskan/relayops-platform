@@ -1,0 +1,7 @@
+RelayOps Phase 1 demo - audit_events is append-only (dev database)
+  relay_app       INSERT an audit event    -> ok (id 2)
+  relay_app       UPDATE an audit event    -> blocked (42501)
+  relay_app       DELETE an audit event    -> blocked (42501)
+  relay_app       TRUNCATE audit_events    -> blocked (42501)
+  relay_readonly  INSERT an audit event    -> blocked (42501)
+All expectations held.
