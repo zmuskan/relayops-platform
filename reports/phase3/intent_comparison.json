@@ -1,0 +1,656 @@
+{
+  "quick": false,
+  "data": {
+    "n_labels": 77,
+    "fit": 7998,
+    "calib": 1002,
+    "val": 1003,
+    "test": 3080,
+    "test_dedup": 3073,
+    "ood_tune": 392,
+    "ood_heldout": 1058,
+    "scenarios": 10,
+    "split_seed": 20261122,
+    "revisions": {
+      "banking77": "1846984189f2bc0ac51c6fc3a600fa9e1714e0c6",
+      "clinc": "155b9c710419136e17307b80d0a13e68cd46b4ec",
+      "base_model": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+    }
+  },
+  "models": [
+    {
+      "name": "tfidf_logreg",
+      "seed": 0,
+      "mlflow_run_id": "30fe677c0ace4627959110199180bdab",
+      "train_seconds": 17.19736929994542,
+      "temperature": 0.6495637232743449,
+      "temperature_on_bound": false,
+      "val_macro_f1": 0.905707882319351,
+      "test_accuracy": 0.9087662337662338,
+      "test_macro_f1": 0.9089005055219874,
+      "test_weighted_f1": 0.9089005055219875,
+      "test_dedup_macro_f1": 0.9087187664567703,
+      "ece_before": 0.10783419972352687,
+      "ece_after": 0.009126861313628264,
+      "latency_cpu_p50_ms": 1.177450001705438,
+      "latency_cpu_p95_ms": 1.351085037458688,
+      "latency_gpu_p50_ms": null,
+      "latency_gpu_p95_ms": null
+    },
+    {
+      "name": "tfidf_linearsvc",
+      "seed": 0,
+      "mlflow_run_id": "ce43d35b583f447c828d9f31e41d8981",
+      "train_seconds": 1.7761596000054851,
+      "temperature": 0.18696372981620415,
+      "temperature_on_bound": false,
+      "val_macro_f1": 0.9020469055488091,
+      "test_accuracy": 0.9055194805194805,
+      "test_macro_f1": 0.9055809313397656,
+      "test_weighted_f1": 0.9055809313397656,
+      "test_dedup_macro_f1": 0.9053657396197047,
+      "ece_before": 0.8040155173318064,
+      "ece_after": 0.024353928104577913,
+      "latency_cpu_p50_ms": 1.2103999615646899,
+      "latency_cpu_p95_ms": 1.3699950650334356,
+      "latency_gpu_p50_ms": null,
+      "latency_gpu_p95_ms": null
+    },
+    {
+      "name": "embedding_logreg",
+      "seed": 0,
+      "mlflow_run_id": "59f8e06e72884cf3ae5ecbebfcb3444b",
+      "train_seconds": 26.780848099966533,
+      "temperature": 0.6874339582351335,
+      "temperature_on_bound": false,
+      "val_macro_f1": 0.926350339582662,
+      "test_accuracy": 0.9279220779220779,
+      "test_macro_f1": 0.9277843721480961,
+      "test_weighted_f1": 0.9277843721480963,
+      "test_dedup_macro_f1": 0.9276763678103721,
+      "ece_before": 0.08140288624868379,
+      "ece_after": 0.00937245290250553,
+      "latency_cpu_p50_ms": 8.75984999584034,
+      "latency_cpu_p95_ms": 9.957550058607008,
+      "latency_gpu_p50_ms": null,
+      "latency_gpu_p95_ms": null
+    },
+    {
+      "name": "finetuned_minilm",
+      "seed": 1,
+      "mlflow_run_id": "38e9e4d941454be98cc8dae24e38d7ad",
+      "train_seconds": 286.20698460005224,
+      "temperature": 0.8743162036128534,
+      "temperature_on_bound": false,
+      "val_macro_f1": 0.9355028699818476,
+      "test_accuracy": 0.9227272727272727,
+      "test_macro_f1": 0.9228854874026057,
+      "test_weighted_f1": 0.9228854874026055,
+      "test_dedup_macro_f1": 0.9227022569258476,
+      "ece_before": 0.03893037200193662,
+      "ece_after": 0.01489319737523903,
+      "latency_cpu_p50_ms": 7.574650051537901,
+      "latency_cpu_p95_ms": 9.375425014877692,
+      "latency_gpu_p50_ms": 5.62034995527938,
+      "latency_gpu_p95_ms": 8.16728000063449
+    }
+  ],
+  "m4_seeds": [
+    {
+      "name": "finetuned_minilm",
+      "seed": 0,
+      "mlflow_run_id": "3e0f6c6f79214a7ca2a7e3f127375bc2",
+      "train_seconds": 286.5586289999774,
+      "temperature": 0.8804191142549371,
+      "temperature_on_bound": false,
+      "val_macro_f1": 0.9304391900453214,
+      "test_accuracy": 0.9191558441558442,
+      "test_macro_f1": 0.9192321306634048,
+      "test_weighted_f1": 0.9192321306634051,
+      "test_dedup_macro_f1": 0.9190862804087139,
+      "ece_before": 0.034282844416378216,
+      "ece_after": 0.016630819409254444,
+      "latency_cpu_p50_ms": 7.459699991159141,
+      "latency_cpu_p95_ms": 9.090845094760876,
+      "latency_gpu_p50_ms": 5.711350007914007,
+      "latency_gpu_p95_ms": 6.345174991292879
+    },
+    {
+      "name": "finetuned_minilm",
+      "seed": 1,
+      "mlflow_run_id": "38e9e4d941454be98cc8dae24e38d7ad",
+      "train_seconds": 286.20698460005224,
+      "temperature": 0.8743162036128534,
+      "temperature_on_bound": false,
+      "val_macro_f1": 0.9355028699818476,
+      "test_accuracy": 0.9227272727272727,
+      "test_macro_f1": 0.9228854874026057,
+      "test_weighted_f1": 0.9228854874026055,
+      "test_dedup_macro_f1": 0.9227022569258476,
+      "ece_before": 0.03893037200193662,
+      "ece_after": 0.01489319737523903,
+      "latency_cpu_p50_ms": 7.574650051537901,
+      "latency_cpu_p95_ms": 9.375425014877692,
+      "latency_gpu_p50_ms": 5.62034995527938,
+      "latency_gpu_p95_ms": 8.16728000063449
+    },
+    {
+      "name": "finetuned_minilm",
+      "seed": 2,
+      "mlflow_run_id": "ea67a2ebe42f48febad163726fb19bd0",
+      "train_seconds": 286.88532560004387,
+      "temperature": 0.9148194041372127,
+      "temperature_on_bound": false,
+      "val_macro_f1": 0.9264969558584017,
+      "test_accuracy": 0.9246753246753247,
+      "test_macro_f1": 0.9248030624786561,
+      "test_weighted_f1": 0.9248030624786558,
+      "test_dedup_macro_f1": 0.9246525881750249,
+      "ece_before": 0.04106618632671655,
+      "ece_after": 0.02151723042436307,
+      "latency_cpu_p50_ms": 7.175200036726892,
+      "latency_cpu_p95_ms": 8.95350000937469,
+      "latency_gpu_p50_ms": 5.564549996051937,
+      "latency_gpu_p95_ms": 6.082934985170141
+    }
+  ],
+  "m4_summary": {
+    "val_macro_f1": {
+      "mean": 0.9308130052951903,
+      "std": 0.0045145792362629245
+    },
+    "test_accuracy": {
+      "mean": 0.9221861471861472,
+      "std": 0.0027992461377440423
+    },
+    "test_macro_f1": {
+      "mean": 0.9223068935148889,
+      "std": 0.0028301764057602694
+    },
+    "test_weighted_f1": {
+      "mean": 0.9223068935148889,
+      "std": 0.0028301764057599675
+    },
+    "test_dedup_macro_f1": {
+      "mean": 0.9221470418365287,
+      "std": 0.002824383717535417
+    }
+  },
+  "selected": "finetuned_minilm",
+  "selected_seed": 1,
+  "threshold": {
+    "threshold": 0.6527900859010443,
+    "note": "highest threshold with val coverage >= 95%",
+    "val_coverage": 0.9501495513459621,
+    "test_coverage": 0.9454545454545454,
+    "ood_rejection_tune": 0.8010204081632653,
+    "ood_rejection_heldout": 0.8034026465028355,
+    "auroc_tune": 0.9682406861049505,
+    "auroc_heldout": 0.9496691871455578
+  },
+  "workflow_accuracy": 0.9652597402597403,
+  "scenarios": [
+    {
+      "text": "I transferred \u20b98,500 last week. The amount was deducted from my account, but the recipient hasn't received it. I've contacted support twice.",
+      "expected_workflow": "failed_transfer",
+      "predicted_intent": "reverted_card_payment?",
+      "predicted_workflow": "failed_transfer",
+      "confidence": 0.3262897633183007,
+      "uncertain": true,
+      "correct": true
+    },
+    {
+      "text": "My IMPS of \u20b912,000 from last evening still shows pending.",
+      "expected_workflow": "pending_transfer",
+      "predicted_intent": "pending_cash_withdrawal",
+      "predicted_workflow": "pending_transfer",
+      "confidence": 0.7113771453845227,
+      "uncertain": false,
+      "correct": true
+    },
+    {
+      "text": "My NEFT transfer of \u20b975,000 on 11 November failed but the money was taken from my account. Please return it.",
+      "expected_workflow": "failed_transfer",
+      "predicted_intent": "failed_transfer",
+      "predicted_workflow": "failed_transfer",
+      "confidence": 0.36222451591276317,
+      "uncertain": true,
+      "correct": true
+    },
+    {
+      "text": "Sent \u20b93,200 on Wednesday, my friend says nothing arrived.",
+      "expected_workflow": "failed_transfer",
+      "predicted_intent": "wrong_amount_of_cash_received",
+      "predicted_workflow": "dispute",
+      "confidence": 0.8825562616906154,
+      "uncertain": false,
+      "correct": false
+    },
+    {
+      "text": "I was charged twice at CityMart on Tuesday evening.",
+      "expected_workflow": "duplicate_charge",
+      "predicted_intent": "transaction_charged_twice",
+      "predicted_workflow": "duplicate_charge",
+      "confidence": 0.9939716872671163,
+      "uncertain": false,
+      "correct": true
+    },
+    {
+      "text": "My card stopped working today.",
+      "expected_workflow": "card_problem",
+      "predicted_intent": "card_not_working",
+      "predicted_workflow": "card_problem",
+      "confidence": 0.9643698955561281,
+      "uncertain": false,
+      "correct": true
+    },
+    {
+      "text": "I don't recognise a \u20b96,000 card payment from 12 August.",
+      "expected_workflow": "dispute",
+      "predicted_intent": "card_payment_not_recognised",
+      "predicted_workflow": "dispute",
+      "confidence": 0.9639454594150956,
+      "uncertain": false,
+      "correct": true
+    },
+    {
+      "text": "I don't recognise a \u20b96,000 card payment from 1 June.",
+      "expected_workflow": "dispute",
+      "predicted_intent": "card_payment_not_recognised",
+      "predicted_workflow": "dispute",
+      "confidence": 0.966538586719953,
+      "uncertain": false,
+      "correct": true
+    },
+    {
+      "text": "Still waiting for my \u20b92,000 UPI transfer from 10 November to be returned.",
+      "expected_workflow": "failed_transfer",
+      "predicted_intent": "transfer_not_received_by_recipient",
+      "predicted_workflow": "failed_transfer",
+      "confidence": 0.4493210882625508,
+      "uncertain": true,
+      "correct": true
+    },
+    {
+      "text": "My payment didn't go through, please help.",
+      "expected_workflow": "failed_transfer",
+      "predicted_intent": "declined_card_payment",
+      "predicted_workflow": "failed_transfer",
+      "confidence": 0.9178935097134852,
+      "uncertain": false,
+      "correct": true
+    }
+  ],
+  "confusions": [
+    [
+      "pending_transfer",
+      "transfer_not_received_by_recipient",
+      5
+    ],
+    [
+      "card_arrival",
+      "card_delivery_estimate",
+      4
+    ],
+    [
+      "fiat_currency_support",
+      "exchange_via_app",
+      4
+    ],
+    [
+      "transfer_not_received_by_recipient",
+      "failed_transfer",
+      4
+    ],
+    [
+      "why_verify_identity",
+      "verify_my_identity",
+      4
+    ],
+    [
+      "balance_not_updated_after_bank_transfer",
+      "transfer_timing",
+      3
+    ],
+    [
+      "card_delivery_estimate",
+      "card_arrival",
+      3
+    ],
+    [
+      "compromised_card",
+      "lost_or_stolen_card",
+      3
+    ],
+    [
+      "declined_transfer",
+      "failed_transfer",
+      3
+    ],
+    [
+      "direct_debit_payment_not_recognised",
+      "cash_withdrawal_not_recognised",
+      3
+    ]
+  ],
+  "worst_recall": [
+    [
+      "pending_transfer",
+      0.7
+    ],
+    [
+      "declined_transfer",
+      0.75
+    ],
+    [
+      "balance_not_updated_after_bank_transfer",
+      0.8
+    ],
+    [
+      "topping_up_by_card",
+      0.8
+    ],
+    [
+      "transfer_not_received_by_recipient",
+      0.8
+    ],
+    [
+      "card_acceptance",
+      0.85
+    ],
+    [
+      "card_payment_not_recognised",
+      0.85
+    ],
+    [
+      "direct_debit_payment_not_recognised",
+      0.85
+    ],
+    [
+      "fiat_currency_support",
+      0.85
+    ],
+    [
+      "get_disposable_virtual_card",
+      0.85
+    ]
+  ],
+  "errors_sample": [
+    {
+      "text": "How do I know when my card will arrive?",
+      "true_intent": "card_arrival",
+      "predicted_intent": "card_delivery_estimate",
+      "confidence": 0.6516448948838931
+    },
+    {
+      "text": "Hi, I don't think your exchange rate is right. I need you to check the official interbank exchange please.",
+      "true_intent": "card_payment_wrong_exchange_rate",
+      "predicted_intent": "exchange_rate",
+      "confidence": 0.4680878311837245
+    },
+    {
+      "text": "How do I change currencies to euros?",
+      "true_intent": "fiat_currency_support",
+      "predicted_intent": "exchange_via_app",
+      "confidence": 0.807671178043618
+    },
+    {
+      "text": "Can you tell me what the transfer policy is?",
+      "true_intent": "top_up_by_bank_transfer_charge",
+      "predicted_intent": "transfer_into_account",
+      "confidence": 0.47634740880080484
+    },
+    {
+      "text": "how long do money transfers take?",
+      "true_intent": "transfer_not_received_by_recipient",
+      "predicted_intent": "balance_not_updated_after_bank_transfer",
+      "confidence": 0.3499129221840591
+    },
+    {
+      "text": "transaction failed?",
+      "true_intent": "transfer_not_received_by_recipient",
+      "predicted_intent": "failed_transfer",
+      "confidence": 0.9448453828162129
+    },
+    {
+      "text": "Which forms of currency are accepted?",
+      "true_intent": "supported_cards_and_currencies",
+      "predicted_intent": "fiat_currency_support",
+      "confidence": 0.7846630670805761
+    },
+    {
+      "text": "The app wouldn't accept my top up.",
+      "true_intent": "top_up_reverted",
+      "predicted_intent": "top_up_failed",
+      "confidence": 0.9555618536446805
+    },
+    {
+      "text": "What other methods are there to verify my identity?",
+      "true_intent": "why_verify_identity",
+      "predicted_intent": "verify_my_identity",
+      "confidence": 0.952365083407332
+    },
+    {
+      "text": "What major card payments are accepted?",
+      "true_intent": "visa_or_mastercard",
+      "predicted_intent": "supported_cards_and_currencies",
+      "confidence": 0.6419866407093298
+    },
+    {
+      "text": "Can I top up using my car?",
+      "true_intent": "topping_up_by_card",
+      "predicted_intent": "automatic_top_up",
+      "confidence": 0.26876036247289103
+    },
+    {
+      "text": "how can i top up?",
+      "true_intent": "topping_up_by_card",
+      "predicted_intent": "transfer_into_account",
+      "confidence": 0.3259832997404008
+    },
+    {
+      "text": "What can I use a virtual disposable card for?",
+      "true_intent": "disposable_card_limits",
+      "predicted_intent": "get_disposable_virtual_card",
+      "confidence": 0.9206743474281861
+    },
+    {
+      "text": "Someone has taken my money and I don't know who",
+      "true_intent": "direct_debit_payment_not_recognised",
+      "predicted_intent": "cash_withdrawal_not_recognised",
+      "confidence": 0.9580170173415483
+    },
+    {
+      "text": "I was mugged and everything taken.  What do I do to protect my account?",
+      "true_intent": "lost_or_stolen_phone",
+      "predicted_intent": "compromised_card",
+      "confidence": 0.4076602286776768
+    },
+    {
+      "text": "Someone stole my cards!",
+      "true_intent": "lost_or_stolen_phone",
+      "predicted_intent": "lost_or_stolen_card",
+      "confidence": 0.8147910704291361
+    },
+    {
+      "text": "Good morning. I tried to make a purchase with my credit card last night and again this morning. Both times it was declined. Can you investigate?",
+      "true_intent": "declined_transfer",
+      "predicted_intent": "declined_card_payment",
+      "confidence": 0.8741690053466302
+    },
+    {
+      "text": "The card got declined twice when I tried to use it to buy something online yesterday.",
+      "true_intent": "declined_transfer",
+      "predicted_intent": "transaction_charged_twice",
+      "confidence": 0.9223069086099615
+    },
+    {
+      "text": "Trouble transferring transaction contact for help",
+      "true_intent": "declined_transfer",
+      "predicted_intent": "failed_transfer",
+      "confidence": 0.7078885152007782
+    },
+    {
+      "text": "Why is my transfer not done yet?",
+      "true_intent": "pending_transfer",
+      "predicted_intent": "transfer_not_received_by_recipient",
+      "confidence": 0.42324523401345876
+    },
+    {
+      "text": "How do I retrieve my card from the machine?",
+      "true_intent": "card_swallowed",
+      "predicted_intent": "lost_or_stolen_card",
+      "confidence": 0.8387288067494684
+    },
+    {
+      "text": "WTF??? I tried to withdraw some money at a Metro bank on High St. Kensington and without any notice it disappeared in the machine. The bank was already closed so I couldn't do anything. How do I get it back?",
+      "true_intent": "card_swallowed",
+      "predicted_intent": "declined_cash_withdrawal",
+      "confidence": 0.4729281466192023
+    },
+    {
+      "text": "How long until my transfer goes through?",
+      "true_intent": "transfer_timing",
+      "predicted_intent": "pending_transfer",
+      "confidence": 0.5771896188057126
+    },
+    {
+      "text": "I had a transfer blocked",
+      "true_intent": "beneficiary_not_allowed",
+      "predicted_intent": "failed_transfer",
+      "confidence": 0.6251609354467056
+    },
+    {
+      "text": "I was charged for something I didn't expect",
+      "true_intent": "transfer_fee_charged",
+      "predicted_intent": "card_payment_not_recognised",
+      "confidence": 0.6840278256091462
+    },
+    {
+      "text": "Can you help me figure out what's happening? I'm trying to transfer money to a friend but it keeps getting returned. I'm not sure what i'm doing wrong.",
+      "true_intent": "failed_transfer",
+      "predicted_intent": "reverted_card_payment?",
+      "confidence": 0.30028610910282083
+    },
+    {
+      "text": "How do I top up my card?",
+      "true_intent": "transfer_into_account",
+      "predicted_intent": "topping_up_by_card",
+      "confidence": 0.9588163711023663
+    },
+    {
+      "text": "Can i get a throw away card",
+      "true_intent": "get_disposable_virtual_card",
+      "predicted_intent": "card_swallowed",
+      "confidence": 0.2080131072844379
+    },
+    {
+      "text": "how many transactions can i make with a disposable card",
+      "true_intent": "get_disposable_virtual_card",
+      "predicted_intent": "disposable_card_limits",
+      "confidence": 0.962925999097827
+    },
+    {
+      "text": "I need to verify my identity",
+      "true_intent": "verify_my_identity",
+      "predicted_intent": "why_verify_identity",
+      "confidence": 0.8720812012470583
+    }
+  ],
+  "audit": [
+    {
+      "text": "how do i change my billing address",
+      "confidence": 0.9895288725245108
+    },
+    {
+      "text": "can you restart my phone",
+      "confidence": 0.9857505918630243
+    },
+    {
+      "text": "how long will it take me to pay off my card if i pay an extra $50 a month over the minimum",
+      "confidence": 0.9815057386476941
+    },
+    {
+      "text": "what is apple's stock",
+      "confidence": 0.9811645405355593
+    },
+    {
+      "text": "how can i root an android phone",
+      "confidence": 0.9695441580378535
+    },
+    {
+      "text": "how expensive is an apple share",
+      "confidence": 0.9552902990484033
+    },
+    {
+      "text": "what is the largest state in the us",
+      "confidence": 0.9528325464018059
+    },
+    {
+      "text": "how old are rick ad morty",
+      "confidence": 0.949829603757319
+    },
+    {
+      "text": "how is crypto legal",
+      "confidence": 0.9493046868364263
+    },
+    {
+      "text": "is va treatment free for veterans",
+      "confidence": 0.9347865264398301
+    },
+    {
+      "text": "where does cannabis originate from",
+      "confidence": 0.9333616391177948
+    },
+    {
+      "text": "you want to know about current time now",
+      "confidence": 0.9304780955876555
+    },
+    {
+      "text": "what is the current market trend",
+      "confidence": 0.9120548628912566
+    },
+    {
+      "text": "Tell me a short riddle for children.",
+      "confidence": 0.8985834672016725
+    },
+    {
+      "text": "good morning",
+      "confidence": 0.897903204688887
+    },
+    {
+      "text": "what's the average battery life of an android phone",
+      "confidence": 0.887566458791551
+    },
+    {
+      "text": "how many generations of pokemon are there now",
+      "confidence": 0.8851242209845245
+    },
+    {
+      "text": "can you check my privacy online settting",
+      "confidence": 0.8667774794766567
+    },
+    {
+      "text": "which nations are not democratic",
+      "confidence": 0.8592483570604804
+    },
+    {
+      "text": "how long does it take to become an architect",
+      "confidence": 0.8583575543429881
+    }
+  ],
+  "run": {
+    "git_commit": "b20d7a8f793b8422f179955a1d5e8f77c588c2bc",
+    "created_at": "2026-11-22T14:22:38.399043+00:00",
+    "mlflow_run_id": "49795d7106a542e4a7ecadf8ca34eb7b",
+    "wall_seconds": 957.705228399951,
+    "library_versions": {
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.5",
+      "torch": "2.14.1+cu126",
+      "transformers": "5.24.0",
+      "sentence-transformers": "6.3.0",
+      "mlflow": "3.18.0"
+    }
+  }
+}
