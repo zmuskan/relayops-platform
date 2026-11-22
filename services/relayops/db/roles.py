@@ -13,22 +13,12 @@ from collections.abc import Iterable
 
 import psycopg
 from psycopg import sql
-from sqlalchemy.engine import make_url
 
 from relayops.core.config import ConfigError, Settings, load_settings
+from relayops.db.engine import libpq_url
 
 RUNTIME_LOGIN_ROLES = ("relay_app", "relay_readonly", "relay_tools", "relay_approver")
 EXECUTOR_ROLE = "relay_executor"
-
-
-def psycopg_url(url: str) -> str:
-    """SQLAlchemy URL using the psycopg 3 driver."""
-    return make_url(url).set(drivername="postgresql+psycopg").render_as_string(hide_password=False)
-
-
-def libpq_url(url: str) -> str:
-    """Plain postgresql:// URL for psycopg.connect()."""
-    return make_url(url).set(drivername="postgresql").render_as_string(hide_password=False)
 
 
 def passwords_from(settings: Settings) -> dict[str, str]:

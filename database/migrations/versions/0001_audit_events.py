@@ -20,8 +20,6 @@ down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-AUDIT_WRITERS = ("relay_app", "relay_tools", "relay_approver")
-
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
@@ -61,11 +59,10 @@ def upgrade() -> None:
     )
 
     op.execute("REVOKE ALL ON audit_events FROM PUBLIC")
-    for role in AUDIT_WRITERS:
-        op.execute(f'GRANT SELECT, INSERT ON audit_events TO "{role}"')
+    op.execute("GRANT SELECT, INSERT ON audit_events TO relay_app, relay_tools, relay_approver")
     # relay_readonly gets nothing here: it reads knowledge tables only (design §6.8).
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE IF EXISTS audit_events")
+    op.execute("DROP TABLE IF EXISTS audit_events")  # drops its triggers too
     op.execute("DROP FUNCTION IF EXISTS reject_audit_change()")

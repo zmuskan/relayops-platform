@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent
+
 PASSWORD_KEYS = (
     "RELAYOPS_RELAY_APP_PASSWORD",
     "RELAYOPS_RELAY_READONLY_PASSWORD",
@@ -21,7 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="tasks.py")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    for name in ("setup", "format", "lint", "typecheck", "check", "db-check", "demo"):
+    for name in ("setup", "format", "lint", "typecheck", "check", "db-check", "demo", "api"):
         commands.add_parser(name)
 
     test_parser = commands.add_parser("test")
@@ -67,6 +69,8 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         return [["uv", "run", "alembic", "-x", f"target={args.target}", "upgrade", "head"]]
     if command == "db-check":
         return [["uv", "run", "python", "-m", "relayops.db.check"]]
+    if command == "api":
+        return [["uv", "run", "uvicorn", "--factory", "relayops.api.main:build_app"]]
     if command == "demo":
         return [["uv", "run", "python", "-m", "relayops.demo.phase1"]]
     raise ValueError(f"Unsupported command: {command}")
@@ -100,15 +104,15 @@ def write_env_if_absent(example: Path, target: Path) -> bool:
 def main(argv: list[str] | None = None) -> int:
     """Run planned commands and stop as soon as one fails."""
     args = build_parser().parse_args(argv)
-    if args.command == "setup" and Path(".env.example").exists():
-        write_env_if_absent(Path(".env.example"), Path(".env"))
+    if args.command == "setup" and (ROOT / ".env.example").exists():
+        write_env_if_absent(ROOT / ".env.example", ROOT / ".env")
     env = build_env(dict(os.environ))
     uv = shutil.which("uv", path=env["PATH"])
     if uv is None:
         print("uv was not found. Install it: https://docs.astral.sh/uv/", file=sys.stderr)
         return 127
     for command in plan_commands(args):
-        result = subprocess.run([uv, *command[1:]], env=env, check=False)
+        result = subprocess.run([uv, *command[1:]], env=env, cwd=ROOT, check=False)
         if result.returncode != 0:
             return result.returncode
     return 0

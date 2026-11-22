@@ -1,4 +1,5 @@
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -60,6 +61,7 @@ def test_commands_are_lists_not_shell_strings() -> None:
         ["migrate", "--target", "test"],
         ["db-check"],
         ["demo"],
+        ["api"],
     ]
 
     for case in cases:
@@ -114,7 +116,7 @@ def test_write_env_if_absent_never_overwrites(tmp_path: Path) -> None:
 
 
 def test_build_env_adds_uv_install_dir_to_path() -> None:
-    env = tasks.build_env({"PATH": "C:\other"})
+    env = tasks.build_env({"PATH": r"C:\other"})
 
     assert env["PATH"].split(os.pathsep)[0] == str(Path.home() / ".local" / "bin")
 
@@ -126,3 +128,25 @@ def test_main_reports_missing_uv(
 
     assert tasks.main(["lint"]) == 127
     assert "uv was not found" in capsys.readouterr().err
+
+
+def test_api_command_runs_uvicorn_factory() -> None:
+    args = tasks.build_parser().parse_args(["api"])
+
+    assert tasks.plan_commands(args) == [
+        ["uv", "run", "uvicorn", "--factory", "relayops.api.main:build_app"]
+    ]
+
+
+def test_main_runs_commands_from_repo_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, object]] = []
+
+    def fake_run(*_args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(kwargs)
+        return subprocess.CompletedProcess([], 0)
+
+    monkeypatch.setattr("tasks.shutil.which", lambda *_a, **_k: "uv")
+    monkeypatch.setattr("tasks.subprocess.run", fake_run)
+
+    assert tasks.main(["lint"]) == 0
+    assert calls[0]["cwd"] == tasks.ROOT

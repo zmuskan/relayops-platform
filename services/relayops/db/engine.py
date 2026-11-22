@@ -1,11 +1,22 @@
 """Database engine factory and liveness check."""
 
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 
 class DatabaseUnavailable(Exception):
     """The database could not be reached."""
+
+
+def psycopg_url(url: str) -> str:
+    """SQLAlchemy URL using the psycopg 3 driver."""
+    return make_url(url).set(drivername="postgresql+psycopg").render_as_string(hide_password=False)
+
+
+def libpq_url(url: str) -> str:
+    """Plain postgresql:// URL for psycopg.connect()."""
+    return make_url(url).set(drivername="postgresql").render_as_string(hide_password=False)
 
 
 def create_engine_for(url: str) -> Engine:

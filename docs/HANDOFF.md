@@ -3,11 +3,10 @@
 Read this first when resuming. Updated after every task.
 
 ## Current
-- Phase 1 in progress on branch `phase-1`. Plan: `docs/superpowers/plans/2026-11-22-phase1-scaffolding.md`.
-- Ledger: Tasks 1–5 complete. Task 5 (lead): roles.py bootstrap + migration 0001; 55 tests pass incl. 30 integration on Neon; dev DB migrated. Next: Task 6 (/health, junior-dev).
-- Note: Codex sandbox blocks pytest tmp_path; lead re-runs tests outside the sandbox.
-- Ruling: per-task review by lead (not a reviewer subagent per task) — CLAUDE.md + token budget — cost if wrong: defects found later at phase-end QA/architect review.
-- Ruling: `docs/` excluded from ruff (ruff 0.15+ formats Markdown code blocks) — cost if wrong: none.
+- Phase 1 COMPLETE on branch `phase-1`, awaiting product-owner approval. Do not start Phase 2 until approved.
+- Final state: 156 tests pass (incl. integration on Neon); ruff/mypy clean; demo + probe reports in `reports/phase1/`.
+- Review gate done: functional QA all PASS; adversarial QA nothing broke; architect BLOCKING items fixed (empty .env values, test-DB guard) + should-fixes (column-limited audit INSERT via migration 0002, P0001 asserts, demo owner trigger steps, URL helpers in db/engine.py, tasks.py cwd anchoring + `api` command, CI --locked). Low items parked in docs/backlog.md (P1-R01..R05).
+- Rulings: per-task review by lead; docs/ excluded from ruff; never commit unless `python tasks.py check` exit code is 0.
 
 ## Done
 - 2026-11-22: Design doc `docs/superpowers/specs/2026-11-22-relayops-design.md`.

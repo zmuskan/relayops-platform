@@ -14,7 +14,8 @@ class ConfigError(Exception):
 class Settings(BaseSettings):
     """Secrets are SecretStr so they never show up in repr or logs."""
 
-    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore")
+    # env_ignore_empty: `KEY=` lines written by `tasks.py setup` count as missing, not "".
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", env_ignore_empty=True)
 
     owner_database_url: SecretStr
     test_owner_database_url: SecretStr | None = None

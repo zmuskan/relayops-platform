@@ -24,6 +24,8 @@ python tasks.py demo
 
 The setup command creates `.env` from `.env.example` when needed and syncs the uv environment. The database role bootstrap and migrations use the selected target. The test database is configured separately for integration tests.
 
+Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` skips them with a reason. That URL must point at a database whose name ends in `_test`: the test suite refuses anything else, because it rebuilds that database.
+
 ## Task commands
 
 | Command | Purpose |
@@ -40,12 +42,15 @@ The setup command creates `.env` from `.env.example` when needed and syncs the u
 | `python tasks.py migrate --target dev` | Upgrade the development database to the latest migration. Use `test` for the test target. |
 | `python tasks.py db-check` | Run database checks. |
 | `python tasks.py demo` | Run the Phase 1 demo. |
+| `python tasks.py api` | Run the API with uvicorn. |
 
 ## Run the API
 
 ```text
-uv run uvicorn --factory relayops.api.main:build_app
+python tasks.py api
 ```
+
+Use `python tasks.py api`, not bare `uv run`, which would create a `.venv` inside the project.
 
 ## Project documentation
 

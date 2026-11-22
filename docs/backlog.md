@@ -62,3 +62,10 @@ Items below reflect the phase deliverables and acceptance in the [design specifi
 - [x] **P1-C04** API contract draft choices — resolved by architect + lead rulings (contracts.md).
 - [x] **P1-C05** MCP draft choices — resolved by architect + lead rulings (mcp-tools.md).
 - [ ] **P1-C06** Verify LangGraph Postgres checkpointer DDL and privileges (it may need DELETE and its own migrations table); copy its DDL into Alembic (Phase 6).
+
+## Phase 1 review — parked (low severity)
+- [ ] **P1-R01** Send role passwords as client-side SCRAM verifiers so plaintext never reaches server statement logs.
+- [ ] **P1-R02** Revoke default TEMP privilege on the databases from runtime roles.
+- [ ] **P1-R03** `relayops.db.roles` CLI: catch `psycopg.OperationalError` and print a host-free message.
+- [ ] **P1-R04** `DatabaseUnavailable(str(exc))` may hold the host; never log it verbatim.
+- [ ] **P1-R05** Replace httpx in Starlette TestClient when the deprecation becomes an error.

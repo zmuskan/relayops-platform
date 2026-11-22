@@ -1,12 +1,15 @@
 from typing import Any, NoReturn
 
+import psycopg
 import pytest
+from pydantic import SecretStr
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
 from relayops.core.config import ConfigError
 from relayops.db import check
 from relayops.db import engine as engine_module
-from relayops.db.engine import DatabaseUnavailable, create_engine_for, ping
+from relayops.db.engine import DatabaseUnavailable, create_engine_for, libpq_url, ping, psycopg_url
 
 
 def test_create_engine_passes_pre_ping_and_connect_timeout(
@@ -46,3 +49,40 @@ def test_check_main_returns_1_without_config(
     assert check.main() == 1
     out = capsys.readouterr()
     assert "postgresql://" not in out.out + out.err
+
+
+def test_psycopg_url_sets_driver() -> None:
+    url = make_url(psycopg_url("postgresql://u:p%40s%25@h/db"))
+
+    assert url.drivername == "postgresql+psycopg"
+    assert url.password == "p@s%"
+
+
+def test_libpq_url_strips_driver() -> None:
+    url = make_url(libpq_url("postgresql+psycopg://u:p%40s%25@h/db"))
+
+    assert url.drivername == "postgresql"
+    assert url.password == "p@s%"
+
+
+def test_check_main_reports_unavailable_on_operational_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def boom(_url: str) -> NoReturn:
+        raise psycopg.OperationalError("host secret.example")
+
+    monkeypatch.setattr(check, "create_engine_for", boom)
+    monkeypatch.setattr(check, "load_settings", _fake_settings)
+
+    assert check.main() == 1
+    out = capsys.readouterr()
+    assert "database unavailable" in out.out
+    assert "secret.example" not in out.out + out.err
+
+
+def _fake_settings() -> Any:
+    class Settings:
+        test_owner_database_url = None
+        owner_database_url = SecretStr("postgresql://u:p@h/db")
+
+    return Settings()

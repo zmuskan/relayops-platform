@@ -13,7 +13,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv sync
+      - run: uv sync --locked
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
@@ -39,21 +39,17 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      - run: uv sync
+      - run: uv sync --locked
       - name: Prepare databases and CI owner role
         env:
           PGPASSWORD: postgres
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes postgresql-client
           psql --host localhost --username postgres --dbname postgres <<'SQL'
           CREATE DATABASE relayops;
           CREATE DATABASE relayops_test;
           CREATE ROLE ci_owner LOGIN CREATEROLE PASSWORD 'ci_owner';
           ALTER DATABASE relayops OWNER TO ci_owner;
           ALTER DATABASE relayops_test OWNER TO ci_owner;
-          GRANT CREATE ON DATABASE relayops TO ci_owner;
-          GRANT CREATE ON DATABASE relayops_test TO ci_owner;
           SQL
           psql --host localhost --username postgres --dbname relayops -c 'CREATE EXTENSION vector'
           psql --host localhost --username postgres --dbname relayops_test -c 'CREATE EXTENSION vector'
@@ -66,5 +62,6 @@ jobs:
           RELAYOPS_RELAY_TOOLS_PASSWORD: ci-tools-pass
           RELAYOPS_RELAY_APPROVER_PASSWORD: ci-approver-pass
         run: |
+          # The test fixture also calls ensure_roles; it is idempotent.
           uv run python -m relayops.db.roles --target test
           uv run pytest -m integration

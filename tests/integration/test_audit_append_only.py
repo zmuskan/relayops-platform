@@ -92,4 +92,23 @@ def test_owner_changes_are_blocked_by_trigger(owner_engine: Engine, statement: s
         with pytest.raises(DBAPIError) as exc:
             conn.execute(text(statement), {"id": event_id})
 
+    assert sqlstate(exc.value) == "P0001"
     assert TRIGGER_MESSAGE in str(exc.value)
+
+
+@pytest.mark.parametrize("role", WRITER_ROLES)
+def test_writer_role_cannot_set_occurred_at(
+    role_engine: Callable[[str], Engine], role: str
+) -> None:
+    """Writers may not backdate events: occurred_at always comes from the DB clock."""
+    with role_engine(role).connect() as conn:
+        insert_event(conn)
+        with pytest.raises(DBAPIError) as exc:
+            conn.execute(
+                text(
+                    "INSERT INTO audit_events (occurred_at, actor, event_type) "
+                    "VALUES ('2000-01-01', 'x', 'y')"
+                )
+            )
+
+    assert sqlstate(exc.value) == "42501"

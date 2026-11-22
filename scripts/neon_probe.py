@@ -12,19 +12,14 @@ from pathlib import Path
 
 import psycopg
 from psycopg import sql
-from sqlalchemy.engine import make_url
 
 from relayops.core.config import load_settings, role_url
+from relayops.db.engine import libpq_url
 
 REPORT_PATH = Path("reports/phase1/neon_probe.txt")
 SCHEMA = "probe_relay"
 LOGIN_ROLE = "probe_login"
 NOLOGIN_ROLE = "probe_nologin"
-
-
-def libpq_url(url: str) -> str:
-    """psycopg wants a plain postgresql:// URL, not SQLAlchemy's +psycopg form."""
-    return make_url(url).set(drivername="postgresql").render_as_string(hide_password=False)
 
 
 def run_check(name: str, check: Callable[[], str], results: list[str]) -> bool:

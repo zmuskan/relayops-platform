@@ -1,5 +1,8 @@
 """Process entry point. Run: uvicorn --factory relayops.api.main:build_app"""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from relayops.api.app import create_app
@@ -18,4 +21,12 @@ def build_app() -> FastAPI:
         settings.relay_app_password.get_secret_value(),
     )
     engine = create_engine_for(url)
-    return create_app(lambda: ping(engine))
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        yield
+        engine.dispose()
+
+    app = create_app(lambda: ping(engine))
+    app.router.lifespan_context = lifespan
+    return app

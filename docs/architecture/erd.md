@@ -82,7 +82,7 @@ erDiagram
 
 **approvals** — `id` PK · `proposal_id → action_proposals NOT NULL UNIQUE` · `staff_id → staff NOT NULL` · `decision text NOT NULL CHECK IN ('approve','reject')` · `params_hash text NOT NULL` (the proposal's own hash, copied by `record_decision`; must equal it at execute time) · `note text NULL` · `decided_at timestamptz NOT NULL`.
 
-**audit_events** — exists (migration 0001): `id` identity PK · `occurred_at timestamptz NOT NULL DEFAULT now()` · `run_id uuid NULL` · `actor text NOT NULL` · `event_type text NOT NULL` · `payload jsonb NOT NULL DEFAULT '{}'`. Append-only (row + TRUNCATE triggers, INSERT-only grants).
+**audit_events** — exists (migration 0001): `id` identity PK · `occurred_at timestamptz NOT NULL DEFAULT now()` · `run_id uuid NULL` · `actor text NOT NULL` · `event_type text NOT NULL` · `payload jsonb NOT NULL DEFAULT '{}'`. Append-only (row + TRUNCATE triggers, SELECT + column-limited INSERT grants (migration 0002)).
 
 **evaluation_runs** — `id` PK · `kind text NOT NULL CHECK IN ('intent','retrieval','rag_answer','agent','regression')` · `model_id text NULL` · `config jsonb NOT NULL` · `metrics jsonb NOT NULL` · `report_path text NOT NULL` (file under `reports/`) · `git_commit text NOT NULL` · `started_at timestamptz NOT NULL` · `finished_at timestamptz NOT NULL`.
 

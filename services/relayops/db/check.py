@@ -1,10 +1,11 @@
 """Print server and pgvector versions for the dev and test databases."""
 
+import psycopg
 from sqlalchemy import Engine, text
-from sqlalchemy.engine import make_url
+from sqlalchemy.exc import OperationalError
 
 from relayops.core.config import ConfigError, load_settings
-from relayops.db.engine import DatabaseUnavailable, create_engine_for, ping
+from relayops.db.engine import DatabaseUnavailable, create_engine_for, ping, psycopg_url
 
 
 def describe(engine: Engine) -> dict[str, str]:
@@ -17,10 +18,6 @@ def describe(engine: Engine) -> dict[str, str]:
     return {"server_version": str(version), "pgvector": vector or "not installed"}
 
 
-def _psycopg_url(url: str) -> str:
-    return make_url(url).set(drivername="postgresql+psycopg").render_as_string(hide_password=False)
-
-
 def main() -> int:
     """Check each configured database. Never prints URLs or passwords."""
     try:
@@ -29,14 +26,14 @@ def main() -> int:
         if settings.test_owner_database_url is not None:
             targets.append(("test", settings.test_owner_database_url.get_secret_value()))
         for label, url in targets:
-            engine = create_engine_for(_psycopg_url(url))
+            engine = create_engine_for(psycopg_url(url))
             ping(engine)
             info = describe(engine)
             print(f"{label}: postgres {info['server_version']}, pgvector {info['pgvector']}")
     except ConfigError as exc:
         print(f"config error: {exc}")
         return 1
-    except DatabaseUnavailable:
+    except (DatabaseUnavailable, OperationalError, psycopg.OperationalError):
         print("database unavailable")
         return 1
     return 0

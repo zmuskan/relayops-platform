@@ -12,8 +12,9 @@ import pytest
 from sqlalchemy import Engine
 
 from relayops.core.config import Settings, load_settings, role_url
-from relayops.db.engine import create_engine_for
-from relayops.db.roles import ensure_roles, passwords_from, psycopg_url
+from relayops.db.engine import create_engine_for, psycopg_url
+from relayops.db.roles import ensure_roles, passwords_from
+from tests.conftest import unsafe_test_database_reason
 
 
 @pytest.fixture(scope="session")
@@ -33,6 +34,11 @@ def run_alembic(*args: str) -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def migrated_test_db(settings: Settings, test_owner_url: str) -> None:
+    unsafe = unsafe_test_database_reason(
+        settings.owner_database_url.get_secret_value(), test_owner_url
+    )
+    if unsafe is not None:
+        pytest.exit(f"Refusing to rebuild the test database: {unsafe}", returncode=2)
     ensure_roles(test_owner_url, passwords_from(settings))
     run_alembic("downgrade", "base")
     run_alembic("upgrade", "head")

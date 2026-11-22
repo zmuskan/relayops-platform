@@ -145,7 +145,7 @@ flowchart TD
    | `relay_executor` | nobody (NOLOGIN) | owns the execute function; the only role that writes reversal transactions and proposal status |
 
    On Neon, roles belong to the branch and are shared by `relayops` and `relayops_test`, so `rebuild-db` drops tables, never roles. Role passwords live in `.env`.
-9. **Append-only audit.** `audit_events` has INSERT-only grants; a row trigger rejects UPDATE and DELETE; a statement trigger rejects TRUNCATE, and TRUNCATE is revoked. The owner could still disable triggers; that's accepted because no runtime process connects as the owner. Phase 1 tests connect as every runtime role and assert UPDATE, DELETE and TRUNCATE all fail.
+9. **Append-only audit.** `audit_events` has SELECT + column-limited INSERT grants (migration 0002); a row trigger rejects UPDATE and DELETE; a statement trigger rejects TRUNCATE, and TRUNCATE is revoked. The owner could still disable triggers; that's accepted because no runtime process connects as the owner. Phase 1 tests connect as every runtime role and assert UPDATE, DELETE and TRUNCATE all fail.
 10. **Everything logged** with timestamps and `run_id`: decisions, tool calls (inputs, outputs, duration, allowed or refused), retrieved chunks, approvals.
 
 ### Permission and approval matrix

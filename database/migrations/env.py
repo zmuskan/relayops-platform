@@ -9,8 +9,8 @@ from logging.config import fileConfig
 from alembic import context
 
 from relayops.core.config import load_settings
-from relayops.db.engine import create_engine_for
-from relayops.db.roles import owner_url_for, psycopg_url
+from relayops.db.engine import create_engine_for, psycopg_url
+from relayops.db.roles import owner_url_for
 
 config = context.config
 if config.config_file_name is not None:
@@ -27,11 +27,13 @@ def target_database() -> str:
 def run_migrations_online() -> None:
     url = psycopg_url(owner_url_for(load_settings(), target_database()))
     engine = create_engine_for(url)
-    with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=None)
-        with context.begin_transaction():
-            context.run_migrations()
-    engine.dispose()
+    try:
+        with engine.connect() as connection:
+            context.configure(connection=connection, target_metadata=None)
+            with context.begin_transaction():
+                context.run_migrations()
+    finally:
+        engine.dispose()
 
 
 if context.is_offline_mode():
