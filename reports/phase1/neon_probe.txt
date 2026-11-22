@@ -1,0 +1,8 @@
+PASS server: owner=neondb_owner; PostgreSQL 18.7 (84da7d8) on aarch64-unknown-linux-gnu
+PASS pgvector extension: pgvector 0.8.7
+PASS revoke CREATE on public: CREATE on schema public revoked from PUBLIC
+PASS create LOGIN and NOLOGIN roles: LOGIN role with token_urlsafe(32) password and NOLOGIN role created
+PASS log in as SQL-created role: connected as probe_login
+PASS SQL-created role not neon_superuser: SQL-created role is not a member of neon_superuser
+PASS SECURITY DEFINER owned by NOLOGIN role: called by probe_login, ran as probe_nologin
+PASS TRUNCATE trigger + identity insert: INSERT with only INSERT grant ok; owner TRUNCATE blocked by trigger

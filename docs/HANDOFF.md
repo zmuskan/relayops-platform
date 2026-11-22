@@ -4,7 +4,7 @@ Read this first when resuming. Updated after every task.
 
 ## Current
 - Phase 1 in progress on branch `phase-1`. Plan: `docs/superpowers/plans/2026-11-22-phase1-scaffolding.md`.
-- Ledger: Task 1 (8ad2a01), Task 2 (efe3076), Task 3 (4f24eae), Task 4a engine+db-check complete (mutation-checked tests; junior skipped red run). Probe script written, NOT yet run. Next: user creates Neon + .env → run `uv run python scripts/neon_probe.py` → Task 5.
+- Ledger: Tasks 1–4 complete (latest 63033a0 + probe report). Neon probe ALL PASS: PG 18.7, pgvector 0.8.7, owner neondb_owner. Next: Task 5 (lead).
 - Note: Codex sandbox blocks pytest tmp_path; lead re-runs tests outside the sandbox.
 - Ruling: per-task review by lead (not a reviewer subagent per task) — CLAUDE.md + token budget — cost if wrong: defects found later at phase-end QA/architect review.
 - Ruling: `docs/` excluded from ruff (ruff 0.15+ formats Markdown code blocks) — cost if wrong: none.
@@ -19,3 +19,8 @@ Neon Postgres (Docker only in Phase 9) · OpenAI behind `LLMClient` · agent app
 ## Open issues
 - User must create Neon project + `relayops` and `relayops_test` databases (Phase 1 task 2.5).
 - OpenAI budget cap not yet stated (default: 3 eval repeats).
+
+## Facts learned
+- Neon owner role is `neondb_owner`. Postgres 18.7, pgvector 0.8.7 → CI image must be `pgvector/pgvector:pg18`.
+- To make `relay_executor` own a function, owner first needs `GRANT relay_executor TO current_user` (PG16+ SET ROLE rule).
+- User's first `.env` had `-pooler` hosts; lead switched to direct hosts (backup at `~/.relayops/.env.bak`).
