@@ -16,4 +16,4 @@ def test_health_against_neon_as_relay_app(role_engine: Callable[[str], Engine]) 
     response = TestClient(app).get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "db": "ok"}
+    assert response.json() == {"status": "ok", "db": "ok", "model": "not_loaded"}
