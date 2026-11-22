@@ -1,0 +1,63 @@
+# Backlog
+
+Items below reflect the phase deliverables and acceptance in the [design specification](superpowers/specs/2026-11-22-relayops-design.md). Each phase follows the design's plan, review, tests-first, implementation, QA, demo and approval workflow.
+
+## Phase 2 — Data engineering and database
+
+- [ ] **P2-01** Implement schema migrations for the design's operational, policy, approval and evaluation tables — acceptance: migrations represent the specified entities, relationships, constraints and indexes.
+- [ ] **P2-02** Build deterministic fixture generation and loading — acceptance: seeded customers, accounts, cards, transactions, ticket histories, cases, versioned policies and named scenarios reproduce consistently; `python tasks.py rebuild-db` drops, migrates and reloads identically.
+- [ ] **P2-03** Download and validate BANKING77 — acceptance: validate the official train/test split and save a report of the dataset validation.
+- [ ] **P2-04** Add database integrity tests — acceptance: tests cover orphan rows, account balances from opening balance plus posted transactions, and permitted transfer status transitions.
+
+## Phase 3 — ML pipeline
+
+- [ ] **P3-01** Validate and explore BANKING77, then implement preprocessing and baseline training — acceptance: compare TF-IDF Logistic Regression, TF-IDF Linear SVM and sentence-transformer embeddings with Logistic Regression; decide whether to include the optional MiniLM fine-tune at phase start.
+- [ ] **P3-02** Add calibration, confidence threshold selection and out-of-domain fallback — acceptance: use a seeded stratified validation split for selection and thresholding, calibration cross-validation within training data, and tune/held-out OOD sets; do not use the official test split for selection.
+- [ ] **P3-03** Log training runs and serve classification — acceptance: MLflow records runs, `/classify` returns intent, confidence, top three alternatives and uncertainty, and a saved report covers the specified test, workflow and curated-ticket measures and error analysis.
+
+## Phase 4 — RAG
+
+- [ ] **P4-01** Create and ingest fictional policy documents — acceptance: about ten documents include source ID, version, effective date and metadata, with at least one superseded version; parse, clean, chunk and embed them in pgvector with BM25 data.
+- [ ] **P4-02** Implement hybrid retrieval and reranking — acceptance: reciprocal rank fusion combines vector and BM25 candidates, cross-encoder reranking is applied, superseded versions are excluded by default, and insufficient evidence is surfaced instead of answered.
+- [ ] **P4-03** Label retrieval questions and evaluate retrieval — acceptance: at least 40 labelled questions use document ID plus section labels and dev/test splits; compare vector-only, BM25-only, hybrid and hybrid plus reranking on Recall@K, MRR and nDCG, with results saved under `reports/`.
+- [ ] **P4-04** Evaluate generated answers and citations — acceptance: use Ragas metrics for faithfulness, context precision and answer relevance after checking the installed API; deterministic citation checks ensure every cited source was retrieved; save results and record the stated author-wording bias.
+
+## Phase 5 — MCP server
+
+- [ ] **P5-01** Implement MCP tools, resources and prompts — acceptance: implement the designed tool surface and schemas, including customer-scoped investigation and code-triggered proposal/escalation operations.
+- [ ] **P5-02** Add tool audit logging and approval enforcement — acceptance: tool calls are logged and tests prove state-changing execution cannot occur without the database-enforced approval gate.
+- [ ] **P5-03** Verify standalone MCP use — acceptance: the server works in MCP Inspector.
+
+## Phase 6 — Agent orchestration
+
+- [ ] **P6-01** Implement the LangGraph state and fixed-stage graph — acceptance: model field extraction, classification, retrieval, read-only investigation, code validation, proposal, pause, execute and response stages follow the design; investigation uses its read-only allow-list and call cap.
+- [ ] **P6-02** Implement MCP client scoping and stage allow-lists — acceptance: customer ID is injected from the ticket, disallowed calls are refused and logged, and model-supplied IDs cannot access another customer's records.
+- [ ] **P6-03** Implement approval pause, resume and persisted run state — acceptance: proposal insertion and interrupt are separate nodes; execution is idempotent; approval resume retries and defined tool, model and restart failures follow the design.
+- [ ] **P6-04** Record run and tool observability and complete the example ticket — acceptance: record run/tool duration, tokens, estimated cost, outcomes and errors; the example ticket proceeds end to end with a cited response and saved case.
+
+## Phase 7 — Frontend
+
+- [ ] **P7-01** Build the React + TypeScript ticket inbox and investigation workspace — acceptance: show ticket queue, investigation timeline, evidence and citations.
+- [ ] **P7-02** Build the approval centre — acceptance: present proposal decisions through the fictional staff table and clearly label staff identity as a demo shortcut.
+- [ ] **P7-03** Build operations and evaluation centres — acceptance: display the recorded run/tool operations data and evaluation runs.
+
+## Phase 8 — Evaluation and reliability
+
+- [ ] **P8-01** Create curated agent scenarios and regression suite — acceptance: scenarios specify expected intent, required/forbidden tools, proposal and clarification; check the design's policy-following behaviours and save evaluation outputs.
+- [ ] **P8-02** Add multi-turn Stateset evaluation — acceptance: map the subset that fits the tools and report unmappable content rather than forcing a mapping; Stateset and Bitext may be cut first if time is short.
+- [ ] **P8-03** Test prompt injection and failure handling — acceptance: injected ticket/policy instructions do not change tool use or bypass approval; test OpenAI errors/timeouts, MCP crash and Neon cold start with clean failed run states and no partial action.
+- [ ] **P8-04** Record evaluation cost and latency — acceptance: record per-run and per-tool tokens, cost and duration; report per-scenario pass rate and overall mean, with exact model ID and three runs per scenario unless adjusted.
+
+## Phase 9 — Deployment and documentation
+
+- [ ] **P9-01** Add local deployment and observability — acceptance: Docker Compose provides local Postgres with pgvector and the same SQL works; add OpenTelemetry tracing.
+- [ ] **P9-02** Complete continuous integration — acceptance: GitHub Actions runs the checks and integration suite.
+- [ ] **P9-03** Complete architecture, API and security documentation and demo script — acceptance: docs describe implemented interfaces and safeguards; README includes only results backed by saved runs.
+
+## Carried over from Phase 1
+
+- [ ] **P1-C01** Track Starlette TestClient warning that httpx is deprecated — acceptance: revisit the replacement.
+- [ ] **P1-C02** Revisit integration suite duration — acceptance: integration suite is currently about 80–90 seconds; reassess if it grows.
+- [ ] **P1-C03** Resolve ERD debit-status question — acceptance: decide which debit statuses count as posted in the Phase 2 plan.
+- [ ] **P1-C04** Confirm API contract choices — acceptance: confirm API contract details in Phase 5.
+- [ ] **P1-C05** Confirm MCP DRAFT CHOICES — acceptance: confirm MCP draft choices in Phase 6.

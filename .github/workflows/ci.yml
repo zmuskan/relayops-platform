@@ -1,0 +1,70 @@
+# Not yet executed: repository has no GitHub remote (see docs/backlog.md).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest -m "not integration"
+
+  integration:
+    needs: checks
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - name: Prepare databases and CI owner role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+          psql --host localhost --username postgres --dbname postgres <<'SQL'
+          CREATE DATABASE relayops;
+          CREATE DATABASE relayops_test;
+          CREATE ROLE ci_owner LOGIN CREATEROLE PASSWORD 'ci_owner';
+          ALTER DATABASE relayops OWNER TO ci_owner;
+          ALTER DATABASE relayops_test OWNER TO ci_owner;
+          GRANT CREATE ON DATABASE relayops TO ci_owner;
+          GRANT CREATE ON DATABASE relayops_test TO ci_owner;
+          SQL
+          psql --host localhost --username postgres --dbname relayops -c 'CREATE EXTENSION vector'
+          psql --host localhost --username postgres --dbname relayops_test -c 'CREATE EXTENSION vector'
+      - name: Run integration suite
+        env:
+          RELAYOPS_OWNER_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/relayops
+          RELAYOPS_TEST_OWNER_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/relayops_test
+          RELAYOPS_RELAY_APP_PASSWORD: ci-app-pass
+          RELAYOPS_RELAY_READONLY_PASSWORD: ci-readonly-pass
+          RELAYOPS_RELAY_TOOLS_PASSWORD: ci-tools-pass
+          RELAYOPS_RELAY_APPROVER_PASSWORD: ci-approver-pass
+        run: |
+          uv run python -m relayops.db.roles --target test
+          uv run pytest -m integration
