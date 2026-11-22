@@ -66,7 +66,7 @@ def selected_model_dir(task_dir: Path) -> Path:
     pointer = task_dir / SELECTED_FILE
     if not pointer.is_file():
         raise ArtifactError(f"no {SELECTED_FILE} in {task_dir}")
-    name = json.loads(pointer.read_text(encoding="utf-8"))["model_dir"]
-    model_dir = task_dir / name
+    name = str(json.loads(pointer.read_text(encoding="utf-8"))["model_dir"])
+    model_dir: Path = task_dir / name
     read_metadata(model_dir)
     return model_dir
