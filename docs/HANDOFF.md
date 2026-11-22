@@ -4,7 +4,7 @@ Read this first when resuming. Updated after every task.
 
 ## Current
 - Phase 1 in progress on branch `phase-1`. Plan: `docs/superpowers/plans/2026-11-22-phase1-scaffolding.md`.
-- Ledger: Task 1 (8ad2a01), Task 2 (efe3076), Task 3 complete (junior-dev; lead added pydantic mypy plugin + isort first-party). Next: Task 4 — blocked on user Neon setup + .env.
+- Ledger: Task 1 (8ad2a01), Task 2 (efe3076), Task 3 (4f24eae), Task 4a engine+db-check complete (mutation-checked tests; junior skipped red run). Probe script written, NOT yet run. Next: user creates Neon + .env → run `uv run python scripts/neon_probe.py` → Task 5.
 - Note: Codex sandbox blocks pytest tmp_path; lead re-runs tests outside the sandbox.
 - Ruling: per-task review by lead (not a reviewer subagent per task) — CLAUDE.md + token budget — cost if wrong: defects found later at phase-end QA/architect review.
 - Ruling: `docs/` excluded from ruff (ruff 0.15+ formats Markdown code blocks) — cost if wrong: none.
