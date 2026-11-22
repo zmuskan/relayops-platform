@@ -11,7 +11,7 @@ The point of the project is to show, honestly, that each part works and how well
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- The example ticket ("₹8,500 deducted, recipient hasn't received it, contacted support twice") goes end to end: classify → retrieve policy → investigate with tools → decide → request approval if needed → cited reply → saved case.
+- The example ticket ("I transferred ₹8,500 last week… deducted… recipient hasn't received it… contacted support twice"; owner changed "yesterday" → "last week" on 2026-11-22 so the 2-business-day reversal rule applies) goes end to end: classify → retrieve policy → investigate with tools → decide → request approval if needed → cited reply → saved case.
 - A real ML comparison on BANKING77, with calibrated confidence and an out-of-domain fallback.
 - Hybrid RAG with reranking and citations, evaluated on a labelled set.
 - An MCP server that works on its own in MCP Inspector.
