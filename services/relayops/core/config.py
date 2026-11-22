@@ -1,0 +1,40 @@
+"""The one Settings object. Values come from RELAYOPS_* env vars or a .env file."""
+
+from pydantic import SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+ENV_PREFIX = "RELAYOPS_"
+
+
+class ConfigError(Exception):
+    """Settings are missing or invalid."""
+
+
+class Settings(BaseSettings):
+    """Secrets are SecretStr so they never show up in repr or logs."""
+
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore")
+
+    owner_database_url: SecretStr
+    test_owner_database_url: SecretStr | None = None
+    relay_app_password: SecretStr
+    relay_readonly_password: SecretStr
+    relay_tools_password: SecretStr
+    relay_approver_password: SecretStr
+    log_level: str = "INFO"
+
+
+def load_settings(env_file: str | None = ".env") -> Settings:
+    """Build Settings, turning pydantic errors into a ConfigError naming the env keys."""
+    try:
+        return Settings(_env_file=env_file)
+    except ValidationError as exc:
+        keys = [f"{ENV_PREFIX}{str(err['loc'][0]).upper()}" for err in exc.errors()]
+        raise ConfigError(f"Invalid or missing settings: {', '.join(keys)}") from exc
+
+
+def role_url(base_url: str, role: str, password: str) -> str:
+    """Rebuild the owner URL for another DB role; keeps host, database and query."""
+    url = make_url(base_url).set(drivername="postgresql+psycopg", username=role, password=password)
+    return url.render_as_string(hide_password=False)

@@ -4,7 +4,7 @@ Read this first when resuming. Updated after every task.
 
 ## Current
 - Phase 1 in progress on branch `phase-1`. Plan: `docs/superpowers/plans/2026-11-22-phase1-scaffolding.md`.
-- Ledger: Task 1 complete (8ad2a01). Task 2 complete (Codex + lead simplification of write_env_if_absent). Next: Task 3 (settings, junior-dev).
+- Ledger: Task 1 (8ad2a01), Task 2 (efe3076), Task 3 complete (junior-dev; lead added pydantic mypy plugin + isort first-party). Next: Task 4 — blocked on user Neon setup + .env.
 - Note: Codex sandbox blocks pytest tmp_path; lead re-runs tests outside the sandbox.
 - Ruling: per-task review by lead (not a reviewer subagent per task) — CLAUDE.md + token budget — cost if wrong: defects found later at phase-end QA/architect review.
 - Ruling: `docs/` excluded from ruff (ruff 0.15+ formats Markdown code blocks) — cost if wrong: none.

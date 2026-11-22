@@ -37,11 +37,15 @@ extend-exclude = ["docs"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["relayops"]
+
 [tool.mypy]
 strict = true
 files = ["services", "tests", "tasks.py"]
 mypy_path = "services"
 explicit_package_bases = true
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
