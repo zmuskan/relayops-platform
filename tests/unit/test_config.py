@@ -3,7 +3,14 @@ from pathlib import Path
 import pytest
 from sqlalchemy.engine import make_url
 
-from relayops.core.config import ConfigError, Settings, load_ml_settings, load_settings, role_url
+from relayops.core.config import (
+    ConfigError,
+    MLSettings,
+    Settings,
+    load_ml_settings,
+    load_settings,
+    role_url,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -18,7 +25,8 @@ RELAYOPS_RELAY_APPROVER_PASSWORD=appr
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in Settings.model_fields:
+    # Clear every RELAYOPS_* setting (DB and ML paths) so the machine's env can't leak in.
+    for name in {*Settings.model_fields, *MLSettings.model_fields}:
         monkeypatch.delenv(f"RELAYOPS_{name.upper()}", raising=False)
 
 

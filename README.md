@@ -30,7 +30,7 @@ Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` sk
 
 | Command | Purpose |
 |---|---|
-| `python tasks.py setup` | Create `.env` if absent and sync dependencies with uv. |
+| `python tasks.py setup` | Create `.env` if absent and sync dependencies with uv. The first run downloads PyTorch with CUDA (about 2.5 GB on Windows) and can take a long while. |
 | `python tasks.py format` | Format the project with Ruff. |
 | `python tasks.py lint` | Run Ruff checks. |
 | `python tasks.py typecheck` | Run mypy. |

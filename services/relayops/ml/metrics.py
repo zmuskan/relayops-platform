@@ -37,9 +37,7 @@ def top_confusions(
 ) -> list[tuple[str, str, int]]:
     """Most frequent (true, predicted, count) mistakes; ties sorted by name."""
     pairs = zip(y_true.tolist(), y_pred.tolist(), strict=True)
-    counts: Counter[tuple[str, str]] = Counter(
-        (labels[t], labels[p]) for t, p in pairs if t != p
-    )
+    counts: Counter[tuple[str, str]] = Counter((labels[t], labels[p]) for t, p in pairs if t != p)
     ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
     return [(true, pred, n) for (true, pred), n in ranked[:k]]
 
