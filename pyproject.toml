@@ -39,7 +39,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-files = ["services", "tests", "scripts", "tasks.py"]
+files = ["services", "tests", "tasks.py"]
 mypy_path = "services"
 explicit_package_bases = true
 

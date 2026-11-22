@@ -1,0 +1,112 @@
+from pathlib import Path
+
+import pytest
+
+import tasks
+
+
+def test_check_runs_format_check_lint_typecheck_then_tests() -> None:
+    args = tasks.build_parser().parse_args(["check"])
+
+    assert tasks.plan_commands(args) == [
+        ["uv", "run", "ruff", "format", "--check", "."],
+        ["uv", "run", "ruff", "check", "."],
+        ["uv", "run", "mypy"],
+        ["uv", "run", "pytest"],
+    ]
+
+
+def test_unit_flag_excludes_integration() -> None:
+    args = tasks.build_parser().parse_args(["test", "--unit"])
+
+    assert args_marker(tasks.plan_commands(args)[0]) == ["-m", "not integration"]
+
+
+def args_marker(command: list[str]) -> list[str]:
+    marker_index = command.index("-m")
+    return command[marker_index : marker_index + 2]
+
+
+def test_migrate_requires_target() -> None:
+    with pytest.raises(SystemExit):
+        tasks.build_parser().parse_args(["migrate"])
+
+
+def test_migrate_passes_target_to_alembic() -> None:
+    args = tasks.build_parser().parse_args(["migrate", "--target", "test"])
+
+    command = tasks.plan_commands(args)[0]
+    assert command[command.index("-x") : command.index("-x") + 2] == [
+        "-x",
+        "target=test",
+    ]
+
+
+def test_commands_are_lists_not_shell_strings() -> None:
+    parser = tasks.build_parser()
+    cases = [
+        ["setup"],
+        ["format"],
+        ["lint"],
+        ["typecheck"],
+        ["test"],
+        ["test", "--unit"],
+        ["test", "--integration"],
+        ["check"],
+        ["db-roles", "--target", "dev"],
+        ["db-roles", "--target", "test"],
+        ["migrate", "--target", "dev"],
+        ["migrate", "--target", "test"],
+        ["db-check"],
+        ["demo"],
+    ]
+
+    for case in cases:
+        commands = tasks.plan_commands(parser.parse_args(case))
+        for command in commands:
+            assert isinstance(command, list)
+            for part in command:
+                assert isinstance(part, str)
+                assert " " not in part or part == "not integration"
+
+
+def test_env_sets_external_venv_when_unset() -> None:
+    env = tasks.build_env({})
+
+    assert env["UV_PROJECT_ENVIRONMENT"].endswith((".relayops\\venv", ".relayops/venv"))
+
+
+def test_existing_venv_env_var_wins() -> None:
+    env = tasks.build_env({"UV_PROJECT_ENVIRONMENT": "custom-env"})
+
+    assert env["UV_PROJECT_ENVIRONMENT"] == "custom-env"
+
+
+def test_setup_generates_env_with_random_role_passwords(tmp_path: Path) -> None:
+    keys = [
+        "RELAYOPS_RELAY_APP_PASSWORD",
+        "RELAYOPS_RELAY_READONLY_PASSWORD",
+        "RELAYOPS_RELAY_TOOLS_PASSWORD",
+        "RELAYOPS_RELAY_APPROVER_PASSWORD",
+    ]
+    example = tmp_path / ".env.example"
+    target = tmp_path / ".env"
+    example.write_text("\n".join(f"{key}=" for key in keys), encoding="utf-8")
+
+    assert tasks.write_env_if_absent(example, target) is True
+    values = [
+        line.split("=", maxsplit=1)[1] for line in target.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(set(values)) == 4
+    assert all(len(value) >= 40 for value in values)
+
+
+def test_write_env_if_absent_never_overwrites(tmp_path: Path) -> None:
+    example = tmp_path / ".env.example"
+    target = tmp_path / ".env"
+    example.write_text("RELAYOPS_RELAY_APP_PASSWORD=\n", encoding="utf-8")
+    original = b"KEEP=exact bytes\r\n"
+    target.write_bytes(original)
+
+    assert tasks.write_env_if_absent(example, target) is False
+    assert target.read_bytes() == original

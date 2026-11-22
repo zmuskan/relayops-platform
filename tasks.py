@@ -1,0 +1,108 @@
+"""Run project commands through uv without relying on shell parsing."""
+
+import argparse
+import os
+import secrets
+import subprocess
+from pathlib import Path
+
+PASSWORD_KEYS = (
+    "RELAYOPS_RELAY_APP_PASSWORD",
+    "RELAYOPS_RELAY_READONLY_PASSWORD",
+    "RELAYOPS_RELAY_TOOLS_PASSWORD",
+    "RELAYOPS_RELAY_APPROVER_PASSWORD",
+)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Keep command arguments explicit so invocations work across shells."""
+    parser = argparse.ArgumentParser(prog="tasks.py")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    for name in ("setup", "format", "lint", "typecheck", "check", "db-check", "demo"):
+        commands.add_parser(name)
+
+    test_parser = commands.add_parser("test")
+    test_flags = test_parser.add_mutually_exclusive_group()
+    test_flags.add_argument("--unit", action="store_true")
+    test_flags.add_argument("--integration", action="store_true")
+
+    for name in ("db-roles", "migrate"):
+        target_parser = commands.add_parser(name)
+        target_parser.add_argument("--target", required=True, choices=("dev", "test"))
+
+    return parser
+
+
+def plan_commands(args: argparse.Namespace) -> list[list[str]]:
+    """Describe commands as argv so paths and arguments stay shell independent."""
+    command = args.command
+    if command == "setup":
+        return [["uv", "sync"]]
+    if command == "format":
+        return [["uv", "run", "ruff", "format", "."]]
+    if command == "lint":
+        return [["uv", "run", "ruff", "check", "."]]
+    if command == "typecheck":
+        return [["uv", "run", "mypy"]]
+    if command == "test":
+        planned = ["uv", "run", "pytest"]
+        if args.unit:
+            planned.extend(["-m", "not integration"])
+        elif args.integration:
+            planned.extend(["-m", "integration"])
+        return [planned]
+    if command == "check":
+        return [
+            ["uv", "run", "ruff", "format", "--check", "."],
+            ["uv", "run", "ruff", "check", "."],
+            ["uv", "run", "mypy"],
+            ["uv", "run", "pytest"],
+        ]
+    if command == "db-roles":
+        return [["uv", "run", "python", "-m", "relayops.db.roles", "--target", args.target]]
+    if command == "migrate":
+        return [["uv", "run", "alembic", "-x", f"target={args.target}", "upgrade", "head"]]
+    if command == "db-check":
+        return [["uv", "run", "python", "-m", "relayops.db.check"]]
+    if command == "demo":
+        return [["uv", "run", "python", "-m", "relayops.demo.phase1"]]
+    raise ValueError(f"Unsupported command: {command}")
+
+
+def build_env(base: dict[str, str]) -> dict[str, str]:
+    """Keep uv-managed environments outside the synchronized project folder."""
+    env = base.copy()
+    if "UV_PROJECT_ENVIRONMENT" not in env:
+        env["UV_PROJECT_ENVIRONMENT"] = str(Path.home() / ".relayops" / "venv")
+    return env
+
+
+def write_env_if_absent(example: Path, target: Path) -> bool:
+    """Create local credentials once, preserving any existing user configuration."""
+    if target.exists():
+        return False
+
+    empty_password_lines = {f"{key}=" for key in PASSWORD_KEYS}
+    lines = [
+        f"{line}{secrets.token_urlsafe(32)}" if line.strip() in empty_password_lines else line
+        for line in example.read_text(encoding="utf-8").splitlines()
+    ]
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run planned commands and stop as soon as one fails."""
+    args = build_parser().parse_args(argv)
+    if args.command == "setup" and Path(".env.example").exists():
+        write_env_if_absent(Path(".env.example"), Path(".env"))
+    for command in plan_commands(args):
+        result = subprocess.run(command, env=build_env(dict(os.environ)), check=False)
+        if result.returncode != 0:
+            return result.returncode
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
