@@ -134,11 +134,11 @@ def _train_epoch(
 class _LoopSettings:
     """Per-run values the epoch loop needs; keeps `_train_epoch` arguments short."""
 
-    def __init__(self, batch_size: int, max_length: int, device: str) -> None:
+    def __init__(self, batch_size: int, max_length: int, device: str, use_amp: bool) -> None:
         self.batch_size = batch_size
         self.max_length = max_length
         self.device = device
-        self.use_amp = device == "cuda"
+        self.use_amp = use_amp and device == "cuda"
 
 
 class FineTunedMiniLM:
@@ -158,6 +158,7 @@ class FineTunedMiniLM:
         max_length: int = 64,
         device: str = "cuda",
         allow_cpu: bool = False,
+        use_amp: bool = False,
         on_epoch_end: Callable[[int, float], None] | None = None,
     ) -> None:
         self.model_name = model_name
@@ -170,6 +171,9 @@ class FineTunedMiniLM:
         self.max_length = max_length
         self.device = device
         self.allow_cpu = allow_cpu
+        # fp16 is off by default: on the GTX 1650 (no tensor cores) it measured 3x slower
+        # per step than fp32 (115 vs 37 ms, batch 32), see .superpowers ledger 2026-11-22.
+        self.use_amp = use_amp
         self.on_epoch_end = on_epoch_end
         self._model: Any = None
         self._tokenizer: Any = None
@@ -185,6 +189,7 @@ class FineTunedMiniLM:
             "lr": self.lr,
             "max_length": self.max_length,
             "device": self.device,
+            "use_amp": self.use_amp,
         }
 
     def _check_device(self) -> None:
@@ -209,7 +214,7 @@ class FineTunedMiniLM:
         model.to(self.device)
         steps_per_epoch = -(-len(texts) // self.batch_size)
         optimizer, scheduler = _make_optimizer(model, self.lr, steps_per_epoch * self.epochs)
-        settings = _LoopSettings(self.batch_size, self.max_length, self.device)
+        settings = _LoopSettings(self.batch_size, self.max_length, self.device, self.use_amp)
         scaler = torch.amp.GradScaler("cuda", enabled=settings.use_amp)
         rng = np.random.default_rng(self.seed)
         try:
