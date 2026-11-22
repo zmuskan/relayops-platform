@@ -1,0 +1,183 @@
+"""SQLAlchemy Core table definitions: the one place runtime code gets column names from.
+
+Mirrors docs/architecture/erd.md. Migrations stay literal SQL (so history never changes
+when this file does); tests/integration/test_schema.py checks this file against the
+live database column by column.
+"""
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    REAL,
+    BigInteger,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+
+metadata = MetaData()
+
+EMBEDDING_DIMENSIONS = 384
+
+
+def _id() -> Column[int]:
+    return Column("id", BigInteger, primary_key=True)
+
+
+def _ts(name: str, nullable: bool = False) -> Column[object]:
+    return Column(name, DateTime(timezone=True), nullable=nullable)
+
+
+customers = Table(
+    "customers",
+    metadata,
+    _id(),
+    Column("customer_code", Text, nullable=False, unique=True),
+    Column("full_name", Text, nullable=False),
+    Column("email", Text, nullable=False, unique=True),
+    Column("phone", Text, nullable=False),
+    Column("kyc_status", Text, nullable=False),
+    _ts("created_at"),
+)
+
+accounts = Table(
+    "accounts",
+    metadata,
+    _id(),
+    Column("customer_id", BigInteger, ForeignKey("customers.id"), nullable=False),
+    Column("account_number", Text, nullable=False, unique=True),
+    Column("account_type", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("opening_balance_paise", BigInteger, nullable=False),
+    _ts("opened_at"),
+)
+
+cards = Table(
+    "cards",
+    metadata,
+    _id(),
+    Column("account_id", BigInteger, ForeignKey("accounts.id"), nullable=False),
+    Column("last4", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("blocked_reason", Text, nullable=True),
+    _ts("issued_at"),
+)
+
+transactions = Table(
+    "transactions",
+    metadata,
+    _id(),
+    Column("account_id", BigInteger, ForeignKey("accounts.id"), nullable=False),
+    Column("direction", Text, nullable=False),
+    Column("amount_paise", BigInteger, nullable=False),
+    Column("rail", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("reference", Text, nullable=False, unique=True),
+    Column("counterparty", Text, nullable=False),
+    Column("merchant", Text, nullable=True),
+    Column(
+        "reverses_transaction_id",
+        BigInteger,
+        ForeignKey("transactions.id"),
+        nullable=True,
+        unique=True,
+    ),
+    _ts("posted_at", nullable=True),
+    _ts("created_at"),
+    _ts("updated_at"),
+)
+
+intents = Table(
+    "intents",
+    metadata,
+    _id(),
+    Column("label", Text, nullable=False, unique=True),
+    Column("workflow", Text, nullable=False),
+)
+
+tickets = Table(
+    "tickets",
+    metadata,
+    _id(),
+    Column("ticket_code", Text, nullable=False, unique=True),
+    Column("customer_id", BigInteger, ForeignKey("customers.id"), nullable=False),
+    Column("transaction_id", BigInteger, ForeignKey("transactions.id"), nullable=True),
+    Column("subject", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("intent_id", BigInteger, ForeignKey("intents.id"), nullable=True),
+    Column("intent_confidence", REAL, nullable=True),
+    _ts("opened_at"),
+    _ts("first_response_due_at", nullable=True),
+    _ts("resolution_due_at", nullable=True),
+)
+
+ticket_messages = Table(
+    "ticket_messages",
+    metadata,
+    _id(),
+    Column("ticket_id", BigInteger, ForeignKey("tickets.id"), nullable=False),
+    Column("sender", Text, nullable=False),
+    Column("body", Text, nullable=False),
+    _ts("sent_at"),
+)
+
+disputes = Table(
+    "disputes",
+    metadata,
+    _id(),
+    Column("transaction_id", BigInteger, ForeignKey("transactions.id"), nullable=False),
+    Column("status", Text, nullable=False),
+    _ts("raised_at"),
+)
+
+staff = Table(
+    "staff",
+    metadata,
+    _id(),
+    Column("staff_code", Text, nullable=False, unique=True),
+    Column("full_name", Text, nullable=False),
+    Column("role", Text, nullable=False),
+)
+
+knowledge_documents = Table(
+    "knowledge_documents",
+    metadata,
+    _id(),
+    Column("source_id", Text, nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("effective_date", Date, nullable=False),
+    Column("superseded_by_version", Integer, nullable=True),
+    Column("metadata", JSONB, nullable=False),
+)
+
+knowledge_chunks = Table(
+    "knowledge_chunks",
+    metadata,
+    _id(),
+    Column("document_id", BigInteger, ForeignKey("knowledge_documents.id"), nullable=False),
+    Column("section", Text, nullable=False),
+    Column("chunk_index", Integer, nullable=False),
+    Column("content", Text, nullable=False),
+    Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
+)
+
+# Load / delete order respects foreign keys.
+PHASE2_TABLES: tuple[Table, ...] = (
+    customers,
+    accounts,
+    cards,
+    transactions,
+    intents,
+    tickets,
+    ticket_messages,
+    disputes,
+    staff,
+    knowledge_documents,
+    knowledge_chunks,
+)

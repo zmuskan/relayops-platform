@@ -24,7 +24,7 @@ S = SELECT, I = INSERT, U = UPDATE, X = EXECUTE, — = nothing.
 | customers, accounts | S | — | S | — | S |
 | cards | S | — | S | — | S, U(status, blocked_reason) (unblock) |
 | transactions | S | — | S | — | S, I (reversal/refund credits, via function), U(status, updated_at) (original `failed → reversed`) |
-| tickets | S, I, U(status, intent, transaction_id, due dates) | — | S | — | — |
+| tickets | S, I, U(status, intent_id, intent_confidence, transaction_id, first_response_due_at, resolution_due_at) | — | S | — | S (execute check: ticket customer) |
 | ticket_messages | S, I | — | S | — | — |
 | intents | S | — | S | — | — |
 | disputes | S | — | S | — | — |
@@ -41,7 +41,7 @@ S = SELECT, I = INSERT, U = UPDATE, X = EXECUTE, — = nothing.
 | `record_decision(bigint, bigint, text, text)` | — | — | — | X | owner |
 | `expire_proposals()` | X | — | — | — | owner |
 
-**Implemented and tested in Phase 1:** the `audit_events` row only.
+**Implemented and tested:** `audit_events` (Phase 1, migrations 0001–0002) and all Phase 2 tables (migration 0003, `tests/integration/test_grants.py` exact matrix).
 
 `relay_approver` has no direct INSERT on `approvals`: the only write path is `record_decision`. `relay_tools` has no INSERT on `tool_invocations`: the MCP client wrapper (running as `relay_app`) writes every row, including refused calls.
 

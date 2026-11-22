@@ -12,6 +12,7 @@ dependencies = [
     "sqlalchemy",
     "psycopg[binary]",
     "alembic",
+    "pgvector>=0.5.1",
 ]
 
 [dependency-groups]

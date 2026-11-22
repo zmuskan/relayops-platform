@@ -32,6 +32,12 @@ def run_alembic(*args: str) -> None:
     subprocess.run([sys.executable, "-m", "alembic", "-x", "target=test", *args], check=True)
 
 
+@pytest.fixture(scope="session")
+def run_alembic_cmd() -> Callable[..., None]:
+    """Run an Alembic command against the TEST database."""
+    return run_alembic
+
+
 @pytest.fixture(scope="session", autouse=True)
 def migrated_test_db(settings: Settings, test_owner_url: str) -> None:
     unsafe = unsafe_test_database_reason(
