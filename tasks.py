@@ -3,7 +3,9 @@
 import argparse
 import os
 import secrets
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 PASSWORD_KEYS = (
@@ -75,6 +77,9 @@ def build_env(base: dict[str, str]) -> dict[str, str]:
     env = base.copy()
     if "UV_PROJECT_ENVIRONMENT" not in env:
         env["UV_PROJECT_ENVIRONMENT"] = str(Path.home() / ".relayops" / "venv")
+    # The uv installer puts uv here; shells opened before the install don't have it on PATH.
+    uv_dir = str(Path.home() / ".local" / "bin")
+    env["PATH"] = os.pathsep.join([uv_dir, env.get("PATH", "")])
     return env
 
 
@@ -97,8 +102,13 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "setup" and Path(".env.example").exists():
         write_env_if_absent(Path(".env.example"), Path(".env"))
+    env = build_env(dict(os.environ))
+    uv = shutil.which("uv", path=env["PATH"])
+    if uv is None:
+        print("uv was not found. Install it: https://docs.astral.sh/uv/", file=sys.stderr)
+        return 127
     for command in plan_commands(args):
-        result = subprocess.run(command, env=build_env(dict(os.environ)), check=False)
+        result = subprocess.run([uv, *command[1:]], env=env, check=False)
         if result.returncode != 0:
             return result.returncode
     return 0

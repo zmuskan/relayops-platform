@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -110,3 +111,18 @@ def test_write_env_if_absent_never_overwrites(tmp_path: Path) -> None:
 
     assert tasks.write_env_if_absent(example, target) is False
     assert target.read_bytes() == original
+
+
+def test_build_env_adds_uv_install_dir_to_path() -> None:
+    env = tasks.build_env({"PATH": "C:\other"})
+
+    assert env["PATH"].split(os.pathsep)[0] == str(Path.home() / ".local" / "bin")
+
+
+def test_main_reports_missing_uv(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("tasks.shutil.which", lambda *_args, **_kwargs: None)
+
+    assert tasks.main(["lint"]) == 127
+    assert "uv was not found" in capsys.readouterr().err
