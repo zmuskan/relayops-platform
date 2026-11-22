@@ -1,5 +1,7 @@
 """The one Settings object. Values come from RELAYOPS_* env vars or a .env file."""
 
+from pathlib import Path
+
 from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
@@ -24,6 +26,7 @@ class Settings(BaseSettings):
     relay_tools_password: SecretStr
     relay_approver_password: SecretStr
     log_level: str = "INFO"
+    data_dir: Path = Path.home() / ".relayops" / "data"
 
 
 def load_settings(env_file: str | None = ".env") -> Settings:

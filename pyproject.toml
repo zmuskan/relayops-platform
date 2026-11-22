@@ -14,6 +14,7 @@ dependencies = [
     "alembic",
     "pgvector>=0.5.1",
     "tzdata>=2026.6",
+    "pyarrow>=26.0.1",
 ]
 
 [dependency-groups]
@@ -52,3 +53,7 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: needs the Neon test database"]
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*"]
+ignore_missing_imports = true

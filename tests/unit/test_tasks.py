@@ -138,6 +138,12 @@ def test_api_command_runs_uvicorn_factory() -> None:
     ]
 
 
+def test_data_download_runs_banking77_module() -> None:
+    args = tasks.build_parser().parse_args(["data-download"])
+
+    assert tasks.plan_commands(args) == [["uv", "run", "python", "-m", "relayops.data.banking77"]]
+
+
 def test_main_runs_commands_from_repo_root(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[dict[str, object]] = []
 

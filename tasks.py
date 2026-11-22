@@ -23,7 +23,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="tasks.py")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    for name in ("setup", "format", "lint", "typecheck", "check", "db-check", "demo", "api"):
+    for name in (
+        "setup",
+        "format",
+        "lint",
+        "typecheck",
+        "check",
+        "db-check",
+        "demo",
+        "api",
+        "data-download",
+    ):
         commands.add_parser(name)
 
     test_parser = commands.add_parser("test")
@@ -71,6 +81,8 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         return [["uv", "run", "python", "-m", "relayops.db.check"]]
     if command == "api":
         return [["uv", "run", "uvicorn", "--factory", "relayops.api.main:build_app"]]
+    if command == "data-download":
+        return [["uv", "run", "python", "-m", "relayops.data.banking77"]]
     if command == "demo":
         return [["uv", "run", "python", "-m", "relayops.demo.phase1"]]
     raise ValueError(f"Unsupported command: {command}")
