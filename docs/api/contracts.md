@@ -19,10 +19,10 @@ Request: none.
 
 | Status | Response |
 |---|---|
-| 200 | `{"status": "ok", "db": "ok"}` |
-| 503 | `{"status": "degraded", "db": "unavailable"}` |
+| 200 | `{"status": "ok", "db": "ok", "model": "ok" or "not_loaded"}` |
+| 503 | `{"status": "degraded", "db": "unavailable", "model": "ok" or "not_loaded"}` |
 
-Phase 3 adds `"model": "ok" | "not_loaded"` to both bodies.
+`model` reports whether the intent model is loaded. A missing model does not degrade `status`: only the database does.
 
 ### `POST /classify`
 
@@ -30,12 +30,13 @@ Purpose: classify text and return calibrated confidence, top alternatives, and u
 
 Request model: `text: str` (required; non-empty after trimming, at most 2,000 characters).
 
-Response `200`: `intent: str`, `confidence: float` (0.0–1.0), `top3: list[IntentScore]` (at most 3 items), `uncertain: bool`; `IntentScore = {intent: str, confidence: float}`.
+Response `200`: `intent: str`, `workflow: str` (one of the eight agent workflows), `confidence: float` (0.0–1.0), `top3: list[IntentScore]` (at most 3 items), `uncertain: bool`; `IntentScore = {intent: str, confidence: float}`.
 
 | Status | Meaning |
 |---|---|
 | 200 | Classification returned |
-| 422 | Invalid request |
+| 422 | Invalid request (missing, non-string, empty after trim, or over 2,000 characters) |
+| 503 | `{"detail": "intent model not loaded"}` |
 
 ### `GET /tickets`
 

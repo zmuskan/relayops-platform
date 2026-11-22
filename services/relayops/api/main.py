@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from relayops.api.app import create_app
-from relayops.core.config import load_settings, role_url
+from relayops.core.config import load_ml_settings, load_settings, role_url
 from relayops.core.logging import setup_logging
 from relayops.db.engine import create_engine_for, ping
+from relayops.ml.inference import load_intent_classifier
 
 
 def build_app() -> FastAPI:
@@ -27,6 +28,6 @@ def build_app() -> FastAPI:
         yield
         engine.dispose()
 
-    app = create_app(lambda: ping(engine))
+    app = create_app(lambda: ping(engine), load_intent_classifier(load_ml_settings()))
     app.router.lifespan_context = lifespan
     return app
