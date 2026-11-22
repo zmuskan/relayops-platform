@@ -144,6 +144,18 @@ def test_data_download_runs_banking77_module() -> None:
     assert tasks.plan_commands(args) == [["uv", "run", "python", "-m", "relayops.data.banking77"]]
 
 
+def test_rebuild_db_command_passes_flags() -> None:
+    parser = tasks.build_parser()
+    base = ["uv", "run", "python", "-m", "relayops.data.rebuild", "--target", "dev"]
+
+    assert tasks.plan_commands(parser.parse_args(["rebuild-db", "--target", "dev"])) == [base]
+    assert tasks.plan_commands(parser.parse_args(["rebuild-db", "--target", "dev", "--yes"])) == [
+        [*base, "--yes"]
+    ]
+    with pytest.raises(SystemExit):
+        parser.parse_args(["rebuild-db"])
+
+
 def test_main_runs_commands_from_repo_root(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[dict[str, object]] = []
 

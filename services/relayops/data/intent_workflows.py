@@ -1,4 +1,4 @@
-"""Route BANKING77 intents to eight agent workflows; draft pending product-owner review."""
+"""Route BANKING77 intents to eight agent workflows; approved by the product owner on 2026-11-22."""
 
 from typing import Literal
 

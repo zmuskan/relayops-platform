@@ -1,6 +1,6 @@
 # BANKING77 intent to workflow mapping
 
-Draft mapping from the 77 BANKING77 labels to eight agent workflows; product-owner review is required, especially for the judgement calls below.
+Mapping from the 77 BANKING77 labels to the eight agent workflows. **Approved by the product owner as drafted on 2026-11-22.** The judgement calls below are recorded for transparency.
 
 | Workflow | Intents | Count |
 |---|---|---:|

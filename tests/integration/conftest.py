@@ -12,6 +12,9 @@ import pytest
 from sqlalchemy import Engine
 
 from relayops.core.config import Settings, load_settings, role_url
+from relayops.data.fixtures import build_population
+from relayops.data.load import load_dataset
+from relayops.data.scenarios import add_scenarios
 from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import ensure_roles, passwords_from
 from relayops.db.safety import unsafe_test_database_reason
@@ -48,6 +51,11 @@ def migrated_test_db(settings: Settings, test_owner_url: str) -> None:
     ensure_roles(test_owner_url, passwords_from(settings))
     run_alembic("downgrade", "base")
     run_alembic("upgrade", "head")
+    engine = create_engine_for(test_owner_url)
+    try:
+        load_dataset(engine, add_scenarios(build_population()))
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture(scope="session")

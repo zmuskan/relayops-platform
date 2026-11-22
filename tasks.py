@@ -45,6 +45,10 @@ def build_parser() -> argparse.ArgumentParser:
         target_parser = commands.add_parser(name)
         target_parser.add_argument("--target", required=True, choices=("dev", "test"))
 
+    rebuild_parser = commands.add_parser("rebuild-db")
+    rebuild_parser.add_argument("--target", required=True, choices=("dev", "test"))
+    rebuild_parser.add_argument("--yes", action="store_true")
+
     return parser
 
 
@@ -77,6 +81,11 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         return [["uv", "run", "python", "-m", "relayops.db.roles", "--target", args.target]]
     if command == "migrate":
         return [["uv", "run", "alembic", "-x", f"target={args.target}", "upgrade", "head"]]
+    if command == "rebuild-db":
+        planned = ["uv", "run", "python", "-m", "relayops.data.rebuild", "--target", args.target]
+        if args.yes:
+            planned.append("--yes")
+        return [planned]
     if command == "db-check":
         return [["uv", "run", "python", "-m", "relayops.db.check"]]
     if command == "api":
