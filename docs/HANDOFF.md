@@ -3,7 +3,7 @@
 Read this first when resuming. Updated after every task.
 
 ## Current
-- Phase 1 COMPLETE on branch `phase-1`, awaiting product-owner approval. Do not start Phase 2 until approved.
+- Phase 1 APPROVED by owner and merged to master (ff). Phase 2 (data engineering) planning on branch `phase-2`.
 - Final state: 156 tests pass (incl. integration on Neon); ruff/mypy clean; demo + probe reports in `reports/phase1/`.
 - Review gate done: functional QA all PASS; adversarial QA nothing broke; architect BLOCKING items fixed (empty .env values, test-DB guard) + should-fixes (column-limited audit INSERT via migration 0002, P0001 asserts, demo owner trigger steps, URL helpers in db/engine.py, tasks.py cwd anchoring + `api` command, CI --locked). Low items parked in docs/backlog.md (P1-R01..R05).
 - Rulings: per-task review by lead; docs/ excluded from ruff; never commit unless `python tasks.py check` exit code is 0.
