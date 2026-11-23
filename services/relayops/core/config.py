@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -51,6 +51,20 @@ class MLSettings(DataSettings):
     mlflow_tracking_uri: str = f"sqlite:///{(RELAYOPS_HOME / 'mlflow.db').as_posix()}"
     mlflow_artifacts_dir: Path = RELAYOPS_HOME / "mlartifacts"
     intent_model_dir: Path | None = None  # overrides models_dir/intent/selected.json
+
+
+class LLMSettings(BaseSettings):
+    """Hosted-model settings; like DataSettings, needs no DB secrets. Key is optional."""
+
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", env_ignore_empty=True)
+
+    # Read without the RELAYOPS_ prefix: OPENAI_API_KEY is the variable everyone expects.
+    openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
+    llm_model: str | None = None  # RELAYOPS_LLM_MODEL, chosen from the key's model list
+
+
+def load_llm_settings(env_file: str | None = ".env") -> LLMSettings:
+    return LLMSettings(_env_file=env_file)
 
 
 def load_ml_settings(env_file: str | None = ".env") -> MLSettings:
