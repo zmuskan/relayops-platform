@@ -47,6 +47,33 @@ def test_migrate_passes_target_to_alembic() -> None:
     ]
 
 
+def test_ingest_policies_passes_target_and_embedder() -> None:
+    args = tasks.build_parser().parse_args(
+        ["ingest-policies", "--target", "test", "--embedder", "bge"]
+    )
+
+    assert tasks.plan_commands(args) == [
+        [
+            "uv",
+            "run",
+            "python",
+            "-m",
+            "relayops.ingestion.ingest",
+            "--target",
+            "test",
+            "--embedder",
+            "bge",
+        ]
+    ]
+
+
+def test_ingest_policies_requires_known_embedder() -> None:
+    with pytest.raises(SystemExit):
+        tasks.build_parser().parse_args(
+            ["ingest-policies", "--target", "dev", "--embedder", "other"]
+        )
+
+
 def test_commands_are_lists_not_shell_strings() -> None:
     parser = tasks.build_parser()
     cases = [

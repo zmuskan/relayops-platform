@@ -66,7 +66,7 @@ erDiagram
 
 **knowledge_documents** — `id` PK · `source_id text NOT NULL` (e.g. `POL-REFUND`) · `version int NOT NULL CHECK (> 0)` · `title text NOT NULL` · `effective_date date NOT NULL` · `superseded_by_version int NULL` · `metadata jsonb NOT NULL DEFAULT '{}'` · `UNIQUE (source_id, version)`.
 
-**knowledge_chunks** — `id` PK · `document_id → knowledge_documents NOT NULL` · `section text NOT NULL` (retrieval labels use document + section, design §10) · `chunk_index int NOT NULL` · `content text NOT NULL` · `embedding vector(384) NOT NULL` (both candidate models output 384 dimensions) · `UNIQUE (document_id, chunk_index)`.
+**knowledge_chunks** — `id` PK · `document_id → knowledge_documents NOT NULL` · `section text NOT NULL` (retrieval labels use document + section, design §10) · `chunk_index int NOT NULL` · `content text NOT NULL` · `embedding vector(384) NOT NULL` (both candidate models output 384 dimensions) · `embedder text NOT NULL` (model id that produced the vector; migration 0005) · `UNIQUE (document_id, chunk_index)`.
 
 ### Agent and approvals (Phases 5–6)
 

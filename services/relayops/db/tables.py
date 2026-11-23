@@ -165,6 +165,7 @@ knowledge_chunks = Table(
     Column("chunk_index", Integer, nullable=False),
     Column("content", Text, nullable=False),
     Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
+    Column("embedder", Text, nullable=False),  # model id that produced `embedding`
 )
 
 # Load / delete order respects foreign keys.
