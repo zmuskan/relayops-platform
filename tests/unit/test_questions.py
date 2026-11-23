@@ -1,6 +1,5 @@
 """The labelled retrieval question set (knowledge/evaluation/questions.jsonl)."""
 
-import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -9,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from relayops.ingestion.documents import PolicyDocument, load_documents
+from relayops.rag.evaluate import question_split
 
 ROOT = Path(__file__).resolve().parents[2]
 QUESTIONS = ROOT / "knowledge" / "evaluation" / "questions.jsonl"
@@ -39,11 +39,6 @@ def current_sections() -> dict[str, set[str]]:
         for d in docs
         if d.superseded_by_version is None
     }
-
-
-def split(question: str) -> str:
-    """dev / test assignment, stable across edits of other questions."""
-    return "dev" if hashlib.sha256(question.encode("utf-8")).digest()[-1] % 2 == 0 else "test"
 
 
 def test_schema(questions: list[Question]) -> None:
@@ -81,8 +76,8 @@ def test_version_traps_cite_v2(questions: list[Question]) -> None:
 
 
 def test_dev_test_split_is_stable_and_both_nonempty(questions: list[Question]) -> None:
-    parts = {split(str(q.question)) for q in questions if q.answerable}
-    unanswerable_parts = {split(str(q.question)) for q in questions if not q.answerable}
+    parts = {question_split(str(q.question)) for q in questions if q.answerable}
+    unanswerable_parts = {question_split(str(q.question)) for q in questions if not q.answerable}
 
     assert parts == {"dev", "test"}
     assert unanswerable_parts == {"dev", "test"}

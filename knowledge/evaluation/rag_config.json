@@ -1,0 +1,7 @@
+{
+  "embedder": "minilm",
+  "embedder_id": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "rerank_min_score": -5.155462741851807,
+  "chosen_on": "dev",
+  "git_commit": "89eb93b2dd77062c9bb064e5a11bc27586ecb3d9"
+}

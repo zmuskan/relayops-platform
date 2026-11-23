@@ -74,6 +74,16 @@ def test_ingest_policies_requires_known_embedder() -> None:
         )
 
 
+def test_eval_rag_runs_evaluate_module_and_forwards_with_llm() -> None:
+    parser = tasks.build_parser()
+
+    plain = tasks.plan_commands(parser.parse_args(["eval-rag"]))
+    with_llm = tasks.plan_commands(parser.parse_args(["eval-rag", "--with-llm"]))
+
+    assert plain == [["uv", "run", "python", "-m", "relayops.rag.evaluate"]]
+    assert with_llm == [["uv", "run", "python", "-m", "relayops.rag.evaluate", "--with-llm"]]
+
+
 def test_commands_are_lists_not_shell_strings() -> None:
     parser = tasks.build_parser()
     cases = [

@@ -61,6 +61,9 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_parser.add_argument("--target", required=True, choices=("dev", "test"))
     ingest_parser.add_argument("--embedder", required=True, choices=("minilm", "bge"))
 
+    eval_parser = commands.add_parser("eval-rag")
+    eval_parser.add_argument("--with-llm", action="store_true")
+
     return parser
 
 
@@ -106,6 +109,11 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         return [
             ["uv", "run", "python", "-m", "relayops.ingestion.ingest"]
             + ["--target", args.target, "--embedder", args.embedder]
+        ]
+    if command == "eval-rag":
+        return [
+            ["uv", "run", "python", "-m", "relayops.rag.evaluate"]
+            + (["--with-llm"] if args.with_llm else [])
         ]
     if command == "train-intent":
         return [

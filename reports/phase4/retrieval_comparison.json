@@ -1,0 +1,241 @@
+{
+  "git_commit": "89eb93b2dd77062c9bb064e5a11bc27586ecb3d9",
+  "data": {
+    "dev": {
+      "answerable": 22,
+      "unanswerable": 5
+    },
+    "test": {
+      "answerable": 24,
+      "unanswerable": 5
+    },
+    "documents": 11,
+    "chunks": 56
+  },
+  "metrics": {
+    "dev": {
+      "minilm": {
+        "vector": {
+          "recall@1": 0.6818181818181818,
+          "recall@3": 0.8863636363636364,
+          "recall@5": 0.9318181818181818,
+          "mrr": 0.8196969696969698,
+          "ndcg@5": 0.836035875487017
+        },
+        "bm25": {
+          "recall@1": 0.4772727272727273,
+          "recall@3": 0.7045454545454546,
+          "recall@5": 0.7954545454545454,
+          "mrr": 0.6287878787878788,
+          "ndcg@5": 0.6654997810952591
+        },
+        "hybrid": {
+          "recall@1": 0.5909090909090909,
+          "recall@3": 0.8409090909090909,
+          "recall@5": 0.8409090909090909,
+          "mrr": 0.75,
+          "ndcg@5": 0.7621725436646702
+        },
+        "hybrid_rerank": {
+          "recall@1": 0.7727272727272727,
+          "recall@3": 0.8863636363636364,
+          "recall@5": 0.8863636363636364,
+          "mrr": 0.856060606060606,
+          "ndcg@5": 0.8520034975607689
+        }
+      },
+      "bge": {
+        "vector": {
+          "recall@1": 0.6363636363636364,
+          "recall@3": 0.8409090909090909,
+          "recall@5": 0.8409090909090909,
+          "mrr": 0.7727272727272727,
+          "ndcg@5": 0.7789484639568767
+        },
+        "bm25": {
+          "recall@1": 0.4772727272727273,
+          "recall@3": 0.7045454545454546,
+          "recall@5": 0.7954545454545454,
+          "mrr": 0.6287878787878788,
+          "ndcg@5": 0.6654997810952591
+        },
+        "hybrid": {
+          "recall@1": 0.7272727272727273,
+          "recall@3": 0.8409090909090909,
+          "recall@5": 0.8863636363636364,
+          "mrr": 0.8196969696969698,
+          "ndcg@5": 0.8241331706168844
+        },
+        "hybrid_rerank": {
+          "recall@1": 0.7727272727272727,
+          "recall@3": 0.8863636363636364,
+          "recall@5": 0.8863636363636364,
+          "mrr": 0.856060606060606,
+          "ndcg@5": 0.8520034975607689
+        }
+      }
+    },
+    "test": {
+      "minilm": {
+        "vector": {
+          "recall@1": 0.638888888888889,
+          "recall@3": 0.8055555555555555,
+          "recall@5": 0.8680555555555555,
+          "mrr": 0.7951388888888888,
+          "ndcg@5": 0.7871111469386625
+        },
+        "bm25": {
+          "recall@1": 0.3958333333333333,
+          "recall@3": 0.875,
+          "recall@5": 0.8958333333333334,
+          "mrr": 0.6458333333333334,
+          "ndcg@5": 0.6932654356132449
+        },
+        "hybrid": {
+          "recall@1": 0.6597222222222222,
+          "recall@3": 0.7916666666666666,
+          "recall@5": 0.8541666666666666,
+          "mrr": 0.7930555555555556,
+          "ndcg@5": 0.784017617563741
+        },
+        "hybrid_rerank": {
+          "recall@1": 0.7361111111111112,
+          "recall@3": 0.9375,
+          "recall@5": 0.9375,
+          "mrr": 0.9097222222222222,
+          "ndcg@5": 0.8816790252349748
+        }
+      },
+      "bge": {
+        "vector": {
+          "recall@1": 0.6180555555555556,
+          "recall@3": 0.7361111111111112,
+          "recall@5": 0.7777777777777778,
+          "mrr": 0.7534722222222222,
+          "ndcg@5": 0.7248522564271017
+        },
+        "bm25": {
+          "recall@1": 0.3958333333333333,
+          "recall@3": 0.875,
+          "recall@5": 0.8958333333333334,
+          "mrr": 0.6458333333333334,
+          "ndcg@5": 0.6932654356132449
+        },
+        "hybrid": {
+          "recall@1": 0.6041666666666666,
+          "recall@3": 0.7777777777777778,
+          "recall@5": 0.8541666666666666,
+          "mrr": 0.7465277777777778,
+          "ndcg@5": 0.7559885723152528
+        },
+        "hybrid_rerank": {
+          "recall@1": 0.7361111111111112,
+          "recall@3": 0.9375,
+          "recall@5": 0.9375,
+          "mrr": 0.9097222222222222,
+          "ndcg@5": 0.8816790252349748
+        }
+      }
+    }
+  },
+  "choices": {
+    "embedder": "minilm",
+    "embedder_id": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "embedder_rule": "highest dev nDCG@5 of hybrid_rerank; unless it beats minilm by less than 0.005, then minilm",
+    "dev_ndcg5_hybrid_rerank": {
+      "minilm": 0.8520034975607689,
+      "bge": 0.8520034975607689
+    },
+    "rerank_min_score": -5.155462741851807,
+    "threshold_rule": "among dev top-reranker scores, refuse the most unanswerable questions while keeping at least 95% of answerable ones",
+    "threshold_note": null
+  },
+  "refusal": {
+    "dev": {
+      "kept_answerable": 1.0,
+      "refused_unanswerable": 1.0
+    },
+    "test": {
+      "kept_answerable": 1.0,
+      "refused_unanswerable": 1.0
+    }
+  },
+  "version_traps": {
+    "minilm": {
+      "questions": 4,
+      "leaks": {
+        "vector": 0,
+        "bm25": 0,
+        "hybrid": 0,
+        "hybrid_rerank": 0
+      }
+    },
+    "bge": {
+      "questions": 4,
+      "leaks": {
+        "vector": 0,
+        "bm25": 0,
+        "hybrid": 0,
+        "hybrid_rerank": 0
+      }
+    }
+  },
+  "latency": {
+    "minilm": {
+      "vector": {
+        "p50_ms": 1216.793899948243,
+        "p95_ms": 1337.5127750623506
+      },
+      "bm25": {
+        "p50_ms": 0.2483499702066183,
+        "p95_ms": 0.35172500065527856
+      },
+      "hybrid": {
+        "p50_ms": 1240.1423000264913,
+        "p95_ms": 1371.1137749487534
+      },
+      "hybrid_rerank": {
+        "p50_ms": 1330.889799981378,
+        "p95_ms": 1627.4215249868575
+      }
+    },
+    "bge": {
+      "vector": {
+        "p50_ms": 1196.433499979321,
+        "p95_ms": 1285.9535250172485
+      },
+      "bm25": {
+        "p50_ms": 0.2263499773107469,
+        "p95_ms": 0.3531500115059316
+      },
+      "hybrid": {
+        "p50_ms": 1239.5331499865279,
+        "p95_ms": 1346.2529750540853
+      },
+      "hybrid_rerank": {
+        "p50_ms": 1380.2912999526598,
+        "p95_ms": 1593.2016500737518
+      }
+    }
+  },
+  "models": [
+    {
+      "name": "sentence-transformers/all-MiniLM-L6-v2",
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "licence": "Apache-2.0"
+    },
+    {
+      "name": "BAAI/bge-small-en-v1.5",
+      "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "licence": "MIT"
+    },
+    {
+      "name": "cross-encoder/ms-marco-MiniLM-L6-v2",
+      "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+      "licence": "Apache-2.0"
+    }
+  ],
+  "llm": {
+    "status": "available_not_run"
+  }
+}
