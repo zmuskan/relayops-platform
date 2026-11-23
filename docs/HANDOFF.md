@@ -6,7 +6,8 @@ Read this first when resuming. Updated after every task.
 - Phase 1 APPROVED, merged to master. Phase 2 plan APPROVED (docs/superpowers/plans/2026-11-22-phase2-data.md); executing on branch `phase-2`.
 - Phase 2 APPROVED, merged to master (3ca2221).
 - Phase 3 plan APPROVED (docs/superpowers/plans/2026-11-22-phase3-ml.md), branch `phase-3`. Ledger P3: Task 1 complete (torch 2.14.1+cu126 on Windows / 2.15.0+cpu on Linux via explicit uv indexes; MLSettings; train-intent, gpu-check, test --model; check excludes slow+model; ADR 0009). Next: Task 2 datasets (junior) + Codex handwritten OOD file.
-- Ledger P3: ALL TASKS COMPLETE incl. review (run inline after subagent rate limits): functional + adversarial probes pass; leakage clean; fixes 2d7585f (pointer traversal, metadata validation, load-time label/width checks). check 420 passed (~7.5 min). Awaiting owner approval; next Phase 4 (RAG). Open: P3-R02 uncertain flagship routing (Phase 6).
+- Phase 3 APPROVED, merged to master (3643ba1).
+- Phase 4 (branch phase-4): Tasks 1-8 complete, awaiting owner approval. Results reports/phase4 (hybrid+rerank test nDCG@5 0.882, MiniLM chosen on dev, refusal threshold -5.1555, 0 superseded leaks). No OpenAI calls made (key exists in user env; spend not approved). Dev DB migrated to 0005 and re-ingested with MiniLM.
 - Note: MLflow prints an 'agent hint' on import; silenced via MLFLOW_DISABLE_AGENT_HINT=1 (tasks.py + relayops.ml.configure_environment).
 - Final state: 156 tests pass (incl. integration on Neon); ruff/mypy clean; demo + probe reports in `reports/phase1/`.
 - Review gate done: functional QA all PASS; adversarial QA nothing broke; architect BLOCKING items fixed (empty .env values, test-DB guard) + should-fixes (column-limited audit INSERT via migration 0002, P0001 asserts, demo owner trigger steps, URL helpers in db/engine.py, tasks.py cwd anchoring + `api` command, CI --locked). Low items parked in docs/backlog.md (P1-R01..R05).
