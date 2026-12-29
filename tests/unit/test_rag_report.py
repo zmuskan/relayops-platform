@@ -3,7 +3,7 @@ from typing import Any
 from relayops.rag.report import render
 
 
-def _results(llm_status: str = "pending") -> dict[str, Any]:
+def _results() -> dict[str, Any]:
     metrics = {"recall@1": 0.5, "recall@3": 0.7, "recall@5": 0.8, "mrr": 0.6, "ndcg@5": 0.65}
     methods = ("vector", "bm25", "hybrid", "hybrid_rerank")
     by_method = {m: dict(metrics) for m in methods}
@@ -39,7 +39,6 @@ def _results(llm_status: str = "pending") -> dict[str, Any]:
         },
         "latency": {"minilm": latency, "bge": latency},
         "models": [{"name": "m", "revision": "r", "licence": "Apache-2.0"}],
-        "llm": {"status": llm_status},
     }
 
 
@@ -61,12 +60,5 @@ def test_render_includes_every_section() -> None:
     assert "questions written by the corpus author" in text
 
 
-def test_report_marks_pending_llm_section_without_key() -> None:
-    assert "Generation and Ragas: pending (no OPENAI_API_KEY)" in render(_results("pending"))
-
-
-def test_render_says_key_available_but_not_run() -> None:
-    text = render(_results("available_not_run"))
-
-    assert "OPENAI_API_KEY is available" in text
-    assert "pending (no OPENAI_API_KEY)" not in text
+def test_report_says_generation_was_not_evaluated() -> None:
+    assert "Generation and Ragas: not run" in render(_results())

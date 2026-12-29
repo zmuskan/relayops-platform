@@ -20,6 +20,9 @@ REQUIRED_KEYS = (
     "summary",
 )
 
+# Headings go into the prompt's excerpt markers, which these characters could break.
+UNSAFE_HEADING_CHARS = frozenset('<>"')
+
 
 class DocumentError(Exception):
     """A policy document is malformed."""
@@ -60,7 +63,7 @@ def _split_front_matter(raw: str, path: Path) -> tuple[dict[str, object], str]:
     return meta, raw[end + len("\n---\n") :]
 
 
-def _sections(body: str) -> tuple[Section, ...]:
+def _sections(body: str, path: Path) -> tuple[Section, ...]:
     sections: list[Section] = []
     heading: str | None = None
     lines: list[str] = []
@@ -69,6 +72,8 @@ def _sections(body: str) -> tuple[Section, ...]:
             if heading is not None:
                 sections.append(Section(heading, "\n".join(lines).strip()))
             heading, lines = line[3:].strip(), []
+            if UNSAFE_HEADING_CHARS.intersection(heading):
+                raise DocumentError(f'{path.name}: heading must not contain any of < > "')
         elif heading is not None:
             lines.append(line)
     if heading is not None:
@@ -90,7 +95,7 @@ def load_document(path: Path) -> PolicyDocument:
         effective_date=effective,
         superseded_by_version=None if superseded is None else int(str(superseded)),
         summary=str(meta["summary"]).strip(),
-        sections=_sections(body),
+        sections=_sections(body, path),
     )
 
 

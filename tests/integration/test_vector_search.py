@@ -4,15 +4,16 @@ No `test_database_lock` here: the session setup already holds it (see test_inges
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from relayops.ingestion.documents import load_documents
 from relayops.ingestion.embedder import FakeEmbedder
 from relayops.ingestion.ingest import CORPUS_DIR, ingest
 from relayops.rag.rerank import FakeReranker
-from relayops.rag.retrieve import RetrievalError, Retriever, vector_search
+from relayops.rag.retrieve import Method, RetrievalError, Retriever, vector_search
 
 pytestmark = pytest.mark.integration
 
@@ -59,3 +60,35 @@ def test_hindi_query_does_not_crash(readonly: Engine) -> None:
 
     assert result.method == "hybrid"
     assert len(result.chunks) > 0
+
+
+def test_policy_superseded_after_first_query_disappears_from_a_live_retriever(
+    owner_engine: Engine, readonly: Engine
+) -> None:
+    retriever = Retriever(readonly, FakeEmbedder(), FakeReranker(), min_score=0.0)
+    query = "UPI limit per customer per day"
+    assert "POL-LIMITS" in {c.source_id for c in retriever.retrieve(query, "bm25").chunks}
+    documents = load_documents(CORPUS_DIR)
+    retired = [
+        replace(d, superseded_by_version=2) if d.source_id == "POL-LIMITS" else d for d in documents
+    ]
+
+    ingest(owner_engine, retired, FakeEmbedder())
+
+    methods: tuple[Method, ...] = ("bm25", "hybrid", "hybrid_rerank")
+    for method in methods:
+        chunks = retriever.retrieve(query, method, top_k=50).chunks
+        assert chunks
+        assert "POL-LIMITS" not in {c.source_id for c in chunks}
+
+
+@pytest.mark.parametrize("method", ["vector", "bm25", "hybrid_rerank"])
+def test_empty_knowledge_tables_are_an_error_not_a_policy_gap(
+    owner_engine: Engine, readonly: Engine, method: Method
+) -> None:
+    with owner_engine.begin() as conn:
+        conn.execute(text("DELETE FROM knowledge_chunks"))
+    retriever = Retriever(readonly, FakeEmbedder(), FakeReranker(), min_score=-5.0)
+
+    with pytest.raises(RetrievalError, match="ingest-policies"):
+        retriever.retrieve(QUERY, method)

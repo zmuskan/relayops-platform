@@ -6,6 +6,7 @@ Everything that needs a model takes an `LLMClient`. Two implementations exist:
 class here; callers don't change.
 """
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -19,13 +20,17 @@ class LLMUnavailable(Exception):
     """No usable model is configured (missing key or model name)."""
 
 
+class LLMError(Exception):
+    """A model call failed or gave no usable JSON object. Never holds prompt or output text."""
+
+
 class LLMClient(Protocol):
     model_id: str
 
     def complete_json(
         self, system: str, user: str, schema: dict[str, Any], *, max_tokens: int
     ) -> dict[str, Any]:
-        """Return a JSON object that follows `schema`."""
+        """Return a JSON object that follows `schema`; raise LLMError if there is none."""
         ...
 
 
@@ -80,20 +85,42 @@ class OpenAIClient:
     def complete_json(
         self, system: str, user: str, schema: dict[str, Any], *, max_tokens: int
     ) -> dict[str, Any]:
-        import json
+        import openai
 
-        response = self._openai().chat.completions.create(
-            model=self.model_id,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            response_format={
-                "type": "json_schema",
-                "json_schema": {"name": "relayops_output", "schema": schema, "strict": True},
-            },
-            max_completion_tokens=max_tokens,
-        )
-        content = response.choices[0].message.content or "{}"
-        result: dict[str, Any] = json.loads(content)
-        return result
+        try:
+            response = self._openai().chat.completions.create(
+                model=self.model_id,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                response_format={
+                    "type": "json_schema",
+                    "json_schema": {"name": "relayops_output", "schema": schema, "strict": True},
+                },
+                max_completion_tokens=max_tokens,
+            )
+        except openai.OpenAIError as exc:
+            raise LLMError(f"model request failed: {type(exc).__name__}") from exc
+        return _json_object(response)
+
+
+def _json_object(response: Any) -> dict[str, Any]:
+    """The JSON object in a chat completion, or an LLMError naming what was wrong."""
+    if not response.choices:
+        raise LLMError("model returned no choices")
+    choice = response.choices[0]
+    if choice.finish_reason != "stop":
+        raise LLMError(f"model output incomplete: finish_reason={choice.finish_reason}")
+    if choice.message.refusal:
+        raise LLMError("model refused the request")
+    if not choice.message.content:
+        raise LLMError("model returned no content")
+    try:
+        result = json.loads(choice.message.content)
+    except json.JSONDecodeError:
+        # `from None`: the decode error carries the full model output.
+        raise LLMError("model output is not valid JSON") from None
+    if not isinstance(result, dict):
+        raise LLMError("model output is not a JSON object")
+    return result
 
 
 def llm_from_settings(settings: LLMSettings) -> LLMClient:

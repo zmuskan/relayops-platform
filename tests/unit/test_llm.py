@@ -2,11 +2,14 @@
 
 import logging
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
+import openai
 import pytest
 
 from relayops.core.config import LLMSettings, load_llm_settings
-from relayops.core.llm import FakeLLM, LLMUnavailable, OpenAIClient, llm_from_settings
+from relayops.core.llm import FakeLLM, LLMError, LLMUnavailable, OpenAIClient, llm_from_settings
 
 SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}
 
@@ -63,3 +66,49 @@ def test_llm_settings_need_no_db_secrets(tmp_path: Path) -> None:
 
     assert settings.llm_model == "m1"
     assert settings.openai_api_key is None
+
+
+def _client_returning(outcome: Any) -> OpenAIClient:
+    """An OpenAIClient whose SDK object is replaced, so nothing reaches the network."""
+
+    def create(**_kwargs: Any) -> Any:
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    client = OpenAIClient(api_key="sk-x", model="m")
+    client._client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    return client
+
+
+def _response(content: str | None, finish: str = "stop", refusal: str | None = None) -> Any:
+    message = SimpleNamespace(content=content, refusal=refusal)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason=finish)])
+
+
+def test_openai_client_returns_the_parsed_object() -> None:
+    client = _client_returning(_response('{"answer": "ok"}'))
+
+    assert client.complete_json("s", "u", SCHEMA, max_tokens=10) == {"answer": "ok"}
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        openai.OpenAIError("PRIVATE"),
+        SimpleNamespace(choices=[]),
+        _response(None),
+        _response(None, refusal="PRIVATE"),
+        _response('{"answer": "PRIVATE', finish="length"),
+        _response('{"answer": "PRIVATE'),
+        _response('["PRIVATE"]'),
+    ],
+    ids=["sdk_error", "no_choices", "no_content", "refusal", "truncated", "bad_json", "not_object"],
+)
+def test_openai_client_failures_are_typed_and_leak_nothing(outcome: Any) -> None:
+    with pytest.raises(LLMError) as exc:
+        _client_returning(outcome).complete_json("s", "u", SCHEMA, max_tokens=10)
+
+    assert "PRIVATE" not in str(exc.value)

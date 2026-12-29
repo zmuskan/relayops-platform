@@ -1,9 +1,14 @@
-import inspect
+from dataclasses import replace
+from typing import Any
 
 import pytest
 
-from relayops.rag import evaluate
 from relayops.rag.evaluate import (
+    METHOD_NAMES,
+    EmbedderRun,
+    Question,
+    Record,
+    build_results,
     choose_embedder,
     choose_threshold_dev,
     percentile,
@@ -63,10 +68,38 @@ def test_percentile_interpolates() -> None:
     assert percentile([10.0, 20.0], 95) == pytest.approx(19.5)
 
 
-def test_choice_functions_take_dev_data_only() -> None:
-    assert list(inspect.signature(choose_embedder).parameters) == ["dev_ndcg5"]
-    assert list(inspect.signature(choose_threshold_dev).parameters) == [
-        "dev_answerable_scores",
-        "dev_unanswerable_scores",
+def _run(questions: list[Question], test_split_is_good: bool) -> EmbedderRun:
+    """Perfect dev records; test records are perfect or useless."""
+    records = []
+    for q in questions:
+        good = question_split(q.question) == "dev" or test_split_is_good
+        score = (5.0 if q.answerable else -5.0) if good else 0.0
+        records.append(Record(q, sorted(q.relevant) if good else [("X", "x")], score, False))
+    return EmbedderRun(
+        {m: [replace(r) for r in records] for m in METHOD_NAMES}, {m: [1.0] for m in METHOD_NAMES}
+    )
+
+
+def _results(test_split_is_good: bool) -> dict[str, Any]:
+    questions = [
+        Question(f"Q{i}", f"question {i}", frozenset({("S", "s")} if i % 2 else ()), i % 2 == 1, ())
+        for i in range(40)
     ]
-    assert hasattr(evaluate, "question_split")
+    run = _run(questions, test_split_is_good)
+    model_id = "sentence-transformers/all-MiniLM-L6-v2@r"
+    counts = {"documents": 1, "chunks": 1}
+    return build_results({"minilm": run}, {"minilm": model_id}, counts, questions, "c")
+
+
+def test_choices_do_not_move_when_test_results_change() -> None:
+    good, bad = _results(True), _results(False)
+
+    assert good["metrics"]["test"] != bad["metrics"]["test"]
+    assert good["choices"] == bad["choices"]
+
+
+def test_results_keep_per_question_rankings() -> None:
+    rows = _results(True)["per_question"]["minilm"]["hybrid_rerank"]
+
+    assert len(rows) == 40
+    assert rows[1] == {"id": "Q1", "ranked": [["S", "s"]], "top_score": 5.0}

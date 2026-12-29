@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from typing import Any, cast
 
 import numpy as np
@@ -8,6 +9,7 @@ from relayops.rag.rerank import FakeReranker
 from relayops.rag.retrieve import (
     MAX_QUERY_CHARS,
     Bm25Index,
+    Method,
     RetrievedChunk,
     RetrievedChunkSource,
     Retriever,
@@ -26,6 +28,22 @@ def chunk(chunk_id: str, content: str) -> RetrievedChunk:
     )
 
 
+class FakeEngine:
+    """Counts connections; the injected search functions never touch the database."""
+
+    def __init__(self) -> None:
+        self.connections = 0
+        self.options: dict[str, Any] = {}
+
+    def execution_options(self, **options: Any) -> "FakeEngine":
+        self.options.update(options)
+        return self
+
+    def connect(self) -> Any:
+        self.connections += 1
+        return nullcontext(None)
+
+
 class RecordingEmbedder(FakeEmbedder):
     def __init__(self) -> None:
         self.queries: list[str] = []
@@ -40,15 +58,16 @@ def make_retriever(
     min_score: float = 0.0,
     embedder: FakeEmbedder | None = None,
     hits: list[RetrievedChunk] | None = None,
+    engine: FakeEngine | None = None,
 ) -> Retriever:
     vector_hits = hits or []
     return Retriever(
-        cast(Any, None),
+        cast(Any, engine or FakeEngine()),
         embedder or FakeEmbedder(),
         reranker or FakeReranker(),
         min_score,
-        vector_fn=lambda _vec, k, _sup: vector_hits[:k],
-        bm25=Bm25Index.build(ROWS),
+        vector_fn=lambda _conn, _vec, _id, k, _sup: vector_hits[:k],
+        bm25_fn=lambda _conn: Bm25Index(ROWS),
     )
 
 
@@ -102,3 +121,38 @@ def test_top_k_respected() -> None:
     result = make_retriever().retrieve("dispute window fee days", "bm25", top_k=1)
 
     assert len(result.chunks) == 1
+
+
+@pytest.mark.parametrize("method", ["vector", "bm25", "hybrid", "hybrid_rerank"])
+def test_no_chunks_is_never_sufficient(method: Method) -> None:
+    result = make_retriever(min_score=-5.0).retrieve("zzzz qqqq", method=method)
+
+    assert result.chunks == []
+    assert result.sufficient is False
+    assert result.top_score is None
+
+
+def test_bm25_drops_chunks_sharing_no_word_with_the_query() -> None:
+    hits = Bm25Index(ROWS).search("monthly", include_superseded=True)
+
+    assert [h.chunk_id for h in hits] == ["3"]
+
+
+def test_bm25_keeps_a_match_whose_word_has_zero_idf() -> None:
+    # BM25Okapi scores a word found in exactly half the chunks as 0; it is still a match.
+    rows = [ROWS[1], ROWS[2]]
+
+    hits = Bm25Index(rows).search("dispute")
+
+    assert [(h.chunk_id, h.score) for h in hits] == [("2", 0.0)]
+
+
+def test_hybrid_reads_the_corpus_fresh_on_one_autocommit_connection() -> None:
+    engine = FakeEngine()
+    retriever = make_retriever(engine=engine)
+
+    retriever.retrieve("monthly fee", method="hybrid")
+    retriever.retrieve("monthly fee", method="hybrid")
+
+    assert engine.connections == 2  # one per query, nothing cached between queries
+    assert engine.options == {"isolation_level": "AUTOCOMMIT"}

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from relayops.core import policy
-from relayops.ingestion.documents import PolicyDocument, load_documents
+from relayops.ingestion.documents import DocumentError, PolicyDocument, load_documents
 
 CORPUS = Path(__file__).resolve().parents[2] / "knowledge" / "source_documents"
 SOURCES = {
@@ -162,3 +162,18 @@ def test_file_names_match_front_matter() -> None:
     for path in sorted(CORPUS.glob("*.md")):
         (doc,) = load_documents(path.parent, only=path.name)
         assert path.name == f"{doc.source_id}_v{doc.version}.md"
+
+
+@pytest.mark.parametrize("heading", ['Limits "2026"', "Limits>>>", "<b>Limits"])
+def test_heading_that_could_break_the_prompt_fence_is_rejected(
+    tmp_path: Path, heading: str
+) -> None:
+    path = tmp_path / "bad.md"
+    path.write_text(
+        "---\nsource_id: S\nversion: 1\ntitle: T\neffective_date: 2026-01-01\n"
+        f"superseded_by_version: null\nsummary: x\n---\n## {heading}\n\ntext\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DocumentError, match="heading"):
+        load_documents(tmp_path)

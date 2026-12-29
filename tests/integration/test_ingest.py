@@ -12,7 +12,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
 from relayops.ingestion.chunking import chunk_document
-from relayops.ingestion.documents import load_documents
+from relayops.ingestion.documents import DocumentError, load_documents
 from relayops.ingestion.embedder import FakeEmbedder
 from relayops.ingestion.ingest import CORPUS_DIR, ingest
 
@@ -64,3 +64,13 @@ def test_readonly_can_read_knowledge_but_not_write(
             conn.execute(text("DELETE FROM knowledge_chunks"))
 
     assert getattr(exc.value.orig, "sqlstate", None) == "42501"
+
+
+def test_empty_corpus_is_refused_and_keeps_existing_knowledge(owner_engine: Engine) -> None:
+    ingest(owner_engine, load_documents(CORPUS_DIR), FakeEmbedder())
+    before = count(owner_engine, "knowledge_chunks")
+
+    with pytest.raises(DocumentError, match="no policy"):
+        ingest(owner_engine, [], FakeEmbedder())
+
+    assert count(owner_engine, "knowledge_chunks") == before

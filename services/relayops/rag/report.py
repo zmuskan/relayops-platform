@@ -4,9 +4,8 @@ from typing import Any
 
 METHODS = ("vector", "bm25", "hybrid", "hybrid_rerank")
 METRIC_COLUMNS = ("recall@1", "recall@3", "recall@5", "mrr", "ndcg@5")
-PENDING_LLM = "Generation and Ragas: pending (no OPENAI_API_KEY)"
-KEY_AVAILABLE_LLM = (
-    "Generation and Ragas: not run. OPENAI_API_KEY is available, but spend is not approved yet."
+GENERATION_NOT_RUN = (
+    "Generation and Ragas: not run. The evaluation is not built yet (backlog P4-04)."
 )
 KNOWN_BIAS = (
     "Known bias: labelled questions written by the corpus author share its vocabulary and "
@@ -114,11 +113,6 @@ def _models(results: dict[str, Any]) -> list[str]:
     return ["## Models", "", *_table(["model", "revision", "licence"], rows)]
 
 
-def _llm(results: dict[str, Any]) -> list[str]:
-    text = PENDING_LLM if results["llm"]["status"] == "pending" else KEY_AVAILABLE_LLM
-    return ["## Generation and Ragas", "", text, ""]
-
-
 def render(results: dict[str, Any]) -> str:
     """Build the whole report; every number comes from `results`."""
     lines = ["# Retrieval comparison (Phase 4)", "", f"Code commit: {results['git_commit']}", ""]
@@ -126,5 +120,5 @@ def render(results: dict[str, Any]) -> str:
         lines.extend(section(results))
     lines.extend(["## Known bias", "", KNOWN_BIAS, ""])
     lines.extend(_models(results))
-    lines.extend(_llm(results))
+    lines.extend(["## Generation and Ragas", "", GENERATION_NOT_RUN, ""])
     return "\n".join(lines)

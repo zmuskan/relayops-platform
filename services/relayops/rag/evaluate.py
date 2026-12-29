@@ -4,7 +4,6 @@ Run with `python tasks.py eval-rag`. It takes the shared test-database lock, bec
 it re-ingests the test database once per embedder.
 """
 
-import argparse
 import hashlib
 import json
 import math
@@ -17,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from relayops.core.config import ConfigError, Settings, load_llm_settings, load_settings, role_url
+from relayops.core.config import ConfigError, Settings, load_settings, role_url
 from relayops.db import migrate
 from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import owner_url_for, passwords_from
@@ -25,7 +24,7 @@ from relayops.ingestion.documents import load_documents
 from relayops.ingestion.embedder import EMBEDDERS, Embedder
 from relayops.ingestion.ingest import CORPUS_DIR, ingest
 from relayops.rag.metrics import SectionKey, mrr, ndcg_at_k, recall_at_k
-from relayops.rag.report import PENDING_LLM, render
+from relayops.rag.report import render
 from relayops.rag.rerank import RERANKER_MODEL, RERANKER_REVISION, CrossEncoderReranker, Reranker
 from relayops.rag.retrieve import Method, Retriever
 
@@ -63,7 +62,7 @@ class Record:
 
     question: Question
     ranked: list[SectionKey]
-    top_score: float
+    top_score: float | None  # None: nothing retrieved
     leaked_superseded: bool
 
 
@@ -161,7 +160,12 @@ def mean_metrics(records: Sequence[Record]) -> dict[str, float]:
 
 
 def _scores(records: Sequence[Record], answerable: bool) -> list[float]:
-    return [r.top_score for r in records if r.question.answerable == answerable]
+    """Top scores of one group; a question that retrieved nothing is always refused."""
+    return [
+        float("-inf") if r.top_score is None else r.top_score
+        for r in records
+        if r.question.answerable == answerable
+    ]
 
 
 def _by_split(records: Sequence[Record], split: str) -> list[Record]:
@@ -189,11 +193,14 @@ def evaluate_embedder(retriever: Retriever, questions: Sequence[Question]) -> Em
     return EmbedderRun(records, latencies)
 
 
-def _git_commit() -> str:
-    out = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
-    )
+def _git(*args: str) -> str:
+    out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
     return out.stdout.strip()
+
+
+def _git_commit() -> str:
+    """HEAD, marked `-dirty` when uncommitted changes mean HEAD is not the code that ran."""
+    return _git("rev-parse", "HEAD") + ("-dirty" if _git("status", "--porcelain") else "")
 
 
 def _models(embedder_ids: dict[str, str]) -> list[dict[str, str]]:
@@ -207,7 +214,6 @@ def build_results(
     embedder_ids: dict[str, str],
     counts: dict[str, int],
     questions: Sequence[Question],
-    llm_status: str,
     git_commit: str,
 ) -> dict[str, Any]:
     """Turn raw runs into the report data. Choices see dev records only."""
@@ -281,8 +287,21 @@ def build_results(
             }
             for name, run in runs.items()
         },
+        "per_question": {
+            name: {
+                m: [
+                    {
+                        "id": r.question.id,
+                        "ranked": [list(key) for key in r.ranked],
+                        "top_score": r.top_score,
+                    }
+                    for r in rs
+                ]
+                for m, rs in run.records.items()
+            }
+            for name, run in runs.items()
+        },
         "models": _models(embedder_ids),
-        "llm": {"status": llm_status},
     }
 
 
@@ -296,7 +315,7 @@ def _json(data: dict[str, Any]) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-def run_evaluation(settings: Settings, reranker: Reranker, llm_status: str) -> dict[str, Any]:
+def run_evaluation(settings: Settings, reranker: Reranker) -> dict[str, Any]:
     """Score both embedders on the test DB, then re-ingest dev with the chosen one."""
     questions = load_questions()
     documents = load_documents(CORPUS_DIR)
@@ -321,7 +340,7 @@ def run_evaluation(settings: Settings, reranker: Reranker, llm_status: str) -> d
         owner_engine.dispose()
         readonly_engine.dispose()
 
-    results = build_results(runs, ids, counts, questions, llm_status, _git_commit())
+    results = build_results(runs, ids, counts, questions, _git_commit())
     chosen = results["choices"]["embedder"]
     config = {
         "embedder": chosen,
@@ -341,24 +360,14 @@ def run_evaluation(settings: Settings, reranker: Reranker, llm_status: str) -> d
     return results
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m relayops.rag.evaluate")
-    parser.add_argument("--with-llm", action="store_true")
-    args = parser.parse_args(argv)
+def main() -> int:
     try:
         settings = load_settings()
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    has_key = load_llm_settings().openai_api_key is not None
     started = time.perf_counter()
-    results = run_evaluation(
-        settings, CrossEncoderReranker(), "available_not_run" if has_key else "pending"
-    )
-    if args.with_llm and not has_key:
-        print(PENDING_LLM)
-    elif has_key:
-        print("OPENAI_API_KEY is available; generation and Ragas were not run (no approved spend).")
+    results = run_evaluation(settings, CrossEncoderReranker())
     choices = results["choices"]
     print(f"embedder={choices['embedder']} rerank_min_score={choices['rerank_min_score']:.4f}")
     print(f"wall_seconds={time.perf_counter() - started:.0f}")
