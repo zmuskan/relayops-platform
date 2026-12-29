@@ -6,6 +6,7 @@ Everything that needs a model takes an `LLMClient`. Two implementations exist:
 class here; callers don't change.
 """
 
+import contextlib
 import json
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -87,6 +88,7 @@ class OpenAIClient:
     ) -> dict[str, Any]:
         import openai
 
+        failure = ""
         try:
             response = self._openai().chat.completions.create(
                 model=self.model_id,
@@ -97,27 +99,29 @@ class OpenAIClient:
                 },
                 max_completion_tokens=max_tokens,
             )
-        except openai.OpenAIError as exc:
-            raise LLMError(f"model request failed: {type(exc).__name__}") from exc
+        except (openai.OpenAIError, ValueError) as exc:  # ValueError: unencodable or non-JSON body
+            failure = type(exc).__name__
+        # Raised outside the handler: SDK errors can hold the prompt, so none may be chained.
+        if failure:
+            raise LLMError(f"model request failed: {failure}")
         return _json_object(response)
 
 
 def _json_object(response: Any) -> dict[str, Any]:
     """The JSON object in a chat completion, or an LLMError naming what was wrong."""
-    if not response.choices:
+    choices = getattr(response, "choices", None)  # a non-JSON 200 body arrives as plain text
+    if not choices:
         raise LLMError("model returned no choices")
-    choice = response.choices[0]
+    choice = choices[0]
     if choice.finish_reason != "stop":
         raise LLMError(f"model output incomplete: finish_reason={choice.finish_reason}")
     if choice.message.refusal:
         raise LLMError("model refused the request")
     if not choice.message.content:
         raise LLMError("model returned no content")
-    try:
+    result = None
+    with contextlib.suppress(json.JSONDecodeError):  # its `doc` holds the output; don't chain it
         result = json.loads(choice.message.content)
-    except json.JSONDecodeError:
-        # `from None`: the decode error carries the full model output.
-        raise LLMError("model output is not valid JSON") from None
     if not isinstance(result, dict):
         raise LLMError("model output is not a JSON object")
     return result

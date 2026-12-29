@@ -16,7 +16,12 @@ from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import owner_url_for
 from relayops.db.tables import knowledge_chunks, knowledge_documents
 from relayops.ingestion.chunking import chunk_document
-from relayops.ingestion.documents import DocumentError, PolicyDocument, load_documents
+from relayops.ingestion.documents import (
+    DocumentError,
+    PolicyDocument,
+    check_corpus,
+    load_documents,
+)
 from relayops.ingestion.embedder import EMBEDDERS, Embedder
 
 CORPUS_DIR = Path(__file__).resolve().parents[3] / "knowledge" / "source_documents"
@@ -24,10 +29,9 @@ CORPUS_DIR = Path(__file__).resolve().parents[3] / "knowledge" / "source_documen
 
 def ingest(engine: Engine, documents: list[PolicyDocument], embedder: Embedder) -> dict[str, int]:
     """Replace all knowledge rows in one transaction, so re-running gives the same state."""
+    check_corpus(documents)
     chunked = [(doc, chunk_document(doc)) for doc in documents]
     texts = [c.content for _, chunks in chunked for c in chunks]
-    if not texts:
-        raise DocumentError("no policy documents to ingest; existing knowledge is kept")
     vectors = iter(embedder.embed_documents(texts))
 
     with engine.begin() as conn:

@@ -77,7 +77,8 @@ def load_settings(env_file: str | None = ".env") -> Settings:
         return Settings(_env_file=env_file)
     except ValidationError as exc:
         keys = [f"{ENV_PREFIX}{str(err['loc'][0]).upper()}" for err in exc.errors()]
-        raise ConfigError(f"Invalid or missing settings: {', '.join(keys)}") from exc
+    # Raised outside the handler: a chained pydantic error would print the other settings' values.
+    raise ConfigError(f"Invalid or missing settings: {', '.join(keys)}")
 
 
 def role_url(base_url: str, role: str, password: str) -> str:

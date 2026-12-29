@@ -6,7 +6,7 @@ Reads only knowledge tables, so it runs with the `relay_readonly` role.
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 import numpy as np
 from pydantic import BaseModel
@@ -130,8 +130,12 @@ class Bm25Index:
     def __init__(self, rows: Sequence[RetrievedChunkSource]) -> None:
         corpus = [tokenize(r.content) for r in rows]
         self._rows = list(rows)
+        self._ids = frozenset(r.chunk_id for r in rows)
         self._words = [frozenset(tokens) for tokens in corpus]
         self._bm25 = BM25Okapi(corpus) if rows else None
+
+    def holds(self, chunk_id: str) -> bool:
+        return chunk_id in self._ids
 
     def search(
         self, query: str, k: int = CANDIDATES, include_superseded: bool = False
@@ -243,6 +247,9 @@ class Retriever:
                 conn, query_vec, self._embedder.id, CANDIDATES, include_superseded
             )
             index = self._bm25_fn(conn)
+        # Ingestion replaces every chunk id, so an unknown id means it ran between the two reads.
+        if not all(index.holds(c.chunk_id) for c in vector_hits):
+            raise RetrievalError("policy knowledge changed during the query; try again")
         bm25_hits = index.search(query, CANDIDATES, include_superseded)
         by_id = {c.chunk_id: c for c in [*bm25_hits, *vector_hits]}
         fused = rrf_fuse([[c.chunk_id for c in vector_hits], [c.chunk_id for c in bm25_hits]])
@@ -274,6 +281,10 @@ class Retriever:
         query = query.strip()[:MAX_QUERY_CHARS].strip()
         if not query:
             raise ValueError("query must not be empty")
+        if method not in get_args(Method):
+            raise ValueError(f"unknown retrieval method {method!r}")
+        if top_k < 1:
+            raise ValueError("top_k must be at least 1")
 
         if method == "vector":
             chunks = self._vector(query, top_k, include_superseded)

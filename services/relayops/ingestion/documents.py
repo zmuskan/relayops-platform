@@ -5,6 +5,7 @@ superseded_by_version (null for the current version), summary. Text before the f
 `##` heading is ignored (it is the document title line).
 """
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -54,7 +55,10 @@ def _split_front_matter(raw: str, path: Path) -> tuple[dict[str, object], str]:
     end = raw.find("\n---\n", 4)
     if end == -1:
         raise DocumentError(f"{path.name}: unterminated front matter")
-    meta = yaml.safe_load(raw[4:end])
+    try:
+        meta = yaml.safe_load(raw[4:end])
+    except yaml.YAMLError as exc:
+        raise DocumentError(f"{path.name}: front matter is not valid YAML") from exc
     if not isinstance(meta, dict):
         raise DocumentError(f"{path.name}: front matter is not a mapping")
     missing = [k for k in REQUIRED_KEYS if k not in meta]
@@ -81,6 +85,25 @@ def _sections(body: str, path: Path) -> tuple[Section, ...]:
     return tuple(s for s in sections if s.text)
 
 
+def _positive_int(value: object, key: str, path: Path) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise DocumentError(f"{path.name}: {key} must be a whole number of at least 1")
+    return value
+
+
+def check_corpus(documents: list[PolicyDocument]) -> None:
+    """Refuse a corpus that would leave a policy ambiguous or silently missing."""
+    if not documents:
+        raise DocumentError("no policy documents to ingest; existing knowledge is kept")
+    empty = [f"{d.source_id} v{d.version}" for d in documents if not d.sections]
+    if empty:
+        raise DocumentError(f"no `##` sections with text in {', '.join(empty)}")
+    current = Counter(d.source_id for d in documents if d.superseded_by_version is None)
+    ambiguous = sorted(source for source, versions in current.items() if versions > 1)
+    if ambiguous:
+        raise DocumentError(f"more than one current version of {', '.join(ambiguous)}")
+
+
 def load_document(path: Path) -> PolicyDocument:
     raw = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     meta, body = _split_front_matter(raw, path)
@@ -90,10 +113,12 @@ def load_document(path: Path) -> PolicyDocument:
     superseded = meta["superseded_by_version"]
     return PolicyDocument(
         source_id=str(meta["source_id"]),
-        version=int(str(meta["version"])),
+        version=_positive_int(meta["version"], "version", path),
         title=str(meta["title"]),
         effective_date=effective,
-        superseded_by_version=None if superseded is None else int(str(superseded)),
+        superseded_by_version=(
+            None if superseded is None else _positive_int(superseded, "superseded_by_version", path)
+        ),
         summary=str(meta["summary"]).strip(),
         sections=_sections(body, path),
     )
