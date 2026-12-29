@@ -14,12 +14,15 @@ from relayops.ml import artifact, calibration, experiment
 from relayops.ml.calibration import softmax
 from relayops.ml.datasets import Split
 from relayops.ml.experiment import (
+    M4_NAME,
     Experiment,
     ExperimentData,
     ModelSpec,
     Outputs,
+    build_specs,
     choose_outputs,
     execute,
+    training_device,
 )
 
 LABELS = ["l0", "l1", "l2"]
@@ -311,3 +314,20 @@ def test_choose_outputs_full_writes_phase3_reports(tmp_path: Path) -> None:
 
     assert outputs.reports_dir == experiment.REPORTS_DIR
     assert outputs.models_dir == tmp_path / "models"
+
+
+def test_cpu_training_is_opt_in_and_claims_no_gpu_latency() -> None:
+    cpu = [s for s in build_specs(quick=True, n_labels=2, device="cpu") if s.name == M4_NAME]
+    cuda = [s for s in build_specs(quick=True, n_labels=2, device="cuda") if s.name == M4_NAME]
+
+    assert [(s.gpu, s.params["device"]) for s in cpu] == [(False, "cpu")]
+    assert [(s.gpu, s.params["device"]) for s in cuda] == [(True, "cuda")]
+
+
+@pytest.mark.parametrize(
+    ("cuda_available", "allow_cpu", "device"),
+    [(True, False, "cuda"), (True, True, "cuda"), (False, True, "cpu"), (False, False, "cuda")],
+)
+def test_training_device(cuda_available: bool, allow_cpu: bool, device: str) -> None:
+    # Without a GPU or --allow-cpu it stays "cuda", so training refuses with a clear error.
+    assert training_device(cuda_available, allow_cpu) == device

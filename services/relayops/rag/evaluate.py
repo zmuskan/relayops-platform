@@ -4,11 +4,11 @@ Run with `python tasks.py eval-rag`. It takes the shared test-database lock, bec
 it re-ingests the test database once per embedder.
 """
 
+import argparse
 import hashlib
 import json
 import math
 import statistics
-import subprocess
 import sys
 import time
 from collections.abc import Sequence
@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from relayops.core.config import ConfigError, Settings, load_settings, role_url
+from relayops.core.git import current_commit
 from relayops.db import migrate
 from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import owner_url_for, passwords_from
@@ -193,16 +194,6 @@ def evaluate_embedder(retriever: Retriever, questions: Sequence[Question]) -> Em
     return EmbedderRun(records, latencies)
 
 
-def _git(*args: str) -> str:
-    out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True)
-    return out.stdout.strip()
-
-
-def _git_commit() -> str:
-    """HEAD, marked `-dirty` when uncommitted changes mean HEAD is not the code that ran."""
-    return _git("rev-parse", "HEAD") + ("-dirty" if _git("status", "--porcelain") else "")
-
-
 def _models(embedder_ids: dict[str, str]) -> list[dict[str, str]]:
     pairs = [i.split("@", 1) for i in embedder_ids.values()]
     pairs.append([RERANKER_MODEL, RERANKER_REVISION])
@@ -315,8 +306,27 @@ def _json(data: dict[str, Any]) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def adopt_choices(settings: Settings, results: dict[str, Any]) -> None:
+    """Make the chosen embedder and threshold the project's, and re-ingest dev with them."""
+    choices = results["choices"]
+    config = {
+        "embedder": choices["embedder"],
+        "embedder_id": choices["embedder_id"],
+        "rerank_min_score": choices["rerank_min_score"],
+        "chosen_on": "dev",
+        "git_commit": results["git_commit"],
+    }
+    _write(CONFIG_PATH, _json(config))
+    dev_engine = create_engine_for(psycopg_url(owner_url_for(settings, "dev")))
+    try:
+        ingest(dev_engine, load_documents(CORPUS_DIR), EMBEDDERS[choices["embedder"]]())
+    finally:
+        dev_engine.dispose()
+
+
 def run_evaluation(settings: Settings, reranker: Reranker) -> dict[str, Any]:
-    """Score both embedders on the test DB, then re-ingest dev with the chosen one."""
+    """Score both embedders on the test DB."""
+    git_commit = current_commit(ROOT)  # before the run, which may outlive an edit
     questions = load_questions()
     documents = load_documents(CORPUS_DIR)
     test_owner = owner_url_for(settings, "test")
@@ -340,27 +350,22 @@ def run_evaluation(settings: Settings, reranker: Reranker) -> dict[str, Any]:
         owner_engine.dispose()
         readonly_engine.dispose()
 
-    results = build_results(runs, ids, counts, questions, _git_commit())
-    chosen = results["choices"]["embedder"]
-    config = {
-        "embedder": chosen,
-        "embedder_id": ids[chosen],
-        "rerank_min_score": results["choices"]["rerank_min_score"],
-        "chosen_on": "dev",
-        "git_commit": results["git_commit"],
-    }
-    _write(CONFIG_PATH, _json(config))
-    dev_engine = create_engine_for(psycopg_url(owner_url_for(settings, "dev")))
-    try:
-        ingest(dev_engine, documents, EMBEDDERS[chosen]())
-    finally:
-        dev_engine.dispose()
-    _write(REPORT_DIR / "retrieval_comparison.json", _json(results))
-    _write(REPORT_DIR / "retrieval_comparison.md", render(results))
-    return results
+    return build_results(runs, ids, counts, questions, git_commit)
 
 
-def main() -> int:
+def write_report(results: dict[str, Any], report_dir: Path) -> None:
+    _write(report_dir / "retrieval_comparison.json", _json(results))
+    _write(report_dir / "retrieval_comparison.md", render(results))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m relayops.rag.evaluate")
+    parser.add_argument(
+        "--report-dir",
+        type=Path,
+        help="reproduce: write the report here; keep rag_config.json and the dev database",
+    )
+    args = parser.parse_args(argv)
     try:
         settings = load_settings()
     except ConfigError as exc:
@@ -368,6 +373,9 @@ def main() -> int:
         return 1
     started = time.perf_counter()
     results = run_evaluation(settings, CrossEncoderReranker())
+    if args.report_dir is None:
+        adopt_choices(settings, results)
+    write_report(results, args.report_dir or REPORT_DIR)
     choices = results["choices"]
     print(f"embedder={choices['embedder']} rerank_min_score={choices['rerank_min_score']:.4f}")
     print(f"wall_seconds={time.perf_counter() - started:.0f}")

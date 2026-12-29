@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 from relayops.core.config import load_data_settings
@@ -10,7 +12,7 @@ from relayops.data.banking77 import (
     DatasetIntegrityError,
     check_labels_match_committed,
     download,
-    fetch_label_names,
+    read_label_names,
     render_report,
     validate,
 )
@@ -110,15 +112,18 @@ def test_render_report_mentions_revision_and_licence() -> None:
     assert "CC BY 4.0" in text
 
 
-def label_body(names: object) -> bytes:
-    info = {"dataset_info": {"default": {"features": {"label": {"names": names}}}}}
-    return json.dumps(info).encode()
+def split_with_labels(path: Path, names: object) -> Path:
+    """A parquet split whose schema metadata names its labels the way Hugging Face writes it."""
+    info = {"info": {"features": {"label": {"names": names, "_type": "ClassLabel"}}}}
+    table = pa.table({"text": ["hello"], "label": [0]})
+    pq.write_table(table.replace_schema_metadata({"huggingface": json.dumps(info)}), path)
+    return path
 
 
-def test_fetch_label_names_accepts_77_unique_names() -> None:
+def test_read_label_names_accepts_77_unique_names(tmp_path: Path) -> None:
     names = [f"label_{i}" for i in range(77)]
 
-    assert fetch_label_names(lambda _url: label_body(names)) == names
+    assert read_label_names(split_with_labels(tmp_path / "t.parquet", names)) == names
 
 
 @pytest.mark.parametrize(
@@ -128,11 +133,20 @@ def test_fetch_label_names_accepts_77_unique_names() -> None:
         [f"label_{i}" for i in range(76)] + ["label_0"],
         [f"label_{i}" for i in range(76)] + [""],
         [f"label_{i}" for i in range(76)] + [5],
+        None,
     ],
 )
-def test_fetch_label_names_rejects_bad_responses(names: list[object]) -> None:
+def test_read_label_names_rejects_bad_metadata(tmp_path: Path, names: object) -> None:
     with pytest.raises(DatasetIntegrityError):
-        fetch_label_names(lambda _url: label_body(names))
+        read_label_names(split_with_labels(tmp_path / "t.parquet", names))
+
+
+def test_read_label_names_rejects_a_split_without_metadata(tmp_path: Path) -> None:
+    path = tmp_path / "t.parquet"
+    pq.write_table(pa.table({"text": ["hello"], "label": [0]}), path)
+
+    with pytest.raises(DatasetIntegrityError):
+        read_label_names(path)
 
 
 def test_check_labels_match_committed_raises_on_mismatch(tmp_path: Path) -> None:

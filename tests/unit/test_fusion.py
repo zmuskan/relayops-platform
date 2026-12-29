@@ -16,3 +16,12 @@ def test_rrf_handles_disjoint_rankings() -> None:
 
     assert [key for key, _ in fused] == ["a", "c", "b", "d"]
     assert fused[0][1] == pytest.approx(1 / 61)
+
+
+def test_rrf_ties_do_not_depend_on_chunk_ids() -> None:
+    # Ingestion gives every chunk a new id, so ids must never decide the order.
+    before = [key for key, _ in rrf_fuse([["9", "x"], ["8", "y"]])]
+    after = [key for key, _ in rrf_fuse([["109", "x"], ["110", "y"]])]
+
+    assert before == ["9", "8", "x", "y"]
+    assert after == ["109", "110", "x", "y"]
