@@ -6,7 +6,7 @@ Paste the block below as the first message to a new agent (Claude Code, Codex, o
 
 ```text
 You are joining RelayOps, an AI operations platform for the support team of a fictional
-Indian digital bank. Repo: https://github.com/musu-bot-15/relayops-platform
+Indian digital bank. Repo: https://github.com/zmuskan/relayops-platform
 
 Before doing anything else, read these files in order:
 1. docs/HANDOFF.md        - current state, previous steps, next steps, how to pick up
@@ -16,7 +16,7 @@ Before doing anything else, read these files in order:
 5. docs/backlog.md        - work items with acceptance criteria
 
 Then:
-- Check out the branch HANDOFF.md names as the latest work (currently `phase-4`).
+- Check out the branch HANDOFF.md names as the latest work (currently `master`).
 - Set up with `python tasks.py setup`. Use your own `.env` copied from `.env.example`;
   never print, paste or commit `.env` contents or database connection strings.
 - Run `python tasks.py check` and report the real result before changing anything.
@@ -25,7 +25,7 @@ Then:
 
 Hard rules:
 - Follow the phase gate: plan -> architect review -> owner approval -> build -> QA + architect
-  -> demo -> commit -> stop for owner approval. Never start a new phase without approval.
+  -> demo -> commit. docs/HANDOFF.md says which phases the owner has already approved.
 - Never guess an API, dataset column or metric; inspect the installed package or docs.
 - Write the failing test first. Unit tests use fakes: no network, no DB, no real LLM.
 - Never call the real OpenAI API from tests, and never at all without the owner's spend approval.
