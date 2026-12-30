@@ -116,6 +116,7 @@ def test_commands_are_lists_not_shell_strings() -> None:
         ["demo"],
         ["api"],
         ["mcp-server"],
+        ["rag-models"],
         ["demo-approval"],
     ]
 

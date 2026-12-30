@@ -31,7 +31,7 @@ from relayops.agent.allow_list import (
 from relayops.core.json_safe import json_safe, loggable
 from relayops.db.tables import agent_runs, tickets, tool_invocations
 
-# Longer than the server's statement timeout, and enough to load the models on first search.
+# Longer than the server's statement timeout, and enough to load the cached models on first search.
 CALL_TIMEOUT_SECONDS = 60.0
 MAX_NAME_CHARS = 200
 

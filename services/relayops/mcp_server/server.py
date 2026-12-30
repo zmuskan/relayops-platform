@@ -7,6 +7,7 @@ escalations, and call `execute_approved_action`. It cannot approve anything.
 database, never by the model (relayops.agent.tool_gateway).
 """
 
+import logging
 from collections.abc import Callable
 from datetime import date
 from typing import Annotated
@@ -49,6 +50,8 @@ from relayops.mcp_server.schemas import (
     TransferDetailsResult,
 )
 from relayops.rag.retrieve import RetrievalError, RetrievalResult
+
+logger = logging.getLogger(__name__)
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITES = ToolAnnotations(
@@ -142,6 +145,9 @@ def _add_read_tools(server: MCPServer, engine: Engine, search: Search) -> None:
             result = search(query)
         except RetrievalError as exc:
             raise ToolError(str(exc)) from exc
+        except OSError as exc:  # what the model libraries raise for a file that is not cached
+            logger.exception("retrieval models could not be loaded")
+            raise ToolError("retrieval models are missing: run `tasks.py rag-models`") from exc
         return KnowledgeSearchResult(
             sufficient=result.sufficient,
             chunks=[

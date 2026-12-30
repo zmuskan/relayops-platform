@@ -37,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
         "api",
         "data-download",
         "gpu-check",
+        "rag-models",
         "mcp-server",
         "demo-approval",
     ):
@@ -137,6 +138,8 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         return [["uv", "run", "python", "-m", "relayops.data.banking77"]]
     if command == "demo":
         return [["uv", "run", "python", "-m", "relayops.demo.phase1"]]
+    if command == "rag-models":
+        return [["uv", "run", "python", "-m", "relayops.rag.download"]]
     if command == "mcp-server":
         return [["uv", "run", "python", "-m", "relayops.mcp_server.launch"]]
     if command == "demo-approval":

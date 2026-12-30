@@ -255,6 +255,18 @@ def test_knowledge_search_failure_is_reported(role_engine: RoleEngine) -> None:
     assert "no policy is stored" in server.error("search_knowledge_base", query="refund")
 
 
+def test_missing_models_are_reported_with_the_remedy(role_engine: RoleEngine) -> None:
+    def not_downloaded(_: str) -> RetrievalResult:
+        raise OSError("/secret/path not found")
+
+    message = Server(role_engine("relay_tools"), not_downloaded).error(
+        "search_knowledge_base", query="refund"
+    )
+
+    assert "rag-models" in message
+    assert "/secret/path" not in message
+
+
 @pytest.mark.parametrize("query", ["", "   ", "x" * 501])
 def test_knowledge_search_rejects_empty_and_long_queries(server: Server, query: str) -> None:
     server.error("search_knowledge_base", query=query)

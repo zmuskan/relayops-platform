@@ -1,6 +1,6 @@
 """Call the whole MCP surface through MCP Inspector's CLI and save what came back.
 
-Needs Node, the DEV database rebuilt with policies ingested, and one finished
+Needs Node, `rag-models`, the DEV database rebuilt with policies ingested, and one finished
 `demo-approval` (its run and proposal are the targets of the action tools).
 Run: uv run python scripts/inspect_mcp.py. Writes reports/phase5/mcp_inspector.md.
 """
@@ -103,7 +103,7 @@ def inspect(npx: str, request: list[str]) -> tuple[int, str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=60,
     )
     return result.returncode, summarise(result.stdout or result.stderr)
 

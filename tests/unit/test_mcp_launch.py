@@ -37,6 +37,10 @@ def test_child_gets_only_the_tools_credential(
         assert secret not in text
 
 
+def test_child_never_downloads_models(settings: Settings) -> None:
+    assert (server_parameters(settings, "/hf").env or {})["HF_HUB_OFFLINE"] == "1"
+
+
 def test_server_without_its_url_exits_without_a_traceback() -> None:
     result = subprocess.run(
         [sys.executable, "-m", "relayops.mcp_server"],
