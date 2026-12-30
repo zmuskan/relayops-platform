@@ -1,7 +1,7 @@
 """Call the whole MCP surface through MCP Inspector's CLI and save what came back.
 
 Needs Node, `rag-models`, the DEV database rebuilt with policies ingested, and one finished
-`demo-approval` (its proposal is the target of the action tools). Leaves one open run behind.
+`demo-approval` (its proposal is the target of the action tools).
 Run: uv run python scripts/inspect_mcp.py. Writes reports/phase5/mcp_inspector.md.
 """
 
@@ -11,8 +11,9 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from uuid import UUID
 
-from sqlalchemy import insert, select
+from sqlalchemy import Engine, func, insert, select, update
 
 from relayops.core.config import load_settings, role_url
 from relayops.core.git import current_commit
@@ -29,15 +30,29 @@ def tool(name: str, **arguments: object) -> list[str]:
     return ["--method", "tools/call", "--tool-name", name, *pairs]
 
 
-def requests() -> list[list[str]]:
-    """Every tool, resource and prompt, plus calls that must be refused."""
+def app_engine() -> Engine:
     settings = load_settings()
-    url = role_url(
-        settings.owner_database_url.get_secret_value(),
-        "relay_app",
-        settings.relay_app_password.get_secret_value(),
+    return create_engine_for(
+        role_url(
+            settings.owner_database_url.get_secret_value(),
+            "relay_app",
+            settings.relay_app_password.get_secret_value(),
+        )
     )
-    engine = create_engine_for(url)
+
+
+def close_run(engine: Engine, run_id: UUID) -> None:
+    """A ticket has one active run at most, so an open one would block the next script or demo."""
+    with engine.begin() as conn:
+        conn.execute(
+            update(agent_runs)
+            .where(agent_runs.c.id == run_id)
+            .values(status="completed", finished_at=func.now())
+        )
+
+
+def requests(engine: Engine) -> tuple[UUID, list[list[str]]]:
+    """An open run, and every tool, resource and prompt plus calls that must be refused."""
     with engine.connect() as conn:
         proposal = conn.execute(
             select(action_proposals, tickets.c.customer_id, transactions.c.account_id)
@@ -52,12 +67,11 @@ def requests() -> list[list[str]]:
         open_run = conn.execute(
             insert(agent_runs).values(ticket_id=proposal.ticket_id).returning(agent_runs.c.id)
         ).scalar_one()
-    engine.dispose()
     me = {"customer_id": proposal.customer_id}
     run = {"run_id": open_run}
     transaction = {"transaction_id": proposal.transaction_id}
     customer_uri = f"relayops://customers/{proposal.customer_id}"
-    return [
+    return open_run, [
         ["--method", "tools/list"],
         ["--method", "resources/templates/list"],
         ["--method", "prompts/list"],
@@ -117,11 +131,16 @@ def main() -> int:
     if npx is None:
         print("npx was not found: install Node.js", file=sys.stderr)
         return 1
-    planned = requests()
-    inspect(npx, planned[0])  # downloads Inspector once, before the parallel calls
-    with ThreadPoolExecutor(4) as pool:
-        answers = list(pool.map(lambda request: inspect(npx, request), planned))
     commit = current_commit(Path.cwd())
+    engine = app_engine()
+    run_id, planned = requests(engine)
+    try:
+        inspect(npx, planned[0])  # downloads Inspector once, before the parallel calls
+        with ThreadPoolExecutor(4) as pool:
+            answers = list(pool.map(lambda request: inspect(npx, request), planned))
+    finally:
+        close_run(engine, run_id)
+        engine.dispose()
     lines = [
         "# MCP Inspector run",
         "",

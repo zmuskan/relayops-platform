@@ -16,7 +16,7 @@ class Citation(BaseModel):
     version: int
     section: str
 
-EscalationReason = Literal["repeat_contact", "high_amount", "incomplete_evidence", "low_confidence", "rejected_proposal", "expired_proposal"]  # same list as erd.md `escalations.reason`
+EscalationReason = Literal["repeat_contact", "high_amount", "incomplete_evidence", "low_confidence", "rejected_proposal", "expired_proposal", "action_refused"]  # same list as erd.md `escalations.reason`
 
 
 class ExtractedFields(BaseModel):   # output of `understand`, schema-validated
@@ -81,10 +81,10 @@ Facts for `validate`:
 | `retrieve` | workflow, fields | policy_chunks | RAG query (`relay_readonly`) | none | no evidence → flag, continue; `respond` says so |
 | `investigate` | fields, policy_chunks | evidence, tool_calls_used, evidence_complete | model chooses tools; each call logged | investigate list (read-only) | cap reached or tool error → `evidence_complete = False`, go to `validate` |
 | `validate` | everything above, `now` | decision | **none (pure)** | none | — |
-| `propose` | decision | proposal_id | `propose_refund` inserts a proposal from DB facts; **ends** | `propose_refund` | duplicate → reuse existing proposal |
+| `propose` | decision | proposal_id | `propose_refund` inserts a proposal from DB facts; **ends** | `propose_refund` | duplicate → reuse existing proposal; `status: "refused"` → `escalate` |
 | `escalate` | decision, approval | escalation_ids | `create_escalation` | `create_escalation` | — |
 | `wait_for_approval` | proposal_id | approval, status | `interrupt()` only — nothing else in this node | none | expired → `escalate` |
-| `execute` | proposal_id | proposal result | calls `execute_approved_action(proposal_id)` | `execute_approved_action` | MCP timeout → read proposal status, never blind-retry |
+| `execute` | proposal_id | proposal result | calls `execute_approved_action(proposal_id)` | `execute_approved_action` | refused → `escalate` (`action_refused`, or `expired_proposal`); timeout, closed connection or invalid result → read proposal status, never blind-retry |
 | `ask_customer` | decision.missing_information | response, status | none | none | — |
 | `respond` | evidence, decision, citations | response, citations | model call (grounded answer) | none | model error after retries → `failed` |
 | `save` | state | — | final `agent_runs` row + audit event | none | — |
@@ -98,6 +98,13 @@ Edges (design §5 diagram): `understand → classify → (clarify | retrieve) �
 - `execute` is idempotent: an already executed proposal returns its stored result.
 - Expiry wake-up: on API startup and on `GET /proposals`, call `expire_proposals()` and resume each affected run with `approval = "expired"`.
 - On API startup, runs left in `running` are marked `failed` with `failure_reason = 'process_restart'`.
+
+### What Phase 5 provides for this
+
+- `propose_refund` may return a proposal that an earlier run made. Store its id in `agent_runs.awaiting_proposal_id`; a decision or an expiry resumes every run waiting on that proposal, not only the run that created it. `expire_proposals()` returns the creating run, so join on `awaiting_proposal_id`.
+- `record_decision` can refuse without recording anything (for example `needs_supervisor`). Resume runs only on `ok` or `proposal_expired`.
+- `relayops.agent.tool_gateway.ToolGateway` is the client wrapper. It does not count calls: the cap of 6 belongs to the graph.
+- Each run needs an `agent_runs` row before its first tool call, because the gateway reads the customer from it.
 
 ## Recording
 

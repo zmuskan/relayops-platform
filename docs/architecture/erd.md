@@ -1,10 +1,10 @@
 # Data model (ERD)
 
-Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); everything else lands in Phase 2 (operational + knowledge tables) and Phase 5–6 (proposals, approvals, runs).
+Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); Phase 2 added the operational and knowledge tables, Phase 5 the runs, proposals, approvals and escalations (migrations 0006–0007). `evaluation_runs` is not built yet.
 
 Conventions:
 - Primary keys: `bigint GENERATED ALWAYS AS IDENTITY` unless an external code is the natural key (noted). Identity columns are GENERATED ALWAYS; fixtures load explicit ids via COPY (verified on PG18).
-- Migration 0004 adds DB triggers: a reversal credit on `transactions` must reference a failed or reversed debit on the same account with the same amount; `tickets.transaction_id` must belong to the ticket's customer.
+- Migration 0004 adds DB triggers: a reversal credit on `transactions` must reference a failed or reversed debit on the same account with the same amount (since 0007 also a completed debit, if a `refund` proposal for it is approved or executed); `tickets.transaction_id` must belong to the ticket's customer.
 - Money: `bigint` **paise**, `CHECK (amount_paise > 0)`. Never floats.
 - Time: `timestamptz`, stored UTC. Business-day logic uses IST (design §8).
 - Status columns are `text` with a `CHECK (status IN (...))` list; transitions enforced in code and integrity tests.
@@ -60,7 +60,7 @@ erDiagram
 
 **staff** — `id` PK · `staff_code text UNIQUE NOT NULL` · `full_name text NOT NULL` · `role text NOT NULL CHECK IN ('agent','supervisor')`. Fictional; demo identity only (design §6.5).
 
-**escalations** — `id` PK · `ticket_id → tickets NOT NULL` · `run_id → agent_runs NULL` · `reason text NOT NULL CHECK IN ('repeat_contact','high_amount','incomplete_evidence','low_confidence','rejected_proposal','expired_proposal')` · `created_at timestamptz NOT NULL`.
+**escalations** — `id` PK · `ticket_id → tickets NOT NULL` · `run_id → agent_runs NOT NULL` · `reason text NOT NULL CHECK IN ('repeat_contact','high_amount','incomplete_evidence','low_confidence','rejected_proposal','expired_proposal','action_refused')` · `created_at timestamptz NOT NULL` · `UNIQUE (run_id, reason)` · FK `(run_id, ticket_id) → agent_runs (id, ticket_id)`. Created in migration 0006.
 
 ### Knowledge (Phase 4; table created in Phase 2)
 
@@ -68,22 +68,23 @@ erDiagram
 
 **knowledge_chunks** — `id` PK · `document_id → knowledge_documents NOT NULL` · `section text NOT NULL` (retrieval labels use document + section, design §10) · `chunk_index int NOT NULL` · `content text NOT NULL` · `embedding vector(384) NOT NULL` (both candidate models output 384 dimensions) · `embedder text NOT NULL` (model id that produced the vector; migration 0005) · `UNIQUE (document_id, chunk_index)`.
 
-### Agent and approvals (Phases 5–6)
+### Agent and approvals (Phase 5)
 
-**agent_runs** — `id uuid` PK · `ticket_id → tickets NOT NULL` · `status text NOT NULL CHECK IN ('running','awaiting_approval','completed','escalated','failed')` · `failure_reason text NULL` · `model_id text NULL` · `started_at timestamptz NOT NULL` · `finished_at timestamptz NULL` · `input_tokens int NOT NULL DEFAULT 0` · `output_tokens int NOT NULL DEFAULT 0` · `cost_usd_micros bigint NOT NULL DEFAULT 0` · `final_state jsonb NULL`.
+**agent_runs** — `id uuid` PK · `ticket_id → tickets NOT NULL` · `status text NOT NULL CHECK IN ('running','awaiting_approval','completed','escalated','failed')` · `failure_reason text NULL` · `model_id text NULL` · `started_at timestamptz NOT NULL` · `finished_at timestamptz NULL` · `input_tokens int NOT NULL DEFAULT 0` · `output_tokens int NOT NULL DEFAULT 0` · `cost_usd_micros bigint NOT NULL DEFAULT 0` · `final_state jsonb NULL` · `awaiting_proposal_id → action_proposals NULL` (the proposal this run waits on; an earlier run may have made it) · `UNIQUE (id, ticket_id)`.
 - Partial unique index: `(ticket_id) WHERE status IN ('running','awaiting_approval')` (one active run per ticket).
 
 **tool_invocations** — `id` PK · `run_id → agent_runs NOT NULL` · `stage text NOT NULL` · `tool text NOT NULL` · `input jsonb NOT NULL` · `output jsonb NULL` · `allowed boolean NOT NULL` (false = refused by allow-list) · `error text NULL` · `started_at timestamptz NOT NULL` · `duration_ms int NOT NULL`.
 
 **action_proposals** — `id` PK · `run_id → agent_runs NOT NULL` · `ticket_id → tickets NOT NULL` · `transaction_id → transactions NULL` · `card_id → cards NULL` · `action_type text NOT NULL CHECK IN ('reversal','refund','card_unblock')` · `amount_paise bigint NULL CHECK (> 0)` (copied from the DB row by the trigger, never from model text) · `params_hash text NOT NULL` (sha256 hex of the canonical JSON, computed by the BEFORE INSERT trigger) · `status text NOT NULL CHECK IN ('pending_approval','approved','rejected','expired','executed')` · `created_at timestamptz NOT NULL` · `expires_at timestamptz NOT NULL` (= created_at + 24 h) · `executed_at timestamptz NULL` · `execution_result jsonb NULL`.
 - `CHECK ((action_type = 'card_unblock') = (card_id IS NOT NULL))`.
-- Partial unique index: `(transaction_id, action_type) WHERE status IN ('pending_approval','approved','executed')`; same on `(card_id, action_type)`.
-- BEFORE INSERT trigger: forces `status = 'pending_approval'`, `executed_at` and `execution_result` NULL, `expires_at = now() + interval '24 hours'`; copies `amount_paise` from the transaction row (NULL for `card_unblock`); computes `params_hash` = sha256 hex of `jsonb_build_object('action_type', ..., 'transaction_id', ..., 'card_id', ..., 'amount_paise', ...)::text`. There is no free `params` column. See `docs/security/permissions.md`.
-- Immutability trigger: rejects UPDATE of any column except `status`, `executed_at`, `execution_result` (design §6.3). Those change only inside DB functions.
+- FK `(run_id, ticket_id) → agent_runs (id, ticket_id)`: a proposal cannot name a ticket its run does not own.
+- Partial unique index: `(transaction_id, action_type) WHERE status IN ('pending_approval','approved','executed')`. On `(card_id, action_type)` only `pending_approval` and `approved`: money goes back once, but a card can be blocked again.
+- BEFORE INSERT trigger: forces `status = 'pending_approval'`, `executed_at` and `execution_result` NULL, `expires_at` = 24 h after creation; copies `amount_paise` from the transaction row (NULL for `card_unblock`); computes `params_hash` = sha256 hex of `jsonb_build_object('action_type', ..., 'transaction_id', ..., 'card_id', ..., 'amount_paise', ...)::text`. It also refuses targets that may not be acted on. There is no free `params` column. See `docs/security/permissions.md`.
+- Immutability trigger: rejects UPDATE of any column except `status`, `executed_at`, `execution_result` (design §6.3). It also enforces the status transitions. Those columns change only inside DB functions.
 
 **approvals** — `id` PK · `proposal_id → action_proposals NOT NULL UNIQUE` · `staff_id → staff NOT NULL` · `decision text NOT NULL CHECK IN ('approve','reject')` · `params_hash text NOT NULL` (the proposal's own hash, copied by `record_decision`; must equal it at execute time) · `note text NULL` · `decided_at timestamptz NOT NULL`.
 
-**audit_events** — exists (migration 0001): `id` identity PK · `occurred_at timestamptz NOT NULL DEFAULT now()` · `run_id uuid NULL` · `actor text NOT NULL` · `event_type text NOT NULL` · `payload jsonb NOT NULL DEFAULT '{}'`. Append-only (row + TRUNCATE triggers, SELECT + column-limited INSERT grants (migration 0002)).
+**audit_events** — exists (migration 0001): `id` identity PK · `occurred_at timestamptz NOT NULL DEFAULT now()` · `run_id uuid NULL` · `actor text NOT NULL` · `event_type text NOT NULL` · `payload jsonb NOT NULL DEFAULT '{}'`. Append-only (row + TRUNCATE triggers, SELECT + column-limited INSERT grants (migration 0002)). Only the approval functions can write `proposal.*` events (migration 0007).
 
 **evaluation_runs** — `id` PK · `kind text NOT NULL CHECK IN ('intent','retrieval','rag_answer','agent','regression')` · `model_id text NULL` · `config jsonb NOT NULL` · `metrics jsonb NOT NULL` · `report_path text NOT NULL` (file under `reports/`) · `git_commit text NOT NULL` · `started_at timestamptz NOT NULL` · `finished_at timestamptz NOT NULL`.
 

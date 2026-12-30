@@ -42,8 +42,8 @@ Run `python tasks.py check` (ruff, mypy, tests). Report real output, not expecta
 
 Do not edit unless your task card explicitly says so:
 - database roles, grants and the audit trigger (`database/migrations/`, `services/relayops/db/roles*`)
-- approval creation and `execute_approved_action`
-- the per-stage tool allow-list
+- approval creation and `execute_approved_action` (`services/relayops/db/approvals.py`, `services/relayops/mcp_server/actions.py`)
+- the per-stage tool allow-list and gateway (`services/relayops/agent/allow_list.py`, `tool_gateway.py`)
 
 ## 6. Task cards and reports
 

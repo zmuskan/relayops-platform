@@ -24,9 +24,9 @@ Items below reflect the phase deliverables and acceptance in the [design specifi
 
 ## Phase 5 — MCP server
 
-- [ ] **P5-01** Implement MCP tools, resources and prompts — acceptance: implement the designed tool surface and schemas, including customer-scoped investigation and code-triggered proposal/escalation operations.
-- [ ] **P5-02** Add tool audit logging and approval enforcement — acceptance: tool calls are logged and tests prove state-changing execution cannot occur without the database-enforced approval gate.
-- [ ] **P5-03** Verify standalone MCP use — acceptance: the server works in MCP Inspector.
+- [x] **P5-01** Implement MCP tools, resources and prompts — acceptance: implement the designed tool surface and schemas, including customer-scoped investigation and code-triggered proposal/escalation operations.
+- [x] **P5-02** Add tool audit logging and approval enforcement — acceptance: tool calls are logged and tests prove state-changing execution cannot occur without the database-enforced approval gate.
+- [x] **P5-03** Verify standalone MCP use — acceptance: the server works in MCP Inspector.
 
 ## Phase 6 — Agent orchestration
 
@@ -65,7 +65,7 @@ Items below reflect the phase deliverables and acceptance in the [design specifi
 
 ## Phase 1 review — parked (low severity)
 - [ ] **P1-R01** Send role passwords as client-side SCRAM verifiers so plaintext never reaches server statement logs.
-- [ ] **P1-R02** Revoke default TEMP privilege on the databases from runtime roles.
+- [x] **P1-R02** Revoke default TEMP privilege on the databases from runtime roles.
 - [ ] **P1-R03** `relayops.db.roles` CLI: catch `psycopg.OperationalError` and print a host-free message.
 - [ ] **P1-R04** `DatabaseUnavailable(str(exc))` may hold the host; never log it verbatim.
 - [ ] **P1-R05** Replace httpx in Starlette TestClient when the deprecation becomes an error.
@@ -87,13 +87,19 @@ Items below reflect the phase deliverables and acceptance in the [design specifi
 
 ## 2026-12-30 audit — carried forward
 Details: [audit](audits/2026-12-30-forensic-audit.md), section 5.
-- [ ] **A-01 (Phase 5)** Settle how a refund credit links to a completed debit: trigger `check_reversal` forbids it, and `execute_approved_action` relies on it.
-- [ ] **A-02 (Phase 5)** Card unblock: the database function must require status `blocked` and reason `wrong_pin_attempts`.
-- [ ] **A-03 (Phase 5)** Tool outputs: add `blocked_reason`, `posted_at` and `sufficient`.
-- [ ] **A-04 (Phase 5)** Build the `Retriever` from `rag_config.json` in one factory and check the embedder id.
-- [ ] **A-05 (Phase 5)** Revoke temporary-table and large-object creation from runtime roles (extends P1-R02).
+- [x] **A-01 (Phase 5)** Settle how a refund credit links to a completed debit: trigger `check_reversal` forbids it, and `execute_approved_action` relies on it.
+- [x] **A-02 (Phase 5)** Card unblock: the database function must require status `blocked` and reason `wrong_pin_attempts`.
+- [x] **A-03 (Phase 5)** Tool outputs: add `blocked_reason`, `posted_at` and `sufficient`.
+- [x] **A-04 (Phase 5)** Build the `Retriever` from `rag_config.json` in one factory and check the embedder id.
+- [x] **A-05 (Phase 5)** Revoke temporary-table and large-object creation from runtime roles (extends P1-R02). Temporary tables: revoked. Large objects: not possible for a normal owner, accepted risk (permissions.md).
 - [ ] **A-06 (Phase 6)** One demo clock for policy rules; proposal expiry keeps the database clock. Extend the holiday list to match.
 - [ ] **A-07 (Phase 6)** Extend `LLMClient` with tool calling and token usage; decide on temperature 0.
 - [ ] **A-08 (Phase 7)** Add the API endpoints and fields the screens need: staff, customer context, dashboard totals, ticket intent, priority, assignment, search.
 - [ ] **A-09 (Phase 8)** On the next retrieval run, set the refusal threshold midway between dev scores instead of exactly on one.
 - [ ] **A-10** BM25 tokenizer splits `₹50,000` into `₹50` and `000`. Fixing it changes rankings, so re-run the evaluation with it.
+
+## Phase 5 review — carried forward
+
+- [ ] **P5-R01 (owner question)** A rejected or expired card unblock bars any later proposal for that card, even if it is blocked again months later. This follows the policy text literally. Decide whether the bar should end after some time.
+- [ ] **P5-R02 (Phase 6)** The database accepts a refund of any completed debit; `validate` must enforce the duplicate-charge and waiting-time rules.
+- [ ] **P5-R03 (Phase 6)** Resume every run whose `awaiting_proposal_id` was decided or expired, not only the run that created the proposal.

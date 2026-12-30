@@ -2,7 +2,7 @@
 
 RelayOps is a portfolio and learning project for an AI operations platform used by the support team of a fictional Indian digital bank. It investigates support tickets using intent classification, policy retrieval and backend tools, with human approval required for state-changing actions. It is an operations workflow, not a chatbot.
 
-**Status:** Phases 1 to 4 of 9 are done. The MCP server, approval gate, agent, web UI, agent evaluation and Docker setup are not built yet.
+**Status:** Phases 1 to 5 of 9 are done. The agent, web UI, agent evaluation and Docker setup are not built yet.
 
 | Part | State |
 |---|---|
@@ -10,7 +10,9 @@ RelayOps is a portfolio and learning project for an AI operations platform used 
 | Synthetic bank data (1,010 customers, 8,854 transactions) | Done |
 | Intent classifier, `POST /classify` | Done |
 | Policy retrieval with refusal and checked citations | Done; answers from a real model are not evaluated yet |
-| MCP server, approvals, agent, UI, evaluation, deployment | Phases 5 to 9, see the [backlog](docs/backlog.md) |
+| MCP server with customer-scoped tools, audit of every call | Done |
+| Human approval enforced by the database | Done; decisions are recorded through a function until the API and UI exist |
+| Agent, UI, evaluation, deployment | Phases 6 to 9, see the [backlog](docs/backlog.md) |
 
 ## Results so far
 
@@ -18,6 +20,17 @@ Both were reproduced on 2026-12-30 from fresh downloads. The original and the ne
 
 - **Intent classification** (BANKING77 test set, fine-tuned MiniLM): macro F1 0.923 in both runs. On ten hand-written bank tickets the workflow was right for 9 in the first run and 7 in the second. [Comparison](reports/phase3/README.md)
 - **Policy retrieval** (24 answerable test questions, hybrid with reranking): Recall@5 0.938, MRR 0.910, nDCG@5 0.882. The questions were written by the policies' author, so treat these as an upper bound. [Comparison](reports/phase4/README.md)
+
+## The approval gate
+
+Money moves only through one database function, and only after a person has approved that exact action. The process that serves the tools cannot write transactions, approvals or proposal statuses. The function checks the approval, its expiry, the amount, the supervisor limit, KYC and ownership under a lock, and a second call returns the first result. [Rules](docs/security/permissions.md), [demo output](reports/phase5/demo.txt), [MCP Inspector run](reports/phase5/mcp_inspector.md).
+
+To see it, after the quick start:
+
+```text
+python tasks.py rag-models
+python tasks.py demo-approval
+```
 
 ## Prerequisites
 
@@ -68,6 +81,9 @@ Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` sk
 | `python tasks.py train-intent` | Train, compare and select the intent model. Without a GPU add `--allow-cpu` (about an hour on 4 cores). `--report-dir DIR` keeps the saved report. |
 | `python tasks.py db-check` | Run database checks. |
 | `python tasks.py demo` | Run the Phase 1 demo. |
+| `python tasks.py rag-models` | Download the embedding and reranker models. The MCP server never downloads them itself. |
+| `python tasks.py mcp-server` | Run the MCP server over stdio, for MCP Inspector or another client. |
+| `python tasks.py demo-approval` | Propose, approve and execute one reversal on the development database. Runs once per `rebuild-db`. |
 | `python tasks.py api` | Run the API with uvicorn. |
 
 ## Run the API

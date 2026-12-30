@@ -20,3 +20,7 @@ Implement `execute_approved_action(proposal_id)` as a PostgreSQL `SECURITY DEFIN
 ## Consequences
 
 The database is the enforcement boundary for execution, including calls that do not follow the intended application path. The function needs careful ownership and grants; the executor role has no login, and the runtime tools role cannot directly update proposals or transactions.
+
+## Update, 2026-12-30 (Phase 5)
+
+Implemented in migration 0007 with four changes: `search_path` is `pg_catalog, pg_temp`, not `public`, so a temporary table cannot shadow a real one; expiry uses `clock_timestamp()` after the row lock; refusals are returned, not raised, so their audit events commit; and `record_decision` refuses an approval that execute would refuse. The full check order is in `docs/security/permissions.md`.

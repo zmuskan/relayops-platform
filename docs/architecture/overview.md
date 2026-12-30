@@ -68,7 +68,7 @@ Details: `docs/security/permissions.md`.
 | `services/relayops/ml` | training, evaluation, inference | 3 |
 | `services/relayops/ingestion`, `rag` | policy ingestion; retrieval and generation | 4 |
 | `services/relayops/mcp_server` | tools, resources, prompts | 5 |
-| `services/relayops/agent` | graph, nodes, MCP client + allow-list | 6 |
+| `services/relayops/agent` | tool gateway + allow-list (5); graph and nodes (6) | 5–6 |
 | `apps/web` | React UI | 7 |
 | `database/migrations` | Alembic | 1+ |
 
