@@ -2,7 +2,22 @@
 
 RelayOps is a portfolio and learning project for an AI operations platform used by the support team of a fictional Indian digital bank. It investigates support tickets using intent classification, policy retrieval and backend tools, with human approval required for state-changing actions. It is an operations workflow, not a chatbot.
 
-**Status:** Phase 1 — scaffolding and database safety basics. No ML/RAG/agent results yet.
+**Status:** Phases 1 to 4 of 9 are done. The MCP server, approval gate, agent, web UI, agent evaluation and Docker setup are not built yet.
+
+| Part | State |
+|---|---|
+| Database, scoped roles, append-only audit trail | Done |
+| Synthetic bank data (1,010 customers, 8,854 transactions) | Done |
+| Intent classifier, `POST /classify` | Done |
+| Policy retrieval with refusal and checked citations | Done; answers from a real model are not evaluated yet |
+| MCP server, approvals, agent, UI, evaluation, deployment | Phases 5 to 9, see the [backlog](docs/backlog.md) |
+
+## Results so far
+
+Both were reproduced on 2026-12-30 from fresh downloads. The original and the new reports are kept side by side.
+
+- **Intent classification** (BANKING77 test set, fine-tuned MiniLM): macro F1 0.923 in both runs. On ten hand-written bank tickets the workflow was right for 9 in the first run and 7 in the second. [Comparison](reports/phase3/README.md)
+- **Policy retrieval** (24 answerable test questions, hybrid with reranking): Recall@5 0.938, MRR 0.910, nDCG@5 0.882. The questions were written by the policies' author, so treat these as an upper bound. [Comparison](reports/phase4/README.md)
 
 ## Prerequisites
 
@@ -18,9 +33,15 @@ python tasks.py setup
 python tasks.py db-roles --target dev
 python tasks.py db-roles --target test
 python tasks.py migrate --target dev
+python tasks.py rebuild-db --target dev --yes
+python tasks.py ingest-policies --target dev --embedder minilm
 python tasks.py check
 python tasks.py demo
 ```
+
+`rebuild-db` drops and reloads every table except the audit trail, so point it only at a database you can lose. It also empties the policy tables, so run `ingest-policies` after it.
+
+`/classify` answers 503 until a model is trained: run `python tasks.py data-download`, then `python tasks.py train-intent`.
 
 The setup command creates `.env` from `.env.example` when needed and syncs the uv environment. The database role bootstrap and migrations use the selected target. The test database is configured separately for integration tests.
 
@@ -40,6 +61,11 @@ Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` sk
 | `python tasks.py check` | Run format check, lint, mypy and pytest. |
 | `python tasks.py db-roles --target dev` | Bootstrap runtime roles and grants for development. Use `test` for the test target. |
 | `python tasks.py migrate --target dev` | Upgrade the development database to the latest migration. Use `test` for the test target. |
+| `python tasks.py rebuild-db --target dev --yes` | Drop, migrate and reload the fixture data. |
+| `python tasks.py ingest-policies --target dev --embedder minilm` | Chunk, embed and store the policy documents. Downloads the model on first use. |
+| `python tasks.py eval-rag` | Re-run the retrieval evaluation. Overwrites `reports/phase4/retrieval_comparison.*` and `rag_config.json`, and re-ingests both databases. With `--report-dir DIR` it writes the report there, keeps the saved files and leaves the development database alone. |
+| `python tasks.py data-download` | Download the pinned training datasets. |
+| `python tasks.py train-intent` | Train, compare and select the intent model. Without a GPU add `--allow-cpu` (about an hour on 4 cores). `--report-dir DIR` keeps the saved report. |
 | `python tasks.py db-check` | Run database checks. |
 | `python tasks.py demo` | Run the Phase 1 demo. |
 | `python tasks.py api` | Run the API with uvicorn. |

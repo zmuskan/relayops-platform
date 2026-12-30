@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -53,6 +53,20 @@ class MLSettings(DataSettings):
     intent_model_dir: Path | None = None  # overrides models_dir/intent/selected.json
 
 
+class LLMSettings(BaseSettings):
+    """Hosted-model settings; like DataSettings, needs no DB secrets. Key is optional."""
+
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", env_ignore_empty=True)
+
+    # Read without the RELAYOPS_ prefix: OPENAI_API_KEY is the variable everyone expects.
+    openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
+    llm_model: str | None = None  # RELAYOPS_LLM_MODEL, chosen from the key's model list
+
+
+def load_llm_settings(env_file: str | None = ".env") -> LLMSettings:
+    return LLMSettings(_env_file=env_file)
+
+
 def load_ml_settings(env_file: str | None = ".env") -> MLSettings:
     return MLSettings(_env_file=env_file)
 
@@ -63,7 +77,8 @@ def load_settings(env_file: str | None = ".env") -> Settings:
         return Settings(_env_file=env_file)
     except ValidationError as exc:
         keys = [f"{ENV_PREFIX}{str(err['loc'][0]).upper()}" for err in exc.errors()]
-        raise ConfigError(f"Invalid or missing settings: {', '.join(keys)}") from exc
+    # Raised outside the handler: a chained pydantic error would print the other settings' values.
+    raise ConfigError(f"Invalid or missing settings: {', '.join(keys)}")
 
 
 def role_url(base_url: str, role: str, password: str) -> str:

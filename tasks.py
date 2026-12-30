@@ -48,6 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     train_parser = commands.add_parser("train-intent")
     train_parser.add_argument("--quick", action="store_true")
+    train_parser.add_argument("--allow-cpu", action="store_true")
+    train_parser.add_argument("--report-dir")
 
     for name in ("db-roles", "migrate"):
         target_parser = commands.add_parser(name)
@@ -57,7 +59,18 @@ def build_parser() -> argparse.ArgumentParser:
     rebuild_parser.add_argument("--target", required=True, choices=("dev", "test"))
     rebuild_parser.add_argument("--yes", action="store_true")
 
+    ingest_parser = commands.add_parser("ingest-policies")
+    ingest_parser.add_argument("--target", required=True, choices=("dev", "test"))
+    ingest_parser.add_argument("--embedder", required=True, choices=("minilm", "bge"))
+
+    eval_parser = commands.add_parser("eval-rag")
+    eval_parser.add_argument("--report-dir")
+
     return parser
+
+
+def _report_dir(args: argparse.Namespace) -> list[str]:
+    return ["--report-dir", args.report_dir] if args.report_dir else []
 
 
 def plan_commands(args: argparse.Namespace) -> list[list[str]]:
@@ -98,10 +111,19 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         if args.yes:
             planned.append("--yes")
         return [planned]
+    if command == "ingest-policies":
+        return [
+            ["uv", "run", "python", "-m", "relayops.ingestion.ingest"]
+            + ["--target", args.target, "--embedder", args.embedder]
+        ]
+    if command == "eval-rag":
+        return [["uv", "run", "python", "-m", "relayops.rag.evaluate", *_report_dir(args)]]
     if command == "train-intent":
         return [
             ["uv", "run", "python", "-m", "relayops.ml.experiment"]
             + (["--quick"] if args.quick else [])
+            + (["--allow-cpu"] if args.allow_cpu else [])
+            + _report_dir(args)
         ]
     if command == "gpu-check":
         return [["uv", "run", "python", "-m", "relayops.ml.gpu_check"]]

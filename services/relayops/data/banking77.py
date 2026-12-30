@@ -27,7 +27,6 @@ URL_TEMPLATE = (
     "https://huggingface.co/datasets/PolyAI/banking77/resolve/{revision}"
     "/data/{split}-00000-of-00001.parquet"
 )
-LABELS_URL = "https://datasets-server.huggingface.co/info?dataset=PolyAI/banking77"
 EXPECTED_SHA256 = {
     "train": "8dc89b87a188509c42cce5a086e8f7c1ff4a225bdd9ae3f23e6cdfa5806e363a",
     "test": "1f40f777c33f0edfa6c530ff84fe2878db6490838c12d22d036f626948905341",
@@ -63,10 +62,12 @@ def download(dest: Path, fetch: Callable[[str], bytes] = http_get) -> dict[str, 
     return download_pinned(files, dest, fetch)
 
 
-def fetch_label_names(fetch: Callable[[str], bytes] = http_get) -> list[str]:
-    """The 77 intent names, in label-id order."""
-    info = json.loads(fetch(LABELS_URL))
-    names = info["dataset_info"]["default"]["features"]["label"]["names"]
+def read_label_names(path: Path) -> list[str]:
+    """The 77 intent names in label-id order, from a split whose SHA-256 was verified."""
+    raw = (pq.read_schema(path).metadata or {}).get(b"huggingface")
+    if raw is None:
+        raise DatasetIntegrityError(f"{path.name} has no label names")
+    names = json.loads(raw)["info"]["features"]["label"]["names"]
     valid = (
         isinstance(names, list)
         and len(names) == LABEL_COUNT
@@ -79,7 +80,7 @@ def fetch_label_names(fetch: Callable[[str], bytes] = http_get) -> list[str]:
 
 
 def check_labels_match_committed(labels: list[str], path: Path = LABELS_FILE) -> None:
-    """The label endpoint is not pinned, so compare with the committed copy if there is one."""
+    """Training reads the committed copy, so it must equal the dataset's own names."""
     if path.exists() and json.loads(path.read_text(encoding="utf-8")) != labels:
         raise DatasetIntegrityError(f"downloaded labels differ from committed {path.name}")
 
@@ -160,7 +161,7 @@ def main() -> None:
     """Download, validate, write both report files, print a 3-line summary."""
     settings = load_data_settings()
     paths = download(settings.data_dir / "banking77")
-    labels = fetch_label_names()
+    labels = read_label_names(paths["train"])
     train = load_split(paths["train"])
     test = load_split(paths["test"])
     report = replace(

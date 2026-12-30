@@ -10,7 +10,6 @@ import argparse
 import json
 import logging
 import random
-import subprocess
 import tempfile
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -26,6 +25,7 @@ import numpy as np
 import numpy.typing as npt
 
 from relayops.core.config import load_ml_settings
+from relayops.core.git import current_commit
 from relayops.core.logging import setup_logging
 from relayops.data import banking77, clinc
 from relayops.data.intent_workflows import INTENT_WORKFLOWS
@@ -164,11 +164,16 @@ class Evaluation:
     probs: dict[str, FloatArray]
 
 
-def choose_outputs(quick: bool, models_dir: Path, make_temp_dir: Callable[[], Path]) -> Outputs:
+def choose_outputs(
+    quick: bool,
+    models_dir: Path,
+    make_temp_dir: Callable[[], Path],
+    reports_dir: Path = REPORTS_DIR,
+) -> Outputs:
     """Quick runs report to a temp folder and never touch models/ or reports/phase3."""
     if quick:
         return Outputs(reports_dir=make_temp_dir(), models_dir=None)
-    return Outputs(reports_dir=REPORTS_DIR, models_dir=models_dir)
+    return Outputs(reports_dir=reports_dir, models_dir=models_dir)
 
 
 def _labels_array(split: Split) -> npt.NDArray[np.int64]:
@@ -579,13 +584,6 @@ class MlflowTracker:
         self._mlflow.log_artifacts(str(directory))
 
 
-def _git_commit() -> str:
-    out = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
-    )
-    return out.stdout.strip()
-
-
 def _library_versions() -> dict[str, str]:
     packages = ["scikit-learn", "numpy", "torch", "transformers", "sentence-transformers", "mlflow"]
     return {name: metadata.version(name) for name in packages}
@@ -627,14 +625,29 @@ def banking77_labels() -> list[str]:
 
 
 def _build_m4(
-    seed: int, epochs: int, n_labels: int, on_epoch_end: Callable[[int, float], None]
+    seed: int,
+    epochs: int,
+    n_labels: int,
+    device: str,
+    on_epoch_end: Callable[[int, float], None],
 ) -> LogitModel:
     return FineTunedMiniLM(
-        MINILM, MINILM_REVISION, seed, n_labels, epochs=epochs, on_epoch_end=on_epoch_end
+        MINILM,
+        MINILM_REVISION,
+        seed,
+        n_labels,
+        epochs=epochs,
+        device=device,
+        on_epoch_end=on_epoch_end,
     )
 
 
-def build_specs(quick: bool, n_labels: int) -> list[ModelSpec]:
+def training_device(cuda_available: bool, allow_cpu: bool) -> str:
+    """CPU only when asked for: without a GPU, training otherwise refuses to start."""
+    return "cpu" if allow_cpu and not cuda_available else "cuda"
+
+
+def build_specs(quick: bool, n_labels: int, device: str) -> list[ModelSpec]:
     """M1-M4 with the fixed hyperparameters from the plan; quick = 1 epoch, 1 seed."""
     epochs = 1 if quick else M4_EPOCHS
     seeds = M4_SEEDS[:1] if quick else M4_SEEDS
@@ -664,15 +677,22 @@ def build_specs(quick: bool, n_labels: int) -> list[ModelSpec]:
         "batch_size": 32,
         "max_length": 64,
         "revision": MINILM_REVISION,
+        "device": device,
     }
     specs += [
-        ModelSpec(M4_NAME, seed, m4_params, partial(_build_m4, seed, epochs, n_labels), gpu=True)
+        ModelSpec(
+            M4_NAME,
+            seed,
+            m4_params,
+            partial(_build_m4, seed, epochs, n_labels, device),
+            gpu=device == "cuda",
+        )
         for seed in seeds
     ]
     return specs
 
 
-def run(quick: bool) -> ComparisonResults:
+def run(quick: bool, allow_cpu: bool = False, reports_dir: Path = REPORTS_DIR) -> ComparisonResults:
     """The real experiment: real data, real models, MLflow under ~/.relayops."""
     import torch
 
@@ -683,7 +703,9 @@ def run(quick: bool) -> ComparisonResults:
     exp = Experiment(
         quick=quick,
         data=data,
-        specs=build_specs(quick, len(data.labels)),
+        specs=build_specs(
+            quick, len(data.labels), training_device(torch.cuda.is_available(), allow_cpu)
+        ),
         workflows=INTENT_WORKFLOWS,
         tracker=MlflowTracker(
             settings.mlflow_tracking_uri,
@@ -691,9 +713,12 @@ def run(quick: bool) -> ComparisonResults:
             "intent-quick" if quick else "intent",
         ),
         outputs=choose_outputs(
-            quick, settings.models_dir, lambda: Path(tempfile.mkdtemp(prefix="relayops-intent-"))
+            quick,
+            settings.models_dir,
+            lambda: Path(tempfile.mkdtemp(prefix="relayops-intent-")),
+            reports_dir,
         ),
-        git_commit=_git_commit(),
+        git_commit=current_commit(REPO_ROOT),
         now=datetime.now(UTC),
         library_versions=_library_versions(),
     )
@@ -703,9 +728,13 @@ def run(quick: bool) -> ComparisonResults:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train and compare the intent classifiers.")
     parser.add_argument("--quick", action="store_true", help="1 epoch, 1 seed, 2,000 fit rows")
+    parser.add_argument("--allow-cpu", action="store_true", help="fine-tune without a GPU")
+    parser.add_argument(
+        "--report-dir", type=Path, default=REPORTS_DIR, help="write the report here"
+    )
     args = parser.parse_args()
     setup_logging("INFO")
-    results = run(args.quick)
+    results = run(args.quick, args.allow_cpu, args.report_dir)
     selected = next(m for m in results.models if m.name == results.selected)
     print(f"selected: {results.selected} (seed {results.selected_seed})")
     print(f"val macro F1 {selected.val_macro_f1:.4f}, test macro F1 {selected.test_macro_f1:.4f}")

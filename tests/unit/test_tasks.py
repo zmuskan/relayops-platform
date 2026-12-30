@@ -47,6 +47,56 @@ def test_migrate_passes_target_to_alembic() -> None:
     ]
 
 
+def test_ingest_policies_passes_target_and_embedder() -> None:
+    args = tasks.build_parser().parse_args(
+        ["ingest-policies", "--target", "test", "--embedder", "bge"]
+    )
+
+    assert tasks.plan_commands(args) == [
+        [
+            "uv",
+            "run",
+            "python",
+            "-m",
+            "relayops.ingestion.ingest",
+            "--target",
+            "test",
+            "--embedder",
+            "bge",
+        ]
+    ]
+
+
+def test_ingest_policies_requires_known_embedder() -> None:
+    with pytest.raises(SystemExit):
+        tasks.build_parser().parse_args(
+            ["ingest-policies", "--target", "dev", "--embedder", "other"]
+        )
+
+
+def test_eval_rag_runs_evaluate_module() -> None:
+    plain = tasks.plan_commands(tasks.build_parser().parse_args(["eval-rag"]))
+
+    assert plain == [["uv", "run", "python", "-m", "relayops.rag.evaluate"]]
+
+
+def test_evaluations_can_write_to_a_separate_report_folder() -> None:
+    parser = tasks.build_parser()
+
+    rag = tasks.plan_commands(parser.parse_args(["eval-rag", "--report-dir", "reports/x"]))
+    intent = tasks.plan_commands(
+        parser.parse_args(["train-intent", "--allow-cpu", "--report-dir", "reports/x"])
+    )
+
+    assert rag[0][-2:] == ["--report-dir", "reports/x"]
+    assert intent[0][-3:] == ["--allow-cpu", "--report-dir", "reports/x"]
+
+
+def test_eval_rag_offers_no_llm_flag_until_generation_evaluation_exists() -> None:
+    with pytest.raises(SystemExit):
+        tasks.build_parser().parse_args(["eval-rag", "--with-llm"])
+
+
 def test_commands_are_lists_not_shell_strings() -> None:
     parser = tasks.build_parser()
     cases = [
