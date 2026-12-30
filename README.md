@@ -14,10 +14,10 @@ RelayOps is a portfolio and learning project for an AI operations platform used 
 
 ## Results so far
 
-From saved runs. Neither headline result was repeated in the [2026-12-30 audit](docs/audits/2026-12-30-forensic-audit.md), which reproduced only the BM25 retrieval row.
+Both were reproduced on 2026-12-30 from fresh downloads. The original and the new reports are kept side by side.
 
-- **Intent classification** (BANKING77 test set, fine-tuned MiniLM): macro F1 0.923. [Report](reports/phase3/intent_comparison.md)
-- **Policy retrieval** (24 answerable test questions, hybrid with reranking): Recall@5 0.938, MRR 0.910, nDCG@5 0.882. The questions were written by the policies' author, so treat these as an upper bound. [Report](reports/phase4/retrieval_comparison.md)
+- **Intent classification** (BANKING77 test set, fine-tuned MiniLM): macro F1 0.923 in both runs. On ten hand-written bank tickets the workflow was right for 9 in the first run and 7 in the second. [Comparison](reports/phase3/README.md)
+- **Policy retrieval** (24 answerable test questions, hybrid with reranking): Recall@5 0.938, MRR 0.910, nDCG@5 0.882. The questions were written by the policies' author, so treat these as an upper bound. [Comparison](reports/phase4/README.md)
 
 ## Prerequisites
 
@@ -63,9 +63,9 @@ Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` sk
 | `python tasks.py migrate --target dev` | Upgrade the development database to the latest migration. Use `test` for the test target. |
 | `python tasks.py rebuild-db --target dev --yes` | Drop, migrate and reload the fixture data. |
 | `python tasks.py ingest-policies --target dev --embedder minilm` | Chunk, embed and store the policy documents. Downloads the model on first use. |
-| `python tasks.py eval-rag` | Re-run the retrieval evaluation. Overwrites `reports/phase4/retrieval_comparison.*` and `rag_config.json`, and re-ingests both databases. |
+| `python tasks.py eval-rag` | Re-run the retrieval evaluation. Overwrites `reports/phase4/retrieval_comparison.*` and `rag_config.json`, and re-ingests both databases. With `--report-dir DIR` it writes the report there, keeps the saved files and leaves the development database alone. |
 | `python tasks.py data-download` | Download the pinned training datasets. |
-| `python tasks.py train-intent` | Train, compare and select the intent model. |
+| `python tasks.py train-intent` | Train, compare and select the intent model. Without a GPU add `--allow-cpu` (about an hour on 4 cores). `--report-dir DIR` keeps the saved report. |
 | `python tasks.py db-check` | Run database checks. |
 | `python tasks.py demo` | Run the Phase 1 demo. |
 | `python tasks.py api` | Run the API with uvicorn. |

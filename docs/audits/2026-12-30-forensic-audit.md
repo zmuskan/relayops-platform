@@ -1,6 +1,6 @@
 # Forensic audit, 2026-12-30
 
-Audited: `master` `2965f22` and `phase-4` `59099be` of `zmuskan/relayops-platform`, before any change. Phases 5 to 9 start from the "Remaining work" section. "Reproduced" means run during this audit; "historical" means a saved report that was not re-run.
+Audited: `master` `2965f22` and `phase-4` `59099be` of `zmuskan/relayops-platform`, before any change. Phases 5 to 9 start from the "Remaining work" section. "Reproduced" means run during this audit; "historical" means a saved report that was not re-run. The model downloads were blocked at first; section 2 was updated the same day once they worked.
 
 ## 1. Repository
 
@@ -26,8 +26,9 @@ Audited: `master` `2965f22` and `phase-4` `59099be` of `zmuskan/relayops-platfor
 | Migrations | Head `0005`; down and up round trip passes |
 | Phase 1 demo | All expectations held |
 | BM25 retrieval metrics | Equal to the saved report on both splits, also with independent metric code |
-| Vector, hybrid and reranked metrics | **Historical.** Recall@5 0.938, MRR 0.910 and nDCG@5 0.882 match the saved report. The models could not be downloaded here |
-| Intent classifier metrics | **Historical.** No trained model is in the repository; `/classify` returns 503 until `train-intent` runs |
+| Model and dataset downloads | All match their pinned revisions and checksums (`reports/downloads-2026-12-30.md`) |
+| Vector and reranked retrieval metrics | Equal to the saved report on both splits: Recall@5 0.938, MRR 0.910, nDCG@5 0.882 for the method in use. Plain hybrid differed because of the tie defect in section 4 (`reports/phase4/README.md`) |
+| Intent classifier metrics | Retrained from scratch: test macro F1 0.9234 against 0.9229 saved; baselines identical. Scenario tickets 7 of 10 correct against 9 (`reports/phase3/README.md`). No trained model is in the repository; `/classify` returns 503 until `train-intent` runs |
 
 Tests ran on local Postgres 18.7 with pgvector 1.0.0, not on Neon (pgvector 0.8.7).
 
@@ -37,9 +38,9 @@ Tests ran on local Postgres 18.7 with pgvector 1.0.0, not on Neon (pgvector 0.8.
 |---|---|---|
 | P2-01 schema | Partial | Operational and knowledge tables exist. `agent_runs`, `tool_invocations`, `action_proposals`, `approvals`, `escalations`, `evaluation_runs` do not (planned for Phases 5 and 6) |
 | P2-02 fixtures, rebuild | Done | Reproduced. `rebuild-db` empties the policy tables, so run `ingest-policies` after it |
-| P2-03 BANKING77 | Done | Saved report; download not repeated |
+| P2-03 BANKING77 | Done | Download and validation reproduced |
 | P2-04 integrity tests | Done | Reproduced |
-| P3-01 to P3-03 classifier | Done | Code and tests reproduced; metrics historical |
+| P3-01 to P3-03 classifier | Done | Code, tests and metrics reproduced |
 | P4-01 corpus and ingestion | Done | 11 documents, 56 chunks |
 | P4-02 hybrid retrieval | Done after fixes | Section 4 |
 | P4-03 retrieval evaluation | Done | 46 answerable and 10 unanswerable questions |
@@ -59,6 +60,10 @@ Tests ran on local Postgres 18.7 with pgvector 1.0.0, not on Neon (pgvector 0.8.
 | Ingesting an empty folder deleted all policies; two current versions or a document without sections were accepted | The corpus is checked before anything is deleted |
 | Four database round trips per query | Three for hybrid, two for vector (`reports/phase4/retrieval_round_trips.md`) |
 | An unknown method skipped the refusal threshold; `top_k` below 1 was accepted | Both are errors |
+| Fusion ties were ordered by chunk id, which changes on every ingestion, so plain hybrid results were not reproducible | Ties keep a fixed order. The reranked results are unaffected |
+| `eval-rag` could only overwrite the saved report and configuration | `--report-dir` writes a rerun elsewhere |
+| Phase 3: `data-download` failed without an unpinned Hugging Face endpoint | Label names come from the checksummed file |
+| Phase 3: training refused to run without a GPU, while `gpu-check` recommended a flag that did not exist | `train-intent --allow-cpu` |
 
 ## 5. Architecture and security findings for later phases
 
@@ -76,7 +81,7 @@ These are conflicts in the design documents. Settle them in the named phase's pl
 | A8 | Runtime roles can create temporary tables and large objects (Postgres defaults) | 5 |
 | A9 | **Two clocks.** Fixture dates end on 2026-11-20 and holidays cover October and November 2026 only, but proposal expiry uses the database clock. Policy rules need a fixed demo `now` | 6 |
 | A10 | `LLMClient` has no tool calling and returns no token usage. The investigate stage and cost records need both | 6 |
-| A11 | Three of the ten scenario tickets, including the flagship one, are classified `uncertain`; one is confidently sent to the wrong workflow (`dispute`) | 6 |
+| A11 | Three of the ten scenario tickets, including the flagship one, are classified `uncertain`; one is confidently sent to the wrong workflow (`dispute`). After retraining, four are `uncertain` and two of those get a different, wrong workflow, so the top intent of an uncertain ticket must not route it | 6 |
 | A12 | A valid citation proves a chunk was retrieved, not that it supports the answer. Answer text must never drive an action | 6 |
 | A13 | Anyone can act as a supervisor (documented demo shortcut). Do not expose the app publicly | 7, 9 |
 
@@ -86,7 +91,7 @@ README said Phase 1. HANDOFF, the start prompt and the CI comment pointed to the
 
 ## 7. Remaining work by phase
 
-**Phase 4:** build the generation and Ragas evaluation (P4-04); running it needs spend approval. Re-measure retrieval metrics and latency with the real models.
+**Phase 4:** build the generation and Ragas evaluation (P4-04); running it needs spend approval. Re-measure retrieval latency against Neon.
 
 **Phase 5, MCP server and approvals**
 1. Plan that settles A1 to A8, then architect review.
@@ -109,4 +114,4 @@ README said Phase 1. HANDOFF, the start prompt and the CI comment pointed to the
 
 **Phase 9, release:** Docker Compose, OpenTelemetry, migration and security checks in CI, final documentation and demo script.
 
-**Environment needs:** `huggingface.co` for the datasets, embedder, reranker and classifier base model; an OpenAI key, model name and spend approval for any real-model result.
+**Environment needs:** the download hosts in `reports/downloads-2026-12-30.md` for the datasets, embedder, reranker and classifier base model; an OpenAI key, model name and spend approval for any real-model result.

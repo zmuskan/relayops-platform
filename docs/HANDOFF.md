@@ -30,10 +30,10 @@ Update it after every task (newest state at the top of **Current state**).
 
 - **Phase 1:** `tasks.py`, Settings, logging, DB engine per role, Alembic, roles `relay_app` / `relay_readonly` / `relay_tools` / `relay_approver` / `relay_executor`, append-only `audit_events` (UPDATE/DELETE/TRUNCATE rejected), FastAPI `/health`, spec docs in `docs/architecture/`, `docs/api/`, `docs/security/`, ADRs in `docs/decisions/`, CI workflow.
 - **Phase 2:** synthetic bank data, full schema (migrations up to 0004), `rebuild-db`, data download with pinned revisions and SHA-256.
-- **Phase 3:** BANKING77 + CLINC150 OOD, TF-IDF/embedding baselines and MiniLM fine-tune, temperature scaling, threshold keeping 95% val coverage. Selected model: MiniLM fine-tune seed 1 (val F1 0.9355, test 0.9229), served at `/classify`. Reports in `reports/phase3/`.
+- **Phase 3:** BANKING77 + CLINC150 OOD, TF-IDF/embedding baselines and MiniLM fine-tune, temperature scaling, threshold keeping 95% val coverage. Selected model: MiniLM fine-tune seed 1 (val F1 0.9355, test 0.9229), served at `/classify`. Reproduced on 2026-12-30 by retraining on CPU: test 0.9234. Reports in `reports/phase3/`, start with its README.
 - **Phase 4:** 11 policy docs in `knowledge/source_documents/` (POL-DISPUTE v1 superseded by v2), section chunking (≤220 words, 56 chunks), migration 0005 (`knowledge_chunks.embedder`), hybrid retrieval (pgvector cosine + BM25 + RRF k=60 + cross-encoder rerank), refusal threshold, cited-answer generation with strict citation check (tested with `FakeLLM` only), 56-question eval set. Test split: hybrid+rerank Recall@5 0.938, MRR 0.910, nDCG@5 0.882; 0 superseded leaks. Report: `reports/phase4/retrieval_comparison.md`. **No OpenAI calls made.**
-- **Phase 4 reconciliation (2026-12-30):** defects fixed after architect and QA review (audit section 4). Saved evaluation kept as recorded; keyword rankings unchanged on all 56 questions.
-- Last full check: 559 passed, 4 deselected (model and slow tests), on local Postgres 18.7; ruff and mypy clean. Before the fixes: 515 passed, reproducing the original handoff.
+- **Phase 4 reconciliation (2026-12-30):** defects fixed after architect and QA review (audit section 4). The evaluation was reproduced with the real models: the method in use gives exactly the saved metrics. Historical and new reports sit side by side; `reports/phase4/README.md` explains the one difference (plain hybrid, a tie-order defect).
+- Last full check: 567 passed, 4 deselected, on local Postgres 18.7; ruff and mypy clean. The 4 deselected tests (3 model, 1 slow) were run separately on the retrained model and passed. Before the fixes: 515 passed, reproducing the original handoff.
 
 ## Next steps (in order)
 
@@ -51,7 +51,7 @@ Update it after every task (newest state at the top of **Current state**).
 5. Models and datasets are **not** in git (they live in `~/.relayops/`): run `python tasks.py data-download`, `python tasks.py train-intent`, and `python tasks.py ingest-policies --target dev --embedder minilm`.
 6. `python tasks.py check` must exit 0 before any commit.
 
-Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag | train-intent [--quick] | data-download | gpu-check | demo | api`.
+Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag [--report-dir DIR] | train-intent [--quick] [--allow-cpu] [--report-dir DIR] | data-download | gpu-check | demo | api`.
 
 ## Rules that bite
 
@@ -67,7 +67,7 @@ Neon Postgres (Docker only in Phase 9) · OpenAI behind `LLMClient` · agent app
 
 ## Open issues
 
-See `docs/backlog.md` for the full list. Most relevant now: audit findings A1–A13; P4-R01 real latency not re-measured since the round-trip fix; P4-R03 thin refusal evidence (5 unanswerable per split); P4-R04 generation + Ragas evaluation not built; P4-R05 occasional Neon connection drops (rerun passes); P3-R02 flagship ticket is `uncertain`; P1-C06 LangGraph checkpointer DDL.
+See `docs/backlog.md` for the full list. Most relevant now: audit findings A1–A13; P4-R01 latency against Neon not re-measured since the round-trip fix; P4-R03 thin refusal evidence (5 unanswerable per split); P4-R04 generation + Ragas evaluation not built; P4-R05 occasional Neon connection drops (rerun passes); P3-R02 flagship ticket is `uncertain`, and its top intent changed on retraining; P1-C06 LangGraph checkpointer DDL.
 
 ## Facts learned
 
@@ -76,5 +76,6 @@ See `docs/backlog.md` for the full list. Most relevant now: audit findings A1–
 - Use direct Neon hosts, not `-pooler`.
 - MLflow prints an agent hint on import; silenced via `MLFLOW_DISABLE_AGENT_HINT=1`.
 - Full check takes ~8 min on Neon, under 10 s on local Postgres (model tests excluded by default).
-- In a sandbox that blocks `download.pytorch.org`: `uv sync --no-install-package torch`, then install `torch` from PyPI and set `UV_NO_SYNC=1`.
+- Downloads need `huggingface.co`, `us.aws.cdn.hf.co`, `download.pytorch.org` and `download-r2.pytorch.org`. In a sandbox limited to those, set `HF_HUB_DISABLE_XET=1`.
+- To re-run an evaluation without touching the saved results: `eval-rag --report-dir <folder>`, `train-intent --report-dir <folder>`.
 - Codex (if used) cannot run `uv` or pytest `tmp_path` in its sandbox; rerun those yourself.
