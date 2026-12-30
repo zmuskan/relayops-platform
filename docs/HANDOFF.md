@@ -18,13 +18,13 @@ Update it after every task (newest state at the top of **Current state**).
 | 2 | Data engineering and database | Approved, merged | `master` (3ca2221) |
 | 3 | ML intent classifier | Approved, merged | `master` (3643ba1) |
 | 4 | RAG over policy documents | Approved, merged. Generation + Ragas evaluation (P4-04) not built | `master` |
-| 5 | MCP server + approval gate | Not started | — |
+| 5 | MCP server + approval gate | Built, tested and reviewed | `claude/project-thread-wwwvje`, merged by pull request |
 | 6 | Agent orchestration (LangGraph) | Not started | — |
 | 7 | React + TypeScript frontend | Not started | — |
 | 8 | Evaluation and reliability | Not started | — |
 | 9 | Deployment (Docker, OTel, CI) and docs | Not started | — |
 
-`master` = Phase 4. The `phase-4` branch is kept as history; everything on it is in `master`. The owner approved Phases 4–9 on 2026-12-30, so the phase gate needs no further approval for routine work. Ask only for unresolved architecture decisions, missing credentials, destructive operations or spending.
+`master` holds every merged phase. The `phase-4` branch is kept as history; everything on it is in `master`. The owner approved Phases 4–9 on 2026-12-30, so the phase gate needs no further approval for routine work. Ask only for unresolved architecture decisions, missing credentials, destructive operations or spending.
 
 ## Previous steps (what is done)
 
@@ -33,12 +33,14 @@ Update it after every task (newest state at the top of **Current state**).
 - **Phase 3:** BANKING77 + CLINC150 OOD, TF-IDF/embedding baselines and MiniLM fine-tune, temperature scaling, threshold keeping 95% val coverage. Selected model: MiniLM fine-tune seed 1 (val F1 0.9355, test 0.9229), served at `/classify`. Reproduced on 2026-12-30 by retraining on CPU: test 0.9234. Reports in `reports/phase3/`, start with its README.
 - **Phase 4:** 11 policy docs in `knowledge/source_documents/` (POL-DISPUTE v1 superseded by v2), section chunking (≤220 words, 56 chunks), migration 0005 (`knowledge_chunks.embedder`), hybrid retrieval (pgvector cosine + BM25 + RRF k=60 + cross-encoder rerank), refusal threshold, cited-answer generation with strict citation check (tested with `FakeLLM` only), 56-question eval set. Test split: hybrid+rerank Recall@5 0.938, MRR 0.910, nDCG@5 0.882; 0 superseded leaks. Report: `reports/phase4/retrieval_comparison.md`. **No OpenAI calls made.**
 - **Phase 4 reconciliation (2026-12-30):** defects fixed after architect and QA review (audit section 4). The evaluation was reproduced with the real models: the method in use gives exactly the saved metrics. Historical and new reports sit side by side; `reports/phase4/README.md` explains the one difference (plain hybrid, a tie-order defect).
-- Last full check: 567 passed, 4 deselected, on local Postgres 18.7; ruff and mypy clean. The 4 deselected tests (3 model, 1 slow) were run separately on the retrained model and passed. Before the fixes: 515 passed, reproducing the original handoff.
+- **Phase 5 (2026-12-30):** migrations 0006–0007 (runs, tool calls, proposals, approvals, escalations and the database functions `record_decision`, `expire_proposals`, `execute_approved_action`), MCP server with 10 tools, 3 resources and 2 prompts, client gateway with the stage allow-list, injected customer and one row per call. Plan and decisions on A1–A8: `docs/superpowers/plans/2026-12-30-phase5-mcp.md`. Contract: `docs/architecture/mcp-tools.md`. Gate rules: `docs/security/permissions.md`. Saved runs: `reports/phase5/`. Reviewed by the architect and both QA agents. QA found one serious bug, now fixed: a second refund returned the first one's proposal.
+- Last full check (Phase 5): 940 passed, 4 deselected (3 model tests and 1 slow training test; not re-run in this phase), on local Postgres 18; ruff and mypy clean.
+- Phase 4 check: 567 passed, 4 deselected, on local Postgres 18.7; ruff and mypy clean. The 4 deselected tests (3 model, 1 slow) were run separately on the retrained model and passed. Before the fixes: 515 passed, reproducing the original handoff.
 
 ## Next steps (in order)
 
-1. **Phase 5, MCP server and approval gate**, on a new branch. Plan in `docs/superpowers/plans/`, architect review, then build. Settle audit findings A1–A8 in the plan first. `execute_approved_action`, approval creation, roles and the tool allow-list are **lead engineer only** (AGENTS.md §5).
-2. Phase 6: settle A9–A12 in the plan (uncertain tickets, demo clock, `LLMClient` tool calling, checkpointer DDL).
+1. **Phase 6, agent orchestration**, on a new branch: settle A9–A12 in the plan (uncertain tickets, demo clock, `LLMClient` tool calling, checkpointer DDL). Read "What Phase 5 provides for this" in `docs/architecture/agent-state.md` first. Call tools only through `ToolGateway`.
+2. Backlog P5-R01 is a policy question for the owner; it blocks nothing.
 3. Phases 7–9 per the audit's "Remaining work by phase".
 4. P4-04: build the generation and Ragas evaluation. Running it needs the owner's spend approval.
 
@@ -51,7 +53,7 @@ Update it after every task (newest state at the top of **Current state**).
 5. Models and datasets are **not** in git (they live in `~/.relayops/`): run `python tasks.py data-download`, `python tasks.py train-intent`, and `python tasks.py ingest-policies --target dev --embedder minilm`.
 6. `python tasks.py check` must exit 0 before any commit.
 
-Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag [--report-dir DIR] | train-intent [--quick] [--allow-cpu] [--report-dir DIR] | data-download | gpu-check | demo | api`.
+Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag [--report-dir DIR] | train-intent [--quick] [--allow-cpu] [--report-dir DIR] | data-download | gpu-check | demo | demo-approval | rag-models | mcp-server | api`.
 
 ## Rules that bite
 
@@ -67,7 +69,7 @@ Neon Postgres (Docker only in Phase 9) · OpenAI behind `LLMClient` · agent app
 
 ## Open issues
 
-See `docs/backlog.md` for the full list. Most relevant now: audit findings A1–A13; P4-R01 latency against Neon not re-measured since the round-trip fix; P4-R03 thin refusal evidence (5 unanswerable per split); P4-R04 generation + Ragas evaluation not built; P4-R05 occasional Neon connection drops (rerun passes); P3-R02 flagship ticket is `uncertain`, and its top intent changed on retraining; P1-C06 LangGraph checkpointer DDL.
+See `docs/backlog.md` for the full list. Most relevant now: audit findings A9–A13; P4-R01 latency against Neon not re-measured since the round-trip fix; P4-R03 thin refusal evidence (5 unanswerable per split); P4-R04 generation + Ragas evaluation not built; P4-R05 occasional Neon connection drops (rerun passes); P3-R02 flagship ticket is `uncertain`, and its top intent changed on retraining; P1-C06 LangGraph checkpointer DDL.
 
 ## Facts learned
 
@@ -77,5 +79,8 @@ See `docs/backlog.md` for the full list. Most relevant now: audit findings A1–
 - MLflow prints an agent hint on import; silenced via `MLFLOW_DISABLE_AGENT_HINT=1`.
 - Full check takes ~8 min on Neon, under 10 s on local Postgres (model tests excluded by default).
 - Downloads need `huggingface.co`, `us.aws.cdn.hf.co`, `download.pytorch.org` and `download-r2.pytorch.org`. In a sandbox limited to those, set `HF_HUB_DISABLE_XET=1`.
+- MCP SDK 2.4: tool failures arrive as results with `is_error`, not as exceptions; errors raised inside `async with Client` arrive in exception groups.
+- The MCP server runs offline (`HF_HUB_OFFLINE=1`). Run `rag-models` once per machine.
+- Migrations 0006–0007 were edited before merge. A database migrated from an earlier commit of this branch must be recreated.
 - To re-run an evaluation without touching the saved results: `eval-rag --report-dir <folder>`, `train-intent --report-dir <folder>`.
 - Codex (if used) cannot run `uv` or pytest `tmp_path` in its sandbox; rerun those yourself.

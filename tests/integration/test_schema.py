@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import Connection, Engine, Table, text
 from sqlalchemy.exc import DBAPIError
 
-from relayops.db.tables import PHASE2_TABLES
+from relayops.db.tables import PHASE2_TABLES, PHASE5_TABLES
 from tests.integration.conftest import SessionDatabase
 
 pytestmark = pytest.mark.integration
@@ -44,7 +44,7 @@ def test_all_phase2_tables_exist(owner_engine: Engine) -> None:
     assert {table.name for table in PHASE2_TABLES} <= present
 
 
-@pytest.mark.parametrize("table", PHASE2_TABLES, ids=lambda t: t.name)
+@pytest.mark.parametrize("table", PHASE2_TABLES + PHASE5_TABLES, ids=lambda t: t.name)
 def test_tables_metadata_matches_database(owner_engine: Engine, table: Table) -> None:
     with owner_engine.connect() as conn:
         rows = conn.execute(

@@ -1,0 +1,15 @@
+RelayOps Phase 5 demo - no state change without a human approval (dev database)
+Investigate (read-only, scoped to the ticket's customer)
+  the customer's failed transfer                       -> found=True
+  another customer's transaction                       -> found=False
+  a customer id chosen by the caller                   -> error=scope_argument_supplied
+  execute while investigating                          -> error=tool_not_allowed
+Propose, then try to execute without approval
+  propose the reversal                                 -> status=pending_approval
+  execute before approval                              -> reason=not_approved
+A person approves, then execute twice
+  staff decision                                       -> approved
+  execute                                              -> reason=ok
+  execute again                                        -> reason=already_executed
+  the transfer now                                     -> status=reversed
+All expectations held.

@@ -21,6 +21,7 @@ from relayops.db import migrate
 from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import ensure_roles, passwords_from
 from relayops.db.safety import unsafe_test_database_reason
+from tests.integration.bank import Bank
 
 
 @pytest.fixture(scope="session")
@@ -100,3 +101,13 @@ def role_engine(settings: Settings, test_owner_url: str) -> Iterator[Callable[[s
     yield make
     for engine in engines.values():
         engine.dispose()
+
+
+@pytest.fixture
+def bank(owner_engine: Engine) -> Iterator[Bank]:
+    """Creates committed customers for tests that need several roles at once; removes them after."""
+    made = Bank(owner_engine)
+    try:
+        yield made
+    finally:
+        made.remove_everything()

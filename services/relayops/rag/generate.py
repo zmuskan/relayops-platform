@@ -7,6 +7,7 @@ fabricated or superseded citation can never reach the user.
 from dataclasses import dataclass
 from typing import Any
 
+from relayops.core.fences import neutralise_fences
 from relayops.core.llm import LLMClient
 from relayops.rag.retrieve import MAX_QUERY_CHARS, RetrievalResult
 
@@ -65,19 +66,14 @@ class MalformedOutput(Exception):
     """The model returned JSON that does not match ANSWER_SCHEMA."""
 
 
-def _neutralise_fences(text: str) -> str:
-    """Neither a document nor a customer may close a fence and pose as something else."""
-    return text.replace("<<<", "‹‹‹").replace(">>>", "›››")
-
-
 def build_prompt(question: str, retrieval: RetrievalResult) -> tuple[str, str]:
     """Return (system, user); each excerpt is fenced so it reads as data, not instructions."""
     blocks = [
         f'<<<POLICY id={i} source={c.source_id} version={c.version} section="{c.section}">>>\n'
-        f"{_neutralise_fences(c.content)}\n<<<END POLICY>>>"
+        f"{neutralise_fences(c.content)}\n<<<END POLICY>>>"
         for i, c in enumerate(retrieval.chunks, start=1)
     ]
-    asked = _neutralise_fences(question.strip()[:MAX_QUERY_CHARS])  # same cap as retrieval
+    asked = neutralise_fences(question.strip()[:MAX_QUERY_CHARS])  # same cap as retrieval
     user = f"<<<QUESTION>>>\n{asked}\n<<<END QUESTION>>>\n\nPolicy excerpts:\n" + "\n".join(blocks)
     return SYSTEM_PROMPT, user
 

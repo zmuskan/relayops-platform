@@ -142,7 +142,9 @@ Response `200`: `{proposal_id: int, status: str, run_resume: "scheduled"}` where
 | 200 | Decision committed; run resume scheduled in background |
 | 404 | Proposal or staff not found |
 | 409 | Proposal is not `pending_approval`; no second decision is recorded |
-| 409 | `{"detail": "proposal_expired"}` when the proposal is past `expires_at` |
+| 409 | `{"detail": "proposal_expired"}` when the proposal is past `expires_at`; waiting runs are resumed as expired |
+| 403 | `{"detail": "needs_supervisor"}`; nothing is recorded, the proposal stays pending, no run is resumed |
+| 409 | `{"detail": <reason>}` for an approval that could not be executed (`hash_mismatch`, `kyc_not_verified`, `target_mismatch`, `account_closed`, `not_unblockable`, `already_reversed`); nothing is recorded, the proposal can still be rejected |
 | 422 | Invalid request |
 
 ### `GET /evaluations`

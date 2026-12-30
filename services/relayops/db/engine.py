@@ -19,9 +19,15 @@ def libpq_url(url: str) -> str:
     return make_url(url).set(drivername="postgresql").render_as_string(hide_password=False)
 
 
-def create_engine_for(url: str) -> Engine:
-    """Neon sleeps when idle: pre-ping drops dead connections, timeout stops hangs."""
-    return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 10})
+def create_engine_for(url: str, statement_timeout_ms: int | None = None) -> Engine:
+    """Neon sleeps when idle: pre-ping drops dead connections, timeout stops hangs.
+
+    `statement_timeout_ms` makes the server cancel a slow or lock-blocked statement.
+    """
+    connect_args: dict[str, object] = {"connect_timeout": 10}
+    if statement_timeout_ms is not None:
+        connect_args["options"] = f"-c statement_timeout={int(statement_timeout_ms)}"
+    return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
 
 
 def ping(engine: Engine) -> None:
