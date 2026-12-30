@@ -115,6 +115,8 @@ def test_commands_are_lists_not_shell_strings() -> None:
         ["db-check"],
         ["demo"],
         ["api"],
+        ["mcp-server"],
+        ["demo-approval"],
     ]
 
     for case in cases:

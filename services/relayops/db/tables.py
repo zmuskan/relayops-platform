@@ -9,6 +9,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     REAL,
     BigInteger,
+    Boolean,
     Column,
     Date,
     DateTime,
@@ -17,8 +18,9 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 metadata = MetaData()
 
@@ -168,6 +170,97 @@ knowledge_chunks = Table(
     Column("embedder", Text, nullable=False),  # model id that produced `embedding`
 )
 
+audit_events = Table(
+    "audit_events",
+    metadata,
+    _id(),
+    _ts("occurred_at"),
+    Column("run_id", UUID(as_uuid=True), nullable=True),
+    Column("actor", Text, nullable=False),
+    Column("event_type", Text, nullable=False),
+    Column("payload", JSONB, nullable=False),
+)
+
+agent_runs = Table(
+    "agent_runs",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()),
+    Column("ticket_id", BigInteger, ForeignKey("tickets.id"), nullable=False),
+    Column("status", Text, nullable=False),
+    Column("failure_reason", Text, nullable=True),
+    Column("model_id", Text, nullable=True),
+    _ts("started_at"),
+    _ts("finished_at", nullable=True),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost_usd_micros", BigInteger, nullable=False),
+    Column("final_state", JSONB, nullable=True),
+    # use_alter: proposals also point at runs, so neither table can be created first.
+    Column(
+        "awaiting_proposal_id",
+        BigInteger,
+        ForeignKey("action_proposals.id", use_alter=True),
+        nullable=True,
+    ),
+)
+
+tool_invocations = Table(
+    "tool_invocations",
+    metadata,
+    _id(),
+    Column("run_id", UUID(as_uuid=True), ForeignKey("agent_runs.id"), nullable=False),
+    Column("stage", Text, nullable=False),
+    Column("tool", Text, nullable=False),
+    Column("input", JSONB, nullable=False),
+    Column("output", JSONB(none_as_null=True), nullable=True),
+    Column("allowed", Boolean, nullable=False),
+    Column("error", Text, nullable=True),
+    _ts("started_at"),
+    Column("duration_ms", Integer, nullable=False),
+)
+
+action_proposals = Table(
+    "action_proposals",
+    metadata,
+    _id(),
+    Column("run_id", UUID(as_uuid=True), ForeignKey("agent_runs.id"), nullable=False),
+    Column("ticket_id", BigInteger, ForeignKey("tickets.id"), nullable=False),
+    Column("transaction_id", BigInteger, ForeignKey("transactions.id"), nullable=True),
+    Column("card_id", BigInteger, ForeignKey("cards.id"), nullable=True),
+    Column("action_type", Text, nullable=False),
+    Column("amount_paise", BigInteger, nullable=True),
+    Column("params_hash", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    _ts("created_at"),
+    _ts("expires_at"),
+    _ts("executed_at", nullable=True),
+    Column("execution_result", JSONB, nullable=True),
+)
+
+approvals = Table(
+    "approvals",
+    metadata,
+    _id(),
+    Column(
+        "proposal_id", BigInteger, ForeignKey("action_proposals.id"), nullable=False, unique=True
+    ),
+    Column("staff_id", BigInteger, ForeignKey("staff.id"), nullable=False),
+    Column("decision", Text, nullable=False),
+    Column("params_hash", Text, nullable=False),
+    Column("note", Text, nullable=True),
+    _ts("decided_at"),
+)
+
+escalations = Table(
+    "escalations",
+    metadata,
+    _id(),
+    Column("ticket_id", BigInteger, ForeignKey("tickets.id"), nullable=False),
+    Column("run_id", UUID(as_uuid=True), ForeignKey("agent_runs.id"), nullable=False),
+    Column("reason", Text, nullable=False),
+    _ts("created_at"),
+)
+
 # Load / delete order respects foreign keys.
 PHASE2_TABLES: tuple[Table, ...] = (
     customers,
@@ -181,4 +274,13 @@ PHASE2_TABLES: tuple[Table, ...] = (
     staff,
     knowledge_documents,
     knowledge_chunks,
+)
+
+# Never loaded from fixtures: runs and staff decisions create these rows.
+PHASE5_TABLES: tuple[Table, ...] = (
+    agent_runs,
+    tool_invocations,
+    action_proposals,
+    approvals,
+    escalations,
 )
