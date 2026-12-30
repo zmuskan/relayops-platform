@@ -1,4 +1,4 @@
-"""Server process. It is given one credential, the `relay_tools` URL, and reads no .env file.
+"""Server process. Its only database credential is the `relay_tools` URL from its environment.
 
 Start it with `python tasks.py mcp-server` (relayops.mcp_server.launch).
 """

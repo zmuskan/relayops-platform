@@ -12,7 +12,7 @@ from uuid import UUID
 
 import anyio
 from mcp import Client
-from sqlalchemy import Engine, insert, select, update
+from sqlalchemy import Engine, func, insert, select, update
 
 from relayops.agent.tool_gateway import ToolGateway, ToolOutcome
 from relayops.core.config import Settings, load_ml_settings, load_settings, role_url
@@ -130,7 +130,7 @@ async def walk_through(settings: Settings, app: Engine, approver: Engine) -> Non
             conn.execute(
                 update(agent_runs)
                 .where(agent_runs.c.id == run_id)
-                .values(status="completed" if finished else "failed")
+                .values(status="completed" if finished else "failed", finished_at=func.now())
             )
 
 
@@ -139,15 +139,21 @@ def main() -> int:
     url, passwords = settings.owner_database_url.get_secret_value(), passwords_from(settings)
     app = create_engine_for(role_url(url, "relay_app", passwords["relay_app"]))
     approver = create_engine_for(role_url(url, "relay_approver", passwords["relay_approver"]))
+    failed = False
     print("RelayOps Phase 5 demo - no state change without a human approval (dev database)")
     try:
         anyio.run(walk_through, settings, app, approver)
-    except DemoFailed as exc:
-        print(f"UNEXPECTED RESULT: {exc}", file=sys.stderr)
-        return 1
+    except* DemoFailed as failures:  # grouped when raised while the MCP client is open
+        failed = True
+        first: BaseException = failures
+        while isinstance(first, BaseExceptionGroup):
+            first = first.exceptions[0]
+        print(f"UNEXPECTED RESULT: {first}", file=sys.stderr)
     finally:
         app.dispose()
         approver.dispose()
+    if failed:
+        return 1
     print("All expectations held.")
     return 0
 

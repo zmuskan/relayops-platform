@@ -158,7 +158,12 @@ def upgrade() -> None:
         "GRANT SELECT ON agent_runs, tool_invocations, action_proposals, approvals, escalations "
         "TO relay_app"
     )
-    op.execute("GRANT INSERT, UPDATE ON agent_runs TO relay_app")
+    # Not ticket_id: the customer a run may act for follows from it, so it never changes.
+    op.execute(
+        "GRANT INSERT, UPDATE (status, failure_reason, model_id, finished_at, input_tokens, "
+        "output_tokens, cost_usd_micros, final_state, awaiting_proposal_id) "
+        "ON agent_runs TO relay_app"
+    )
     op.execute("GRANT INSERT ON tool_invocations TO relay_app")
     op.execute(
         "GRANT SELECT ON agent_runs, tool_invocations, action_proposals, approvals, escalations "

@@ -1,7 +1,7 @@
 """Call the whole MCP surface through MCP Inspector's CLI and save what came back.
 
 Needs Node, `rag-models`, the DEV database rebuilt with policies ingested, and one finished
-`demo-approval` (its run and proposal are the targets of the action tools).
+`demo-approval` (its proposal is the target of the action tools). Leaves one open run behind.
 Run: uv run python scripts/inspect_mcp.py. Writes reports/phase5/mcp_inspector.md.
 """
 
@@ -12,12 +12,12 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import insert, select
 
 from relayops.core.config import load_settings, role_url
 from relayops.core.git import current_commit
 from relayops.db.engine import create_engine_for
-from relayops.db.tables import action_proposals, tickets, transactions
+from relayops.db.tables import action_proposals, agent_runs, tickets, transactions
 
 INSPECTOR = "@modelcontextprotocol/inspector@2.21.0"
 REPORT = Path("reports/phase5/mcp_inspector.md")
@@ -46,11 +46,15 @@ def requests() -> list[list[str]]:
             .where(action_proposals.c.status == "executed")
             .limit(1)
         ).one_or_none()
+        if proposal is None:
+            raise SystemExit("run `python tasks.py demo-approval` first")
+    with engine.begin() as conn:  # proposing and escalating need a run that is still open
+        open_run = conn.execute(
+            insert(agent_runs).values(ticket_id=proposal.ticket_id).returning(agent_runs.c.id)
+        ).scalar_one()
     engine.dispose()
-    if proposal is None:
-        raise SystemExit("run `python tasks.py demo-approval` first")
     me = {"customer_id": proposal.customer_id}
-    run = {"run_id": proposal.run_id}
+    run = {"run_id": open_run}
     transaction = {"transaction_id": proposal.transaction_id}
     customer_uri = f"relayops://customers/{proposal.customer_id}"
     return [
@@ -68,7 +72,7 @@ def requests() -> list[list[str]]:
         tool("search_knowledge_base", query="What is the best pizza topping?"),
         tool("propose_refund", **run, action_type="reversal", **transaction),
         tool("create_escalation", **run, reason="repeat_contact"),
-        tool("execute_approved_action", **run, proposal_id=proposal.id),
+        tool("execute_approved_action", run_id=proposal.run_id, proposal_id=proposal.id),
         tool("execute_approved_action", **run, proposal_id=999999),
         tool("run_sql", sql="SELECT 1"),
         ["--method", "resources/read", "--uri", f"{customer_uri}/case-summary"],

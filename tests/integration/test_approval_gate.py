@@ -10,10 +10,11 @@ from typing import Any, Literal
 
 import pytest
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, OperationalError
 
 from relayops.core.policy import PROPOSAL_EXPIRY, SUPERVISOR_APPROVAL_MIN_PAISE
 from relayops.db.approvals import DecisionOutcome, expire_proposals, record_decision
+from relayops.db.engine import create_engine_for
 from relayops.db.queries import account_balances
 from relayops.db.tables import (
     accounts,
@@ -221,6 +222,33 @@ def test_attack_stale_snapshot_isolation_is_refused(gate: Gate, bank: Bank, leve
     ):
         actions.execute(conn, case.run_id, proposal_id)
     assert_nothing_moved(bank, case)
+
+
+def test_decision_on_a_stale_snapshot_is_refused(gate: Gate, bank: Bank) -> None:
+    proposal_id = gate.proposal_id(bank.case())
+    stale = gate.approver.execution_options(isolation_level="REPEATABLE READ")
+
+    with pytest.raises(DBAPIError, match="requires READ COMMITTED"):
+        record_decision(stale, proposal_id, bank.staff_id(), "approve", None)
+    assert bank.row(action_proposals, proposal_id).status == "pending_approval"
+
+
+def test_blocked_execution_times_out_and_changes_nothing(gate: Gate, bank: Bank) -> None:
+    """The server's statement timeout must end a call that waits for someone else's lock."""
+    case = bank.case()
+    proposal_id = gate.approved(case)
+    impatient = create_engine_for(
+        gate.tools.url.render_as_string(hide_password=False), statement_timeout_ms=200
+    )
+    with bank.owner.connect() as holder:
+        holder.execute(
+            text("SELECT 1 FROM transactions WHERE id = :t FOR UPDATE"), {"t": case.transaction_id}
+        )
+        with pytest.raises(OperationalError, match="statement timeout"), impatient.begin() as conn:
+            actions.execute(conn, case.run_id, proposal_id)
+    impatient.dispose()
+    assert_nothing_moved(bank, case)
+    assert gate.execute(case, proposal_id).reason == "ok"
 
 
 def test_execute_rejects_an_amount_changed_after_approval(gate: Gate, bank: Bank) -> None:
@@ -520,9 +548,14 @@ def test_ineligible_target_is_never_proposed(
     assert (result.status, result.reason, result.proposal_id) == ("refused", reason, None)
 
 
-def test_attack_target_of_another_customer_is_refused(gate: Gate, bank: Bank) -> None:
+@pytest.mark.parametrize("history", ["pending_approval", "rejected", "expired"])
+def test_attack_target_of_another_customer_reveals_nothing(
+    gate: Gate, bank: Bank, history: str
+) -> None:
     case, victim = bank.case(), bank.case()
-    gate.proposal_id(victim)  # even a live proposal for it must not leak
+    victims_proposal = gate.proposal_id(victim)
+    if history != "pending_approval":
+        bank.set(action_proposals, victims_proposal, status=history)
 
     with gate.tools.begin() as conn:
         result = actions.propose(conn, case.run_id, "reversal", victim.transaction_id, None)

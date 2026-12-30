@@ -44,7 +44,7 @@ EXPECTED: dict[str, dict[str, set[str]]] = {
         t: {"relay_app": {"SELECT"}, "relay_readonly": {"SELECT"}, "relay_tools": {"SELECT"}}
         for t in KNOWLEDGE
     },
-    "agent_runs": {"relay_app": {"SELECT", "INSERT", "UPDATE"}, "relay_tools": {"SELECT"}},
+    "agent_runs": {"relay_app": {"SELECT", "INSERT"}, "relay_tools": {"SELECT"}},
     "tool_invocations": {"relay_app": {"SELECT", "INSERT"}, "relay_tools": {"SELECT"}},
     "action_proposals": {
         "relay_app": {"SELECT"},
@@ -84,6 +84,17 @@ COLUMN_GRANTS: dict[tuple[str, str, str], set[str]] = {
         "action_type",
         "transaction_id",
         "card_id",
+    },
+    ("agent_runs", "relay_app", "UPDATE"): {
+        "status",
+        "failure_reason",
+        "model_id",
+        "finished_at",
+        "input_tokens",
+        "output_tokens",
+        "cost_usd_micros",
+        "final_state",
+        "awaiting_proposal_id",
     },
     ("escalations", "relay_tools", "INSERT"): {"run_id", "ticket_id", "reason"},
     ("action_proposals", "relay_executor", "UPDATE"): {

@@ -24,20 +24,20 @@ from relayops.mcp_server.schemas import (
 PROPOSAL_REFUSED = "RL001"  # SQLSTATE raised by the prepare_proposal trigger
 
 
-class UnknownRun(Exception):
-    """The run id does not exist, so there is no ticket or customer to act for."""
+class RunError(Exception):
+    """The run cannot do this: it does not exist, or it has already finished."""
 
 
-def _run_ticket(conn: Connection, run_id: UUID) -> tuple[int, int]:
-    """The ticket the run works on, and that ticket's customer."""
+def _run_ticket(conn: Connection, run_id: UUID) -> tuple[int, int, str]:
+    """The ticket the run works on, that ticket's customer, and the run's status."""
     row = conn.execute(
-        select(tickets.c.id, tickets.c.customer_id)
+        select(tickets.c.id, tickets.c.customer_id, agent_runs.c.status)
         .join(agent_runs, agent_runs.c.ticket_id == tickets.c.id)
         .where(agent_runs.c.id == run_id)
     ).one_or_none()
     if row is None:
-        raise UnknownRun(f"run {run_id} does not exist")
-    return row.id, row.customer_id
+        raise RunError(f"run {run_id} does not exist")
+    return row.id, row.customer_id, row.status
 
 
 def _existing_proposal(
@@ -52,6 +52,12 @@ def _existing_proposal(
     live = ["pending_approval", "approved"]
     if action_type != "card_unblock":
         live.append("executed")
+    # Compare one column only: `== None` becomes IS NULL and matches unrelated proposals.
+    same_target = (
+        action_proposals.c.card_id == card_id
+        if action_type == "card_unblock"
+        else action_proposals.c.transaction_id == transaction_id
+    )
     row = conn.execute(
         select(
             action_proposals,
@@ -61,10 +67,7 @@ def _existing_proposal(
         .where(
             tickets.c.customer_id == customer_id,
             action_proposals.c.action_type == action_type,
-            or_(
-                action_proposals.c.transaction_id == transaction_id,
-                action_proposals.c.card_id == card_id,
-            ),
+            same_target,
             action_proposals.c.status.in_(live),
         )
     ).one_or_none()
@@ -89,7 +92,9 @@ def propose(
     card_id: int | None,
 ) -> ProposalResult:
     """Insert a proposal naming only its target; the database fills in everything else."""
-    ticket_id, customer_id = _run_ticket(conn, run_id)
+    ticket_id, customer_id, run_status = _run_ticket(conn, run_id)
+    if run_status not in ("running", "awaiting_approval"):  # nobody would wait for the decision
+        raise RunError(f"run {run_id} has finished")
     existing = _existing_proposal(conn, customer_id, action_type, transaction_id, card_id)
     if existing is not None:
         return existing
@@ -126,7 +131,7 @@ def propose(
 
 def escalate(conn: Connection, run_id: UUID, reason: EscalationReason) -> EscalationResult:
     """Repeating a call after an unknown outcome returns the first escalation."""
-    ticket_id, _ = _run_ticket(conn, run_id)
+    ticket_id, _, _ = _run_ticket(conn, run_id)
     created = conn.execute(
         insert(escalations)
         .values(run_id=run_id, ticket_id=ticket_id, reason=reason)

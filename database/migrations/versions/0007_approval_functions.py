@@ -169,17 +169,19 @@ AS $$
 DECLARE
     v_reason text;
 BEGIN
-    -- POL-REFUND: a rejected or expired proposal is never re-proposed automatically.
-    SELECT CASE WHEN p.status = 'rejected' THEN 'rejected_proposal' ELSE 'expired_proposal' END
-    INTO v_reason
-    FROM public.action_proposals p
-    WHERE p.action_type = NEW.action_type
-      AND (p.transaction_id = NEW.transaction_id OR p.card_id = NEW.card_id)
-      AND p.status IN ('rejected', 'expired')
-    ORDER BY p.id DESC LIMIT 1;
-
-    v_reason := COALESCE(v_reason, public.proposal_refusal(
-        NEW.action_type, NEW.transaction_id, NEW.card_id, NEW.ticket_id));
+    -- Ownership first: another customer's proposal history must not show in the reason.
+    v_reason := public.proposal_refusal(
+        NEW.action_type, NEW.transaction_id, NEW.card_id, NEW.ticket_id);
+    IF v_reason IS NULL THEN
+        -- POL-REFUND: a rejected or expired proposal is never re-proposed automatically.
+        SELECT CASE WHEN p.status = 'rejected' THEN 'rejected_proposal' ELSE 'expired_proposal' END
+        INTO v_reason
+        FROM public.action_proposals p
+        WHERE p.action_type = NEW.action_type
+          AND (p.transaction_id = NEW.transaction_id OR p.card_id = NEW.card_id)
+          AND p.status IN ('rejected', 'expired')
+        ORDER BY p.id DESC LIMIT 1;
+    END IF;
     IF v_reason IS NOT NULL THEN
         RAISE EXCEPTION 'proposal refused' USING ERRCODE = 'RL001', DETAIL = v_reason;
     END IF;
@@ -212,6 +214,23 @@ BEGIN
             OR (OLD.status = 'approved' AND NEW.status IN ('executed', 'expired'))) THEN
         RAISE EXCEPTION 'proposal cannot go from % to %', OLD.status, NEW.status
             USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END
+$$
+"""
+
+# Runtime roles may insert audit events, but not events that claim a decision or execution.
+GUARD_GATE_EVENTS = """
+CREATE FUNCTION public.guard_gate_events() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF (NEW.event_type LIKE 'proposal.%' OR NEW.actor IN ('database', 'staff'))
+       AND current_user <> 'relay_executor' THEN
+        RAISE EXCEPTION 'only the approval functions may write this event'
+            USING ERRCODE = 'insufficient_privilege';
     END IF;
     RETURN NEW;
 END
@@ -484,6 +503,11 @@ def upgrade() -> None:
         "CREATE TRIGGER action_proposals_guard_update BEFORE UPDATE ON action_proposals "
         "FOR EACH ROW EXECUTE FUNCTION public.guard_proposal_update()"
     )
+    op.execute(GUARD_GATE_EVENTS)
+    op.execute(
+        "CREATE TRIGGER audit_events_guard_gate_events BEFORE INSERT ON audit_events "
+        "FOR EACH ROW EXECUTE FUNCTION public.guard_gate_events()"
+    )
     op.execute(RECORD_DECISION)
     op.execute(EXPIRE_PROPOSALS)
     op.execute(EXECUTE_APPROVED_ACTION)
@@ -526,6 +550,8 @@ def downgrade() -> None:
     op.execute("DROP FUNCTION public.execute_approved_action(bigint)")
     op.execute("DROP FUNCTION public.expire_proposals()")
     op.execute("DROP FUNCTION public.record_decision(bigint, bigint, text, text)")
+    op.execute("DROP TRIGGER audit_events_guard_gate_events ON audit_events")
+    op.execute("DROP FUNCTION public.guard_gate_events()")
     op.execute("DROP TRIGGER action_proposals_guard_update ON action_proposals")
     op.execute("DROP FUNCTION public.guard_proposal_update()")
     op.execute("DROP TRIGGER action_proposals_prepare ON action_proposals")

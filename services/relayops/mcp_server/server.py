@@ -182,7 +182,7 @@ def _add_action_tools(server: MCPServer, engine: Engine) -> None:
         try:
             with engine.begin() as conn:
                 return actions.propose(conn, run_id, action_type, transaction_id, card_id)
-        except actions.UnknownRun as exc:
+        except actions.RunError as exc:
             raise ToolError(str(exc)) from exc
 
     @server.tool(annotations=WRITES)
@@ -191,7 +191,7 @@ def _add_action_tools(server: MCPServer, engine: Engine) -> None:
         try:
             with engine.begin() as conn:
                 return actions.escalate(conn, run_id, reason)
-        except actions.UnknownRun as exc:
+        except actions.RunError as exc:
             raise ToolError(str(exc)) from exc
 
     @server.tool(annotations=MOVES_MONEY)

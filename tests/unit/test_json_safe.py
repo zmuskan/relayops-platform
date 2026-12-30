@@ -17,6 +17,14 @@ def test_ordinary_values_are_unchanged() -> None:
     assert loggable(value) == value
 
 
+def test_deep_nesting_is_cut_instead_of_failing() -> None:
+    value: list[object] = []
+    for _ in range(100_000):
+        value = [value]
+
+    assert "nested too deeply" in str(json_safe(value))
+
+
 def test_oversized_value_is_logged_as_a_preview() -> None:
     logged = loggable({"query": "x" * 1_000_000})
 

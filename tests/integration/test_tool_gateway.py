@@ -9,6 +9,7 @@ import anyio
 import pytest
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
+from mcp.types import CallToolResult
 from sqlalchemy import Engine, select
 
 import relayops.agent.tool_gateway as gateway_module
@@ -163,6 +164,21 @@ def test_timeout_is_recorded_as_unknown_outcome(
 
     assert agent.call("investigate", "get_customer_profile").error == "timeout"
     assert agent.rows()[0].error == "timeout"
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("bad output"), "validation"])
+def test_malformed_answer_is_recorded_as_unknown_outcome(
+    agent: Agent, monkeypatch: pytest.MonkeyPatch, failure: Exception | str
+) -> None:
+    async def malformed(*_: Any, **__: Any) -> None:
+        if isinstance(failure, Exception):
+            raise failure
+        CallToolResult.model_validate({"content": 1})
+
+    monkeypatch.setattr(Client, "call_tool", malformed)
+
+    assert agent.call("investigate", "get_customer_profile").error == "invalid_result"
+    assert agent.rows()[0].error == "invalid_result"
 
 
 def test_cancelled_call_is_still_recorded(agent: Agent) -> None:

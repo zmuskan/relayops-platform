@@ -7,6 +7,7 @@ tools outside the current stage, and records every call, refused ones included.
 Safety-critical: lead engineer only (AGENTS.md §5).
 """
 
+import logging
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ import anyio.to_thread
 from mcp import Client
 from mcp.shared.exceptions import ConnectionClosedError, MCPError, RequestTimeoutError
 from mcp.types import CallToolResult, TextContent
+from pydantic import ValidationError
 from sqlalchemy import Engine, insert, select
 
 from relayops.agent.allow_list import (
@@ -30,6 +32,8 @@ from relayops.agent.allow_list import (
 )
 from relayops.core.json_safe import json_safe, loggable
 from relayops.db.tables import agent_runs, tickets, tool_invocations
+
+logger = logging.getLogger(__name__)
 
 # Longer than the server's statement timeout, and enough to load the cached models on first search.
 CALL_TIMEOUT_SECONDS = 60.0
@@ -44,8 +48,8 @@ class UnknownRun(Exception):
 class ToolOutcome:
     """`result` is set only on success.
 
-    After `timeout` or `connection_closed` the effect of a write is unknown: read the
-    proposal's status before doing anything else, never just repeat the call.
+    After `timeout`, `connection_closed` or `invalid_result` the effect of a write is unknown:
+    read the proposal's status before doing anything else, never just repeat the call.
     """
 
     allowed: bool
@@ -140,6 +144,9 @@ class ToolGateway:
             return ToolOutcome(allowed=True, error="connection_closed")
         except MCPError as exc:
             return ToolOutcome(allowed=True, error=exc.message)
+        except (ValidationError, RuntimeError):  # the SDK's errors for a malformed answer
+            logger.exception("tool %s returned an invalid result", tool)
+            return ToolOutcome(allowed=True, error="invalid_result")
         if result.is_error:
             return ToolOutcome(allowed=True, error=_error_text(result))
         return ToolOutcome(allowed=True, result=result.structured_content)
