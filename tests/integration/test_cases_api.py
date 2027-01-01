@@ -5,8 +5,6 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from relayops.api.app import create_app
-from relayops.api.cases import case_routes
 from relayops.data.scenarios import SCENARIOS
 from tests.integration.agent_world import World, says
 
@@ -15,15 +13,13 @@ pytestmark = pytest.mark.integration
 
 @pytest.fixture
 def client(world: World) -> TestClient:
-    return TestClient(
-        create_app(lambda: None, None, case_routes(world.app, world.approver, world.service))
-    )
+    return world.api()
 
 
 @pytest.fixture
 def reader(world: World) -> TestClient:
     """The API without a language model."""
-    return TestClient(create_app(lambda: None, None, case_routes(world.app, world.approver, None)))
+    return world.api(with_agent=False)
 
 
 def test_flagship_ticket_over_http(world: World, client: TestClient) -> None:

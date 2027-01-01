@@ -9,8 +9,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from relayops.agent.metering import Prices
-from relayops.api.app import create_app
-from relayops.api.cases import case_routes
 from relayops.core.llm import FakeLLM, LLMOutputError, Usage
 from relayops.data.scenarios import SCENARIOS
 from relayops.db import migrate
@@ -30,11 +28,7 @@ FIELDS = {
 
 
 def _client(world: World, agent: bool = True) -> TestClient:
-    service = world.service if agent else None
-    return TestClient(
-        create_app(lambda: None, None, case_routes(world.app, world.approver, service)),
-        raise_server_exceptions=False,
-    )
+    return world.api(with_agent=agent, raise_server_exceptions=False)
 
 
 def _double_charge(world: World, body: str) -> tuple[Any, int]:

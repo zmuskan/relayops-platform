@@ -82,6 +82,7 @@ COLUMN_GRANTS: dict[tuple[str, str, str], set[str]] = {
         "transaction_id",
         "first_response_due_at",
         "resolution_due_at",
+        "assigned_staff_id",
     },
     ("action_proposals", "relay_tools", "INSERT"): {
         "run_id",

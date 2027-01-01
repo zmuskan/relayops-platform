@@ -18,6 +18,7 @@ from relayops.core.json_safe import json_safe
 from relayops.core.llm import Usage
 from relayops.core.sla import due_times
 from relayops.db.tables import (
+    UNPRICED,
     action_proposals,
     agent_runs,
     audit_events,
@@ -26,7 +27,6 @@ from relayops.db.tables import (
 )
 
 ACTIVE = ("running", "awaiting_approval")
-UNPRICED = "usage.unpriced"  # audit event: tokens were used and no price was configured
 ONE_ACTIVE_RUN = "agent_runs_one_active_per_ticket"
 RESTARTED = "process_restart"
 

@@ -12,7 +12,7 @@ from tests.integration.conftest import SessionDatabase
 
 pytestmark = pytest.mark.integration
 
-GOLDEN_DB_CHECKSUM = "c65a2796db96bd2d16c065eac76070cd8387ef1b83f03589b162363866969b74"
+GOLDEN_DB_CHECKSUM = "ebb5978f9130cc5b03c6759fa555c40970ce91ac40956a16c62d388457cc21a0"
 LOAD_BUDGET_SECONDS = 30.0
 
 

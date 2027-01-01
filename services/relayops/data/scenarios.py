@@ -157,6 +157,7 @@ class _Builder:
             opened_at=at,
             first_response_due_at=None,
             resolution_due_at=None,
+            assigned_staff_id=None,
         )
         self.tickets.append(ticket)
         self.messages.append(
