@@ -263,3 +263,48 @@ def test_check_excludes_slow_and_model() -> None:
     commands = tasks.plan_commands(tasks.build_parser().parse_args(["check"]))
 
     assert commands[-1] == ["uv", "run", "pytest", "-m", "not slow and not model"]
+
+
+WEB = ["npm", "--prefix", "apps/web"]
+
+
+def planned(*argv: str) -> list[list[str]]:
+    return tasks.plan_commands(tasks.build_parser().parse_args(list(argv)))
+
+
+def test_web_setup_installs_exactly_the_locked_packages() -> None:
+    assert planned("web-setup") == [[*WEB, "ci"]]
+
+
+def test_web_setup_downloads_a_browser_only_on_request() -> None:
+    assert planned("web-setup", "--browser")[1:] == [
+        [*WEB, "exec", "--", "playwright", "install", "chromium"]
+    ]
+
+
+def test_web_check_covers_format_lint_types_drift_tests_and_build() -> None:
+    assert planned("web-check") == [
+        [*WEB, "run", step]
+        for step in ("format:check", "lint", "typecheck", "types:check", "test", "build")
+    ]
+
+
+def test_web_types_writes_the_schema_before_the_types() -> None:
+    first, second = planned("web-types")
+
+    assert first[:5] == ["uv", "run", "python", "-m", "relayops.api.schema"]
+    assert second == [*WEB, "run", "types"]
+
+
+@pytest.mark.parametrize("command", ["web-dev", "web-e2e"])
+def test_web_commands_run_one_script(command: str) -> None:
+    assert planned(command) == [[*WEB, "run", command.removeprefix("web-")]]
+
+
+def test_a_missing_program_is_named(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("tasks.shutil.which", lambda *_, **__: None)
+
+    assert tasks.main(["web-dev"]) == 127
+    assert "npm was not found" in capsys.readouterr().err

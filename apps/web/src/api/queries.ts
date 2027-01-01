@@ -1,0 +1,239 @@
+import {
+  keepPreviousData,
+  QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+
+import { client, unwrap } from "./client";
+import { ApiError } from "./errors";
+import type { paths } from "./schema";
+import type { RunStatus } from "./types";
+
+export type TicketQuery = NonNullable<paths["/tickets"]["get"]["parameters"]["query"]>;
+export type RunQuery = NonNullable<paths["/runs"]["get"]["parameters"]["query"]>;
+export type ProposalQuery = NonNullable<paths["/proposals"]["get"]["parameters"]["query"]>;
+
+const WORKING_MS = 1_500;
+const DECIDED_MS = 3_000;
+const WAITING_MS = 10_000;
+const QUEUE_MS = 15_000;
+
+/** Reads are tried once more unless the server refused them. Writes are never repeated. */
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: (failures, error) =>
+          failures < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+        retryDelay: 800,
+        staleTime: 2_000,
+      },
+      mutations: { retry: false },
+    },
+  });
+}
+
+/** How soon to ask again. Polling also stops while the browser tab is hidden. */
+export function pollEvery(status: RunStatus | undefined): number | false {
+  if (status === "running") return WORKING_MS;
+  return status === "awaiting_approval" ? WAITING_MS : false;
+}
+
+export function useSystem() {
+  return useQuery({
+    queryKey: ["system"],
+    queryFn: ({ signal }) => unwrap(client.GET("/system", { signal })),
+    staleTime: 60_000,
+  });
+}
+
+export function useStaff() {
+  return useQuery({
+    queryKey: ["staff"],
+    queryFn: ({ signal }) => unwrap(client.GET("/staff", { signal })),
+    staleTime: Infinity,
+  });
+}
+
+export function useTickets(query: TicketQuery) {
+  return useQuery({
+    queryKey: ["tickets", query],
+    queryFn: ({ signal }) => unwrap(client.GET("/tickets", { params: { query }, signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTicket(id: number) {
+  return useQuery({
+    queryKey: ["ticket", id],
+    queryFn: ({ signal }) =>
+      unwrap(client.GET("/tickets/{ticket_id}", { params: { path: { ticket_id: id } }, signal })),
+    refetchInterval: (query) => pollEvery(query.state.data?.runs[0]?.status),
+  });
+}
+
+/** `version` changes when a run may have changed the customer's records. */
+export function useCustomer(ticketId: number, version: string) {
+  return useQuery({
+    queryKey: ["customer", ticketId, version],
+    queryFn: ({ signal }) =>
+      unwrap(
+        client.GET("/tickets/{ticket_id}/customer", {
+          params: { path: { ticket_id: ticketId } },
+          signal,
+        }),
+      ),
+    // Only this ticket's own earlier answer may stand in: never another customer's.
+    placeholderData: (previous, query) => (query?.queryKey[1] === ticketId ? previous : undefined),
+  });
+}
+
+export function useRun(id: string | undefined) {
+  return useQuery({
+    queryKey: ["run", id],
+    queryFn: ({ signal }) =>
+      unwrap(client.GET("/runs/{run_id}", { params: { path: { run_id: id ?? "" } }, signal })),
+    enabled: id !== undefined,
+    refetchInterval: (query) => pollEvery(query.state.data?.status),
+  });
+}
+
+export function useRuns(query: RunQuery) {
+  return useQuery({
+    queryKey: ["runs", query],
+    queryFn: ({ signal }) => unwrap(client.GET("/runs", { params: { query }, signal })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSummary(since: string | undefined) {
+  return useQuery({
+    queryKey: ["summary", since],
+    queryFn: ({ signal }) =>
+      unwrap(
+        client.GET("/operations/summary", {
+          params: { query: since === undefined ? {} : { since } },
+          signal,
+        }),
+      ),
+  });
+}
+
+export function useProposals(query: ProposalQuery) {
+  return useQuery({
+    queryKey: ["proposals", query],
+    queryFn: ({ signal }) => unwrap(client.GET("/proposals", { params: { query }, signal })),
+    placeholderData: keepPreviousData,
+    refetchInterval: query.status === "pending_approval" ? QUEUE_MS : false,
+  });
+}
+
+export function useProposal(id: number | undefined) {
+  return useQuery({
+    queryKey: ["proposal", id],
+    queryFn: ({ signal }) =>
+      unwrap(
+        client.GET("/proposals/{proposal_id}", {
+          params: { path: { proposal_id: id ?? 0 } },
+          signal,
+        }),
+      ),
+    enabled: id !== undefined,
+    refetchInterval: (query) => {
+      const waiting = query.state.data?.runs.map((run) => run.status) ?? [];
+      if (waiting.includes("running")) return WORKING_MS;
+      if (!waiting.includes("awaiting_approval")) return false;
+      // Once decided, the run continues within seconds.
+      return query.state.data?.proposal.status === "pending_approval" ? WAITING_MS : DECIDED_MS;
+    },
+  });
+}
+
+export function usePolicy(sourceId: string, version: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["policy", sourceId, version],
+    queryFn: ({ signal }) =>
+      unwrap(
+        client.GET("/policies/{source_id}/versions/{version}", {
+          params: { path: { source_id: sourceId, version } },
+          signal,
+        }),
+      ),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
+export function useEvaluations() {
+  return useQuery({
+    queryKey: ["evaluations"],
+    queryFn: ({ signal }) => unwrap(client.GET("/evaluations", { signal })),
+    staleTime: 60_000,
+  });
+}
+
+/** After any write, everything that can show its effect is read again. */
+function useRefreshAll() {
+  const queries = useQueryClient();
+  return () =>
+    queries.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        !["staff", "system", "policy", "evaluations"].includes(String(queryKey[0])),
+    });
+}
+
+export function useStartRun(ticketId: number) {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        client.POST("/tickets/{ticket_id}/runs", { params: { path: { ticket_id: ticketId } } }),
+      ),
+    onSettled: refresh,
+  });
+}
+
+export function useResumeRun() {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: (runId: string) =>
+      unwrap(client.POST("/runs/{run_id}/resume", { params: { path: { run_id: runId } } })),
+    onSettled: refresh,
+  });
+}
+
+export function useAssign(ticketId: number) {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: (body: { staff_id: number | null; changed_by: number }) =>
+      unwrap(
+        client.PUT("/tickets/{ticket_id}/assignment", {
+          params: { path: { ticket_id: ticketId } },
+          body,
+        }),
+      ),
+    onSettled: refresh,
+  });
+}
+
+export interface DecisionInput {
+  staff_id: number;
+  decision: "approve" | "reject";
+  note: string | null;
+}
+
+export function useDecide(proposalId: number) {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: (body: DecisionInput) =>
+      unwrap(
+        client.POST("/proposals/{proposal_id}/decision", {
+          params: { path: { proposal_id: proposalId } },
+          body,
+        }),
+      ),
+    onSettled: refresh,
+  });
+}

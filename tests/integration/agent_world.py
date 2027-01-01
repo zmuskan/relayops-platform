@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 import anyio
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
@@ -16,6 +17,7 @@ from relayops.agent.service import AgentService
 from relayops.api.app import create_app
 from relayops.api.cases import case_routes
 from relayops.api.console import console_routes
+from relayops.api.evaluations import evaluation_routes
 from relayops.api.operations import operations_routes
 from relayops.api.proposals import proposal_routes
 from relayops.core.llm import LLMClient
@@ -78,24 +80,28 @@ class World:
             clock=lambda: FIXTURE_NOW,
         )
 
-    def api(self, *, with_agent: bool = True, raise_server_exceptions: bool = True) -> TestClient:
+    def application(self, *, with_agent: bool = True) -> FastAPI:
         """The HTTP API over this world. Without an agent only reading works."""
         agent = self.service if with_agent else None
-        return TestClient(
-            create_app(
-                lambda: None,
-                None,
-                case_routes(self.app, self.approver, agent),
-                proposal_routes(self.app),
-                console_routes(
-                    self.app,
-                    lambda: FIXTURE_NOW,
-                    clock_fixed=True,
-                    model_id=agent.llm.model_id if agent else None,
-                    classifier_loaded=with_agent,
-                ),
-                operations_routes(self.app),
+        return create_app(
+            lambda: None,
+            None,
+            case_routes(self.app, self.approver, agent),
+            proposal_routes(self.app),
+            console_routes(
+                self.app,
+                lambda: FIXTURE_NOW,
+                clock_fixed=True,
+                model_id=agent.llm.model_id if agent else None,
+                classifier_loaded=with_agent,
             ),
+            operations_routes(self.app),
+            evaluation_routes(),
+        )
+
+    def api(self, *, with_agent: bool = True, raise_server_exceptions: bool = True) -> TestClient:
+        return TestClient(
+            self.application(with_agent=with_agent),
             raise_server_exceptions=raise_server_exceptions,
         )
 

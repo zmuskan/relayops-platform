@@ -1,0 +1,175 @@
+import { useRef, useState } from "react";
+
+import { ApiError, describeError } from "../../api/errors";
+import { useDecide } from "../../api/queries";
+import type { DecisionInput } from "../../api/queries";
+import type { Proposal } from "../../api/types";
+import { timeLeft } from "../../lib/format";
+import { actionText } from "../../lib/labels";
+import { useNow } from "../../lib/useNow";
+import { StaffPicker, useIdentity } from "../staff/identity";
+
+/** After an unclear answer the form stays shut until the record was read again. */
+type Check = "none" | "reading" | "failed" | "done";
+
+/**
+ * Records one human decision. Everything it checks is a convenience: the server and the
+ * database decide again, and accept one decision for each proposal.
+ *
+ * `evidenceShown`: nobody can confirm having read messages that did not load.
+ * `reload` resolves to whether the proposal could be read again.
+ */
+export function DecisionForm({
+  proposal,
+  evidenceShown,
+  reload,
+}: {
+  proposal: Proposal;
+  evidenceShown: boolean;
+  reload: () => Promise<boolean>;
+}) {
+  const { current } = useIdentity();
+  const decide = useDecide(proposal.id);
+  const sending = useRef(false); // closes the gap before React has disabled the buttons
+  const [read, setRead] = useState(false);
+  const [note, setNote] = useState("");
+  const [rejecting, setRejecting] = useState(false);
+  const [check, setCheck] = useState<Check>("none");
+  const overdue = timeLeft(proposal.expires_at, useNow()) === null;
+  const supervisorMissing = proposal.needs_supervisor && current?.role !== "supervisor";
+  const locked = decide.isPending || decide.isSuccess || check === "reading" || check === "failed";
+
+  const readAgain = async () => {
+    setCheck("reading");
+    setCheck((await reload()) ? "done" : "failed");
+  };
+
+  const send = async (decision: DecisionInput["decision"]) => {
+    if (sending.current || !current) return;
+    sending.current = true;
+    setCheck("none");
+    try {
+      await decide.mutateAsync({ staff_id: current.id, decision, note: note.trim() || null });
+    } catch (error) {
+      setRejecting(false);
+      if (!(error instanceof ApiError) || error.outcomeUnknown) await readAgain();
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  return (
+    <form
+      className="decision"
+      onSubmit={(event) => {
+        event.preventDefault();
+      }}
+    >
+      <p className="notice notice-wait">
+        <span>
+          <strong>Demo shortcut:</strong> there is no login. You choose who you are, and anyone who
+          can open this page can decide as anyone.
+        </span>
+      </p>
+      <fieldset disabled={locked}>
+        <legend className="visually-hidden">Decision</legend>
+        <StaffPicker id="decide-as" label="Decide as" />
+        {proposal.needs_supervisor && (
+          <p className={supervisorMissing ? "text-bad" : undefined}>
+            This amount is ₹50,000 or more: only a supervisor can approve it.
+          </p>
+        )}
+        <div className="field">
+          <label htmlFor="note">Note (optional)</label>
+          <textarea
+            id="note"
+            rows={2}
+            maxLength={1000}
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value);
+            }}
+          />
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={read && evidenceShown}
+            disabled={!evidenceShown}
+            onChange={(event) => {
+              setRead(event.target.checked);
+            }}
+          />
+          <span>
+            I have read the customer&apos;s messages and the record. Nothing suggests loss, theft or
+            someone else using the account.
+          </span>
+        </label>
+        {rejecting ? (
+          <div className="confirm">
+            <p>
+              Reject for good? The agent will not be able to propose this action for this record
+              again.
+            </p>
+            <div className="buttons">
+              <button type="button" className="danger" onClick={() => void send("reject")}>
+                Yes, reject
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRejecting(false);
+                }}
+              >
+                Go back
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="buttons">
+            <button
+              type="button"
+              className="primary"
+              disabled={!current || !read || !evidenceShown || supervisorMissing || overdue}
+              onClick={() => void send("approve")}
+            >
+              Approve: {actionText(proposal.action_type).toLowerCase()}
+            </button>
+            <button
+              type="button"
+              disabled={!current || overdue}
+              onClick={() => {
+                setRejecting(true);
+              }}
+            >
+              Reject…
+            </button>
+          </div>
+        )}
+      </fieldset>
+      <div role="status">
+        {decide.isPending && <p>Recording the decision…</p>}
+        {decide.isSuccess && <p>The decision is recorded.</p>}
+        {!evidenceShown && <p>Approving needs the messages and the finding on this page.</p>}
+        {overdue && <p>This proposal has expired and can no longer be decided.</p>}
+      </div>
+      {decide.error && (
+        <div className="notice notice-bad" role="alert">
+          <span>
+            {describeError(decide.error)}{" "}
+            {check === "reading" && "Checking whether the decision was recorded…"}
+            {check === "failed" &&
+              "It is not known whether the decision was recorded. The form stays closed until the record can be read."}
+            {check === "done" &&
+              "The record was read again: no decision is recorded. You can decide again."}
+          </span>
+          {check === "failed" && (
+            <button type="button" onClick={() => void readAgain()}>
+              Check the record
+            </button>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
