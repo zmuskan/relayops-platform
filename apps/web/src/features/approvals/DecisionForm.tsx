@@ -117,6 +117,12 @@ export function DecisionForm({
             someone else using the account.
           </span>
         </label>
+        {proposal.action_type === "card_unblock" && (
+          <p>
+            Any message the customer has sent since this was proposed, or sends before it is carried
+            out, keeps the card blocked. A person then has to take over.
+          </p>
+        )}
         {rejecting ? (
           <div className="confirm">
             <p>

@@ -27,13 +27,18 @@ def digest(content: str) -> str:
 
 
 def answer_for(chunks: Sequence[RetrievedChunk]) -> tuple[Citation, str] | None:
-    """The fixed answer for the best-ranked section that has one and is unchanged."""
-    for chunk in chunks:
-        section = Citation(chunk.source_id, chunk.version, chunk.section)
-        answer = ANSWERS.get(section)
-        if answer is not None and answer.section_sha256 == digest(chunk.content):
-            return section, answer.text
-    return None
+    """The fixed answer for the best-ranked section, if it has one and is unchanged.
+
+    Never a lower-ranked one: in tests most of those were about something else.
+    """
+    if not chunks:
+        return None
+    best = chunks[0]
+    section = Citation(best.source_id, best.version, best.section)
+    answer = ANSWERS.get(section)
+    if answer is None or answer.section_sha256 != digest(best.content):
+        return None
+    return section, answer.text
 
 
 ANSWERS: dict[Citation, PolicyAnswer] = {
@@ -50,8 +55,8 @@ ANSWERS: dict[Citation, PolicyAnswer] = {
     ),
     Citation("POL-CARD", 1, "Replacement requests"): PolicyAnswer(
         "a5e4f17d09cf45d456caa5120bec61cfd38bb114e3cc4667fbc0eb20bb7b8a30",
-        "The fee for a replacement card is ₹200. It is waived if the bank is at fault, "
-        "which staff check in each case.",
+        "The fee for a replacement card is normally ₹200. Staff first check whether the "
+        "bank is at fault, and if it is, there is no fee.",
     ),
     Citation("POL-VERIFICATION", 1, "Status meanings"): PolicyAnswer(
         "886d8a659e48e06c957af1cb6c9b7f28be66d01f1cdcbbe9c0fad886961a9b92",
@@ -87,8 +92,9 @@ ANSWERS: dict[Citation, PolicyAnswer] = {
     ),
     Citation("POL-DISPUTE", 2, "Current version and scope"): PolicyAnswer(
         "4881e608d10d4671891953d831c015192a09b45fae4e3ef5e1ee20d15dff74d0",
-        "A transaction that was not authorised or is not correct can be disputed. A dispute"
-        " is a request for a review, not a promise of a refund.",
+        "A transaction that was not authorised or is not correct can be disputed within "
+        "the time that our dispute policy allows. A dispute is a request for a review, "
+        "not a promise of a refund.",
     ),
     Citation("POL-FAILED-TRANSFER", 1, "Automatic reversal expectation"): PolicyAnswer(
         "29f6c5d48c8297b3c5b458a9d7ef0022f4b613ba55d5e9275a9594a8c528fe5b",
@@ -115,13 +121,15 @@ ANSWERS: dict[Citation, PolicyAnswer] = {
     Citation("POL-REFUND", 1, "Duplicate card charges"): PolicyAnswer(
         "ec756cc981c534c71095609263acc60554392dc08ef0f493d7084d6749dfbcec",
         "Two identical card charges at the same merchant within 10 minutes count as a "
-        "duplicate. A refund of the duplicate can then be considered.",
+        "duplicate once both are posted to the account. A payment that is still pending "
+        "does not count. A refund of the duplicate can then be considered.",
     ),
     Citation("POL-REFUND", 1, "Approval and thresholds"): PolicyAnswer(
         "5fb7303bef64d860f5a0e73dff0baef8ab0f95f6634cc3674578ba21e6b3b98b",
-        "Every refund, reversal and card unblock needs completed identity verification and "
-        "approval by a member of staff. A refund or reversal of ₹50,000 or more needs a "
-        "supervisor.",
+        "Every refund, reversal and card unblock needs completed identity verification "
+        "and approval by a member of staff. A refund or reversal of ₹50,000 or more needs"
+        " a supervisor. A proposed refund or reversal expires if it is not approved "
+        "within 24 hours, and staff then look at the case.",
     ),
     Citation("POL-SLA", 1, "First response"): PolicyAnswer(
         "f9020db28087f7322fe0b70794145b87fead9fa7e692b1b960dd2eaff8fcd70c",
@@ -139,7 +147,7 @@ ANSWERS: dict[Citation, PolicyAnswer] = {
     ),
     Citation("POL-COMMUNICATION", 1, "Protect account information"): PolicyAnswer(
         "65c04da8ca06502cd3bd13d9caacf7c5ca20c1ba896d37727447fec005576e04",
-        "We do not ask for full card numbers, security codes or passwords in messages. "
-        "Please do not send them.",
+        "We do not ask for full card numbers, security codes, PINs, one-time codes or "
+        "passwords in messages. Please do not send them.",
     ),
 }

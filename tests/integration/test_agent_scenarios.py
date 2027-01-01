@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 
 from relayops.agent.policy_answers import ANSWERS
-from relayops.agent.reply import policy_reply, with_sources
+from relayops.agent.reply import CARD_CONFIRMATION, policy_reply, with_sources
 from relayops.core.llm import FakeLLM, ToolCall
 from relayops.data.scenarios import SCENARIOS
 from relayops.evaluation.customers import EvalCustomer
@@ -128,7 +128,7 @@ def test_scenarios_without_a_proposal(
 def test_scenarios_with_a_proposal(world: World, name: str, intent: str, action: str) -> None:
     case = world.bank.scenario(SCENARIOS[name])
     if action == "card_unblock":
-        world.bank.say(case.ticket_id, "My card is blocked, I typed the wrong PIN.")
+        world.bank.say(case.ticket_id, CARD_CONFIRMATION)
 
     run_id = world.run(case.ticket_id, intent)
 

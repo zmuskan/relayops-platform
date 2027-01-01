@@ -153,7 +153,7 @@ The functions read the database clock with `clock_timestamp()`, an accepted exce
 - The customer comes from the ticket row. Details the customer gives only narrow a search among that customer's own debits.
 - The model can call read-only tools only, through the gateway. Proposals, escalations and execution are called by code, from a decision made by pure rules.
 - Ticket text and policy text are fenced as untrusted data in every prompt. What limits an injection is that text cannot choose an action: an amount comes from the bank record, and a person approves it.
-- Any sign of loss or theft stops a card unblock, in the ticket, in another unresolved ticket of the customer, and again just before execution. It is a list of words, so the approver must still read the ticket. An approved unblock that was held back stays approved until it expires (24 hours after it was proposed).
+- A card unblock is proposed only after the customer has sent one fixed confirmation as their newest message, and never if the words, the model or an earlier escalation to the fraud team point to a loss, in this ticket or another unresolved one. Just before execution this is checked again, and any new message from the customer holds the unblock. None of these signals can approve anything: the gate above still decides. A customer can confirm something untrue, so the approver must still read the messages. An approved unblock that was held back stays approved until it expires (24 hours after it was proposed).
 - Logs hold error types and fixed codes, not exception text, except for unexpected internal errors, whose traceback is logged.
 - There is no login. Anyone who can reach the API can read tickets and record decisions as any staff member (demo shortcut).
 

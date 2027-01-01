@@ -59,12 +59,14 @@ def test_an_answer_is_not_used_for_changed_or_invented_text() -> None:
     assert answer_for([found(upi, section="Automatic approval")]) is None
 
 
-def test_sections_for_staff_are_passed_over() -> None:
+def test_only_the_best_ranked_section_answers() -> None:
+    """A lower one is usually about something else. Staff reply instead."""
     [staff] = [c for s, c in CURRENT if s == Citation("POL-LIMITS", 1, "Customer communication")]
     [upi] = [c for s, c in CURRENT if s == UPI]
 
-    assert answer_for([found(staff), found(upi)]) == (UPI, ANSWERS[UPI].text)
-    assert answer_for([found(staff)]) is None
+    assert answer_for([found(staff), found(upi)]) is None
+    assert answer_for([found(upi, content="edited"), found(upi)]) is None
+    assert answer_for([]) is None
 
 
 def test_the_reply_always_offers_a_person() -> None:

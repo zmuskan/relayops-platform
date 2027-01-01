@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from relayops.agent.rules import UNBLOCK_INTENTS, reports_loss, says_wrong_pin
+from relayops.agent.rules import UNBLOCK_INTENTS, confirms_card, reports_loss
 from relayops.agent.state import TicketMessage
 from relayops.rag.retrieve import RetrievalResult
 
@@ -17,7 +17,8 @@ LOSS_SETS = (
     "loss_wording",
     "loss_wording_heldout",
     "loss_wording_blind",  # written by a reviewer who had not read the word lists
-    "loss_wording_untuned",  # written after the last change to the lists; never tune on it
+    "loss_wording_untuned",  # written before the lists learnt "cant" for "can't", and not read then
+    "loss_wording_pin",  # blocked cards and wrong PINs, half with a hint of loss; never tuned on
     "loss_wording_ordinary",  # transfers, payments and blocked cards without any loss
 )
 UNANSWERABLE = ROOT / "knowledge" / "evaluation" / "unanswerable_extra.jsonl"
@@ -57,7 +58,7 @@ def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
     def proposes(text: str, intent: str | None) -> bool:
         """With one card blocked for wrong PINs, and everything else in order."""
         return (
-            intent in UNBLOCK_INTENTS and not stops(text, intent) and says_wrong_pin(message(text))
+            intent in UNBLOCK_INTENTS and not stops(text, intent) and confirms_card(message(text))
         )
 
     return [
@@ -68,7 +69,6 @@ def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
             "other_texts": sum(not r.loss for r in rows),
             "missed": [r.text for r in rows if r.loss and not stops(r.text, intent)],
             "missed_and_proposed": [r.text for r in rows if r.loss and proposes(r.text, intent)],
-            "others_proposed": sum(not r.loss and proposes(r.text, intent) for r in rows),
             "false_alarms": [r.text for r in rows if not r.loss and stops(r.text, intent)],
         }
         for name, rows in sets.items()

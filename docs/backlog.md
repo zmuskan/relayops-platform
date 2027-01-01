@@ -131,9 +131,12 @@ Two defaults for the owner to confirm or change. Neither touches the approval ga
 
 ## Phase 8 review — carried forward
 
-- [ ] **P8-R01 (owner decision)** On a pure policy question the customer gets a paragraph that the model wrote. The filter stops forbidden words but cannot tell that a harmless-looking statement about policy is false. Options: keep it, or send only the fixed text with the policy reference until generated answers are evaluated (P4-R04). No action depends on that paragraph.
-- [ ] **P8-R02** When two payments fit and the customer's answer does not single one out, the agent asks the same question again. It should escalate the second time.
+- [x] **P8-R01** A model wrote a paragraph on pure policy questions, and no filter could tell that it was false. Now fixed, reviewed answers with their citation (decision 0013).
+- [ ] **P8-R02** When two payments fit and the customer's answer does not single one out, the agent asks the same question again. It should escalate the second time. The same holds for "which card?" when two cards are blocked: the answer is never read.
 - [ ] **P8-R03 (owner decision)** The classifier is certain and wrong on 14 of 80 hand-written Indian bank tickets. A higher threshold reduces that and sends more tickets to people; labelled real tickets would be the better remedy. Nothing was changed.
-- [ ] **P8-R04 (most important)** Loss and theft are recognised by word lists, which miss 16 of 50 unseen wordings (reports/phase8). Only the person who approves stands between such a ticket and an unblocked card. Stronger: let the language model also flag a possible loss, which may only stop an action and never cause one; or hold an unblock whenever the customer has written again since the proposal. The first needs a real model to evaluate.
+- [x] **P8-R04** Word lists alone missed about a third of the reports of a lost card. Now an unblock needs the customer's fixed confirmation, a model's suspicion or any new message stops it, and a fraud escalation is never taken back by a later run (decision 0013). What remains: see P8-R07 and P8-R08.
 - [ ] **P8-R05** Each run starts its own tool server process, which is probably most of the time outside its stages (not timed apart). Keeping one process would save that, at the price of the isolation between runs.
-- [ ] **P8-R06 (owner decision)** A loss reported in another ticket stops an unblock only if that ticket is open and uses the plain words. A resolved ticket ("my card was stolen yesterday") does not count.
+- [ ] **P8-R06 (owner decision)** A loss reported in another ticket stops an unblock if that ticket is open, or if it was ever sent to the fraud team. A ticket that was resolved without that ("my card was stolen yesterday") does not count.
+- [ ] **P8-R07** How well a real model answers `possible_loss` is not known. Measure it in the first paid run (P6-R04), with the sentences in `data/eval/loss_wording_*.json`.
+- [ ] **P8-R08 (owner decision)** Any new message holds an approved unblock, even "thank you", and nothing lifts a fraud escalation. After that only a person can help with the card. A way for staff to clear both would need a new, audited action.
+- [ ] **P8-R09** 20 of the current policy sections have a fixed answer. Questions that match another section wait for staff. Add answers where customers ask most.

@@ -237,8 +237,8 @@ class Nodes:
         """The database decides whether the approval is good. This only asks.
 
         An approved unblock is held if the customer reported a loss, or has written anything at
-        all since the run that proposed it began: nobody has judged that message yet, and no word
-        list or model is trusted to call it harmless.
+        all since the run that proposed it began. No word list or model is trusted to call such a
+        message harmless.
         """
         proposal_id = state["proposal_id"]
 
@@ -387,7 +387,9 @@ def final_state(state: RunState) -> dict[str, Any]:
 
 
 def after_understand(state: RunState) -> str:
-    return "ask_customer" if state["fields"] is None else "classify"
+    """A ticket the model cannot read is asked about, unless its words alone report a loss."""
+    lost = rules.reports_loss(None, state["subject"], state["messages"])
+    return "ask_customer" if state["fields"] is None and not lost else "classify"
 
 
 def after_classify(state: RunState) -> str:

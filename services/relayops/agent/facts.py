@@ -6,9 +6,9 @@ search among that customer's own debits; they can never reach another customer's
 
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Connection, and_, exists, func, or_, select, update
+from sqlalchemy import ColumnElement, Connection, and_, func, or_, select, update
 
-from relayops.agent.rules import LOSS_INTENTS, reports_loss
+from relayops.agent.rules import loss_in_other_ticket, reports_loss
 from relayops.agent.runs import customer_messages
 from relayops.agent.state import (
     CardFact,
@@ -145,6 +145,8 @@ def loss_reported_since(conn: Connection, ticket_id: int, intent: str) -> bool:
 def customer_wrote_since_proposal(conn: Connection, proposal_id: int | None) -> bool:
     """Has the customer written anything, in any ticket, that the proposal is not based on?
 
+    That includes a message the approver has read: nothing records which ones they had seen.
+
     The run that made the proposal counted the messages when it started. Another run that waits
     on the same proposal is judged by that count too: its approval is for the older evidence.
     An unknown count is treated as a new message.
@@ -167,27 +169,32 @@ def customer_wrote_since_proposal(conn: Connection, proposal_id: int | None) -> 
 
 
 def loss_reported_elsewhere(conn: Connection, ticket_id: int) -> bool:
-    """Does another unresolved ticket of this customer report loss or theft?
+    """Was this customer sent to the fraud team, or does another unresolved ticket report a loss?
 
-    An escalation to the fraud team counts as well: it also holds what the model suspected.
+    An escalation counts on any ticket, this one and resolved ones too. It also holds what a
+    model suspected, and a later run in which the model says "no" must not take that back.
     """
-    other = tickets.alias("other")
-    to_fraud_team = exists().where(
-        escalations.c.ticket_id == other.c.id, escalations.c.reason == "suspected_fraud"
+    to_fraud_team = (
+        select(escalations.c.id)
+        .join(tickets, tickets.c.id == escalations.c.ticket_id)
+        .where(
+            tickets.c.customer_id
+            == select(tickets.c.customer_id).where(tickets.c.id == ticket_id).scalar_subquery(),
+            escalations.c.reason == "suspected_fraud",
+        )
+        .limit(1)
     )
+    if conn.execute(to_fraud_team).first() is not None:
+        return True
+    other = tickets.alias("other")
     rows = conn.execute(
-        select(other.c.id, other.c.subject, intents.c.label, to_fraud_team.label("to_fraud_team"))
+        select(other.c.id, other.c.subject, intents.c.label)
         .join(tickets, tickets.c.customer_id == other.c.customer_id)
         .outerjoin(intents, intents.c.id == other.c.intent_id)
         .where(tickets.c.id == ticket_id, other.c.id != ticket_id, other.c.status != "resolved")
     ).all()
     return any(
-        r.to_fraud_team
-        # Only a loss intent counts here: the stricter unblock check is about its own ticket.
-        or reports_loss(
-            r.label if r.label in LOSS_INTENTS else None, r.subject, ticket_messages_of(conn, r.id)
-        )
-        for r in rows
+        loss_in_other_ticket(r.label, r.subject, ticket_messages_of(conn, r.id)) for r in rows
     )
 
 

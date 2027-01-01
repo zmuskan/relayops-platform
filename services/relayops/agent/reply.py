@@ -17,6 +17,9 @@ from relayops.agent.state import (
 from relayops.core.calendar import IST
 from relayops.rag.generate import Citation
 
+# The one answer that lets an unblock be proposed (rules.confirms_card).
+CARD_CONFIRMATION = "I have my card with me and I entered the wrong PIN"
+
 QUESTIONS: dict[Missing, str] = {
     "transaction_details": (
         "So that we look at the right payment, please reply with the amount, the date, and the "
@@ -29,10 +32,12 @@ QUESTIONS: dict[Missing, str] = {
     "which_card": "You have more than one blocked card. Please reply with the last 4 digits of "
     "the one you mean.",
     "card_confirmation": (
-        "Before we ask a colleague to unblock your card, please tell us in your own words: is the "
-        "card with you now, and did you yourself enter a wrong PIN? If the card is lost, or if "
-        "someone else may have used it, please tell us that instead. Please do not send us the "
-        "PIN."
+        # `rules` looks for this whole text to see that it has asked. After a change, a ticket
+        # that is open at that moment is asked once more.
+        "We can ask a colleague to unblock it if the card is with you now and you yourself "
+        "entered the wrong PIN. If both are true, please reply with exactly this sentence and "
+        f'nothing else: "{CARD_CONFIRMATION}". If anything else happened, please tell us about it '
+        "instead, and a member of our team will read it. Please do not send us the PIN."
     ),
     "verification": (
         "Your identity verification with us is not complete, and we cannot return money or "
@@ -58,7 +63,7 @@ FINDINGS: dict[Rule, str] = {
     "ask_which_card": "We checked your cards.",
     "ask_card_confirmation": "Your card ending {card} is blocked because of wrong PIN attempts.",
     "card_not_confirmed": "Your card is blocked because of wrong PIN attempts. We could not "
-    "confirm from your messages that the card is with you.",
+    "confirm from your messages what happened with your card.",
     "ask_verification": "We checked your case.",
     "evidence_gap": "We could not confirm everything we need from our records.",
     "no_match": "We could not find a payment on your account that fits the details you gave.",
@@ -176,7 +181,7 @@ def policy_reply(answer: str | None) -> str:
     opening = FINDINGS["policy_answer"]
     if answer is None:
         return f"{opening} {NO_FIXED_ANSWER}"
-    return f"{opening} {answer} {IF_NOT_ANSWERED}"
+    return f"{opening} The closest part of our policy says: {answer} {IF_NOT_ANSWERED}"
 
 
 def with_sources(text: str, citations: Sequence[Citation]) -> str:

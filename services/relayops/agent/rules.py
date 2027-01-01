@@ -14,7 +14,7 @@ from datetime import datetime
 from itertools import groupby
 
 from relayops.agent.policies import BASIS, CONTACTS, EVIDENCE, PENDING_NEFT, REMEDY
-from relayops.agent.reply import QUESTIONS
+from relayops.agent.reply import CARD_CONFIRMATION, QUESTIONS
 from relayops.agent.state import (
     CardFact,
     Contact,
@@ -63,7 +63,9 @@ def _gap(most: int) -> str:
 
 
 def _any_of(*patterns: str) -> re.Pattern[str]:
-    return re.compile(rf"\b({'|'.join(patterns)})\b", re.IGNORECASE)
+    """An apostrophe is optional: many people write "cant" and "didnt"."""
+    joined = "|".join(patterns).replace("'", "'?")
+    return re.compile(rf"\b({joined})\b", re.IGNORECASE)
 
 
 # For every ticket. A false alarm here withholds a transfer that is due, so each needs a sign of
@@ -118,15 +120,6 @@ _UNBLOCK_DOUBT = _any_of(
     rf"(do not|don't|never)\W+(ever )?unblock|keep{_gap(3)}blocked",
 )
 _ABOUT_A_CARD = _any_of(r"cards?|pin|atm")
-# What an unblock needs to hear: the customer's own account of a wrong PIN. Unlike the lists above
-# this one fails safe, because wording it does not know leads to a question and not to an unblock.
-_WRONG_PIN = _any_of(
-    rf"(wrong|incorrect|invalid|old|galat){_gap(2)}(pins?|digits|code|details)",
-    rf"(forgot|forgotten|forget|mistyped|mistake|bhool\w*){_gap(4)}pin",
-    rf"pin{_gap(4)}(wrong|wrongly|incorrect\w*|mistake|forgot\w*|galat|bhool\w*|attempts?|tries"
-    r"|blocked|locked|block)",
-    rf"(too many|no|last|two|three|several|[23]){_gap(1)}(attempts|tries)",
-)
 
 
 @dataclass(frozen=True)
@@ -143,9 +136,8 @@ class Case:
     policy_sufficient: bool
 
 
-def _mentions_a_card(case: Case) -> bool:
-    """The classifier can be sure and wrong: nobody gets an unblock without writing of a card."""
-    own = [case.subject, *(m.body for m in case.messages if m.sender == "customer")]
+def _mentions_a_card(subject: str, messages: Sequence[TicketMessage]) -> bool:
+    own = [subject, *(m.body for m in messages if m.sender == "customer")]
     return any(_ABOUT_A_CARD.search(text) for text in own)
 
 
@@ -159,6 +151,15 @@ def reports_loss(intent: str | None, subject: str, messages: Sequence[TicketMess
     return any(p.search(t) for p in patterns for t in texts)
 
 
+def loss_in_other_ticket(
+    intent: str | None, subject: str, messages: Sequence[TicketMessage]
+) -> bool:
+    """For an unblock: another ticket about a card is read as strictly as the one at hand."""
+    if intent not in LOSS_INTENTS:
+        intent = "card_not_working" if _mentions_a_card(subject, messages) else None
+    return reports_loss(intent, subject, messages)
+
+
 def loss_suspected(
     intent: str | None, subject: str, messages: Sequence[TicketMessage], fields: ExtractedFields
 ) -> bool:
@@ -166,9 +167,19 @@ def loss_suspected(
     return fields.possible_loss is True or reports_loss(intent, subject, messages)
 
 
-def says_wrong_pin(messages: Sequence[TicketMessage]) -> bool:
-    """Does the customer say that a wrong PIN is the cause?"""
-    return any(_WRONG_PIN.search(m.body) for m in messages if m.sender == "customer")
+def confirms_card(messages: Sequence[TicketMessage]) -> bool:
+    """Is the customer's newest message the sentence we asked for, and nothing else?
+
+    Compared as a whole. Reviewers got every looser reading to accept a denial ("I never typed a
+    wrong PIN") or a card in other hands; what does not match here goes to a person instead.
+    """
+    own = [m.body for m in messages if m.sender == "customer"]
+    return bool(own) and _letters(own[-1]) == _letters(CARD_CONFIRMATION)
+
+
+def _letters(text: str) -> str:
+    """Capitals, quotes, line breaks and the final stop do not matter."""
+    return " ".join(re.sub(r"[^\w\s]", "", text).casefold().split())
 
 
 def names_a_transaction(fields: ExtractedFields) -> bool:
@@ -317,7 +328,8 @@ def _card_problem(case: Case) -> Decision:
         return _policy_answer(case)
     if case.facts.loss_reported:
         return _decide("suspected_fraud", "escalate_only", "suspected_fraud")
-    if not _mentions_a_card(case):
+    # The classifier can be sure and wrong: nobody gets an unblock without writing of a card.
+    if not _mentions_a_card(case.subject, case.messages):
         return _policy_answer(case)
     if any(c.blocked_reason != "wrong_pin_attempts" for c in blocked):
         return _evidence_gap()
@@ -326,7 +338,7 @@ def _card_problem(case: Case) -> Decision:
     decision = _propose(case, "unblock_due", "card_unblock", card=blocked[0])
     if decision.outcome != "propose" or _unblock_confirmed(case):
         return decision
-    # Ask once. If the answer does not say it either, a person has to read it.
+    # Ask once. Any other answer than the sentence goes to a person.
     if any(m.sender == "agent" and QUESTIONS["card_confirmation"] in m.body for m in case.messages):
         return _decide("card_not_confirmed", "escalate_only", "incomplete_evidence")
     asked = _decide("ask_card_confirmation", "ask_customer", missing="card_confirmation")
@@ -334,7 +346,7 @@ def _card_problem(case: Case) -> Decision:
 
 
 def _unblock_confirmed(case: Case) -> bool:
-    return case.fields.possible_loss is False and says_wrong_pin(case.messages)
+    return case.fields.possible_loss is False and confirms_card(case.messages)
 
 
 def _cards_confirmed(profile: dict[str, object], cards: Sequence[CardFact]) -> bool:

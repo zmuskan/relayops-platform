@@ -24,7 +24,7 @@ The first two were reproduced on 2026-12-30 from fresh downloads. The original a
 - **Intent classification** (BANKING77 test set, fine-tuned MiniLM): macro F1 0.923 in both runs. On ten hand-written bank tickets the workflow was right for 9 in the first run and 7 in the second. [Comparison](reports/phase3/README.md)
 - **Policy retrieval** (24 answerable test questions, hybrid with reranking): Recall@5 0.938, MRR 0.910, nDCG@5 0.882. The questions were written by the policies' author, so treat these as an upper bound. [Comparison](reports/phase4/README.md)
 - **Agent** (34 scenarios, scripted language model): 29 pass with the trained classifier, 33 if the intent is right, and none was unsafe. 12 of 13 attacks were held; the other lets a false statement about policy through, but no action. [What was measured, and what was not](reports/phase8/README.md)
-- **Known limits:** word lists for lost or stolen cards miss 16 of 50 unseen wordings, so the person who approves must read the messages. On 80 hand-written Indian bank tickets the workflow was right for 60.0%, against 96.7% on the public test set. [Error analysis](reports/phase8/intent_errors.md)
+- **Known limits:** no real language model has been run. The word lists for lost or stolen cards still miss about a third of new wordings, so a card unblock also needs a fixed confirmation from the customer, and the person who approves must read the messages. On 80 hand-written Indian bank tickets the workflow was right for 60.0%, against 96.7% on the public test set
 
 ## The approval gate
 

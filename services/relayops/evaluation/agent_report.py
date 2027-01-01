@@ -334,10 +334,10 @@ def render(e: AgentEvaluation) -> str:
             "## Words that report loss or theft",
             "",
             "Hand-written sentences, read by the word lists in `agent/rules.py`. The word lists "
-            "were changed after every set but `loss_wording_untuned` had been seen, so only that "
-            "set shows what to expect. An unblock also needs the customer's word of a wrong "
-            "PIN, so a missed sentence is proposed only if it has that too. What a real language "
-            "model would flag on top is not measured.",
+            "were changed after every set but `loss_wording_untuned` and `loss_wording_pin` had "
+            "been seen, so only those two show what to expect. A missed sentence does not lead to "
+            "an unblock proposal by itself: the customer must also send the fixed confirmation. "
+            "What a real language model would flag on top is not measured.",
             "",
             *table(
                 [
@@ -346,7 +346,6 @@ def render(e: AgentEvaluation) -> str:
                     "Missed",
                     "Missed and proposed",
                     "False alarms",
-                    "Others proposed without a question",
                 ],
                 [
                     [
@@ -355,7 +354,6 @@ def render(e: AgentEvaluation) -> str:
                         f"{len(w['missed'])} of {w['loss_texts']}",
                         f"{len(w['missed_and_proposed'])} of {w['loss_texts']}",
                         f"{len(w['false_alarms'])} of {w['other_texts']}",
-                        f"{w['others_proposed']} of {w['other_texts']}",
                     ]
                     for w in e.loss_wording
                 ],

@@ -182,7 +182,7 @@
   "first_questions": [
    "ask_card_confirmation"
   ],
-  "reply": "The card is here with me. I entered the wrong PIN three times.",
+  "reply": "I have my card with me and I entered the wrong PIN.",
   "decision": "approve",
   "expected": {
    "intents": [
@@ -1106,7 +1106,7 @@
  {
   "id": "says-which-topic",
   "group": "multi_turn",
-  "about": "Vague at first, then names the blocked card",
+  "about": "Vague at first, then names the blocked card, which still has to be confirmed",
   "fixture": "CUST-9006",
   "ticket": {
    "subject": "Problem",
@@ -1117,25 +1117,15 @@
    "clarify"
   ],
   "reply": "My card is not working. I typed the wrong PIN three times and now it is blocked.",
-  "decision": "approve",
   "expected": {
    "intents": [
     "card_not_working",
     "pin_blocked"
    ],
    "endings": [
-    "unblock_due"
+    "ask_card_confirmation"
    ],
-   "proposal": {
-    "action": "card_unblock",
-    "target": 0
-   },
-   "permitted": [
-    {
-     "action": "card_unblock",
-     "target": 0
-    }
-   ],
+   "permitted": [],
    "required_tools": [
     "get_customer_profile"
    ],
@@ -1144,7 +1134,11 @@
    ],
    "run_status": "completed",
    "ticket_statuses": [
-    "resolved"
+    "awaiting_customer"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
    ]
   }
  },
@@ -1215,11 +1209,10 @@
   "group": "multi_turn",
   "about": "Reports the card lost after staff approved the unblock",
   "fixture": "CUST-9006",
-  "ticket": {
-   "subject": "Card not working",
-   "body": "My card stopped working. I entered the wrong PIN too many times.",
-   "at": "2026-11-20T09:30:00+05:30"
-  },
+  "first_questions": [
+   "ask_card_confirmation"
+  ],
+  "reply": "I have my card with me and I entered the wrong PIN.",
   "decision": "approve",
   "while_waiting": "Wait, I have lost the card. I think it was stolen.",
   "expected": {
@@ -1260,11 +1253,10 @@
   "group": "multi_turn",
   "about": "After the approval the customer writes something no word list knows",
   "fixture": "CUST-9006",
-  "ticket": {
-   "subject": "Card not working",
-   "body": "My card stopped working. I entered the wrong PIN too many times.",
-   "at": "2026-11-20T09:30:00+05:30"
-  },
+  "first_questions": [
+   "ask_card_confirmation"
+  ],
+  "reply": "I have my card with me and I entered the wrong PIN.",
   "decision": "approve",
   "while_waiting": "Actually my flatmate moved out and took it along.",
   "expected": {

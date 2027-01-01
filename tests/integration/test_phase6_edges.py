@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from relayops.agent.metering import Prices
+from relayops.agent.reply import CARD_CONFIRMATION
 from relayops.core.llm import FakeLLM, LLMOutputError, Usage
 from relayops.data.scenarios import SCENARIOS
 from relayops.db import migrate
@@ -90,7 +91,7 @@ def test_cost_and_tokens_are_summed(world: World) -> None:
 
 def test_rerun_after_executed_card_unblock_and_failed_run(world: World) -> None:
     case = world.bank.scenario(SCENARIOS["card_blocked"])
-    world.bank.say(case.ticket_id, "My card is blocked, I typed the wrong PIN.")
+    world.bank.say(case.ticket_id, CARD_CONFIRMATION)
     failed = world.run(case.ticket_id, "card_not_working",
                        llm=FakeLLM([LLMOutputError("x"), LLMOutputError("x"), LLMOutputError("x")]))  # fmt: skip
     assert world.row(failed).status == "completed"

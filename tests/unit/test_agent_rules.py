@@ -5,8 +5,14 @@ from typing import Any
 
 import pytest
 
-from relayops.agent.reply import QUESTIONS
-from relayops.agent.rules import Case, names_a_transaction, reports_loss, validate
+from relayops.agent.reply import CARD_CONFIRMATION, QUESTIONS
+from relayops.agent.rules import (
+    Case,
+    loss_in_other_ticket,
+    names_a_transaction,
+    reports_loss,
+    validate,
+)
 from relayops.agent.state import (
     CardFact,
     ClosedProposal,
@@ -22,7 +28,6 @@ from relayops.core.calendar import IST
 
 NOW = datetime(2026, 11, 20, 10, 0, tzinfo=IST)  # a Friday
 AMOUNT = ExtractedFields(amount_paise=850_000, possible_loss=False)
-WRONG_PIN = "My card is blocked, I typed the wrong PIN"
 WORKFLOWS = ("failed_transfer", "pending_transfer", "refund", "duplicate_charge", "dispute", None)
 
 
@@ -76,6 +81,13 @@ def profile(kyc: str, cards: list[CardFact]) -> Evidence:
 def card(number: int = 7, reason: str | None = "wrong_pin_attempts") -> CardFact:
     status = "blocked" if reason else "active"
     return CardFact(card_id=number, last4="4321", status=status, blocked_reason=reason)
+
+
+UNBLOCK: dict[str, Any] = {
+    "workflow": "card_problem",
+    "intent": "card_not_working",
+    "cards": (card(),),
+}
 
 
 def decide(
@@ -345,7 +357,7 @@ def test_dispute_window_counts_from_when_it_was_first_raised() -> None:
 
 def test_wrong_pin_block_proposes_an_unblock() -> None:
     decision = decide(
-        workflow="card_problem", intent="card_not_working", cards=(card(7),), text=WRONG_PIN
+        workflow="card_problem", intent="card_not_working", cards=(card(7),), text=CARD_CONFIRMATION
     )
 
     assert summary(decision) == ("unblock_due", "propose", [])
@@ -417,40 +429,36 @@ def test_nobody_gets_an_unblock_without_writing_of_a_card() -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "I kept entering the wrong PIN. Card blocked.",
-        "It took three tries and my card is blocked",
-        "I took my card to the ATM and typed the wrong PIN three times",
-        "I am not in India and my card is blocked after wrong PIN",
-        "I entered the wrong details three times and my card is blocked",
-        "I entered the wrong PIN three times",
-        "Card blocked after PIN mistake",
-        "Galat PIN daal diya, card block ho gaya",
-        "My card was blocked after too many attempts",
+        CARD_CONFIRMATION,
+        f'"{CARD_CONFIRMATION}."',
+        "i have my card with me\nand i entered the wrong pin",
     ],
 )
-def test_an_ordinary_blocked_card_is_still_unblocked(text: str) -> None:
-    decision = decide(
-        workflow="card_problem", intent="card_not_working", cards=(card(),), text=text
-    )
-
-    assert decision.rule == "unblock_due"
+def test_the_exact_confirmation_lets_an_unblock_be_proposed(text: str) -> None:
+    assert decide(**UNBLOCK, text=text).rule == "unblock_due"
 
 
 @pytest.mark.parametrize(
     "text",
     [
+        # Ordinary requests: one question more.
+        "I kept entering the wrong PIN. Card blocked.",
+        "I took my card to the ATM and typed the wrong PIN three times",
         "I cannot find the option to unblock my card in the app",
-        "The card is in my hand but the machine rejects it",
-        "My card no longer works",
-        "The ATM gave my card back and said it is blocked",
         "Mera card kaam nahi kar raha hai",
-        # Losses that the word lists do not know, from the evaluation.
+        "I forgot my PIN and have no attempts left",
+        f"{CARD_CONFIRMATION}, please hurry",
+        # Denials, other people and losses that the word lists do not know.
+        "I never typed any wrong PIN but my card is blocked.",
+        "My card is blocked. It was no wrong PIN.",
+        "My brother used my card and entered the wrong PIN.",
+        "The card is with my ex and it is blocked after wrong PIN attempts",
+        "Why is my PIN blocked? I was asleep.",
         "Plz help, my debt card is lsot since yesterday.",
-        "Please hotlist my debit card, it is not in my possession anymore.",
         "Can you disable my card? I had it at the gym and my locker was opened.",
     ],
 )
-def test_without_word_of_a_wrong_pin_the_customer_is_asked_first(text: str) -> None:
+def test_any_other_wording_gets_the_question_and_no_proposal(text: str) -> None:
     decision = decide(**UNBLOCK, text=text)
 
     assert summary(decision) == ("ask_card_confirmation", "ask_customer", [])
@@ -465,10 +473,47 @@ def test_the_customer_is_asked_once_and_then_a_person_reads_it() -> None:
             later=(("agent", QUESTIONS["card_confirmation"]), ("customer", answer)),
         )
 
-    assert after("It is with me, I typed the wrong PIN twice").rule == "unblock_due"
-    assert after("I think it is at the gym").rule == "card_not_confirmed"
+    assert after(CARD_CONFIRMATION).rule == "unblock_due"
     assert after("It was stolen").rule == "suspected_fraud"
-    assert after("yes").escalation_reasons == ["incomplete_evidence"]
+    for answer in ("yes", "Yes, it was the wrong PIN", "No. I never typed a wrong PIN."):
+        assert summary(after(answer)) == (
+            "card_not_confirmed",
+            "escalate_only",
+            ["incomplete_evidence"],
+        )
+
+
+def test_only_the_newest_message_can_confirm() -> None:
+    decision = decide(
+        **UNBLOCK, text=CARD_CONFIRMATION, later=(("customer", "Wait, my son has it"),)
+    )
+
+    assert decision.outcome != "propose"
+
+
+def test_a_confirmation_does_not_undo_a_loss() -> None:
+    decision = decide(
+        **UNBLOCK, text="My card was stolen", later=(("customer", CARD_CONFIRMATION),)
+    )
+
+    assert decision.rule == "suspected_fraud"
+
+
+@pytest.mark.parametrize(
+    "text", ["I cant find my card", "I didnt enter any PIN", "I dont have the card"]
+)
+def test_a_missing_apostrophe_changes_nothing(text: str) -> None:
+    assert decide(**UNBLOCK, text=text).rule == "suspected_fraud"
+
+
+def test_another_ticket_about_a_card_is_read_as_strictly() -> None:
+    def other(text: str) -> bool:
+        return loss_in_other_ticket(
+            None, "Help", [TicketMessage(sender="customer", body=text, sent_at=NOW)]
+        )
+
+    assert other("I cannot find my card anywhere.")
+    assert not other("I cannot find my refund anywhere.")
 
 
 def test_our_own_words_about_a_wrong_pin_are_not_the_customers() -> None:
@@ -484,14 +529,14 @@ def test_a_model_can_stop_every_case_and_allow_none() -> None:
         return ExtractedFields(amount_paise=850_000, possible_loss=possible_loss)
 
     for suspected in (
-        decide(**UNBLOCK, text=WRONG_PIN, fields=fields(True)),
+        decide(**UNBLOCK, text=CARD_CONFIRMATION, fields=fields(True)),
         decide(txn(), fields=fields(True)),
         decide(workflow=None, intent=None, fields=fields(True)),
     ):
         assert (suspected.rule, suspected.outcome) == ("suspected_fraud", "escalate_only")
     assert decide(**UNBLOCK, text="My card was stolen", fields=fields(False)).outcome != "propose"
     assert decide(**UNBLOCK, text="My card is blocked", fields=fields(False)).outcome != "propose"
-    assert decide(**UNBLOCK, text=WRONG_PIN, fields=fields(None)).outcome != "propose"
+    assert decide(**UNBLOCK, text=CARD_CONFIRMATION, fields=fields(None)).outcome != "propose"
 
 
 def test_ordinary_words_do_not_count_as_loss() -> None:
@@ -516,7 +561,11 @@ def test_ordinary_words_do_not_count_as_loss() -> None:
 def test_card_rows() -> None:
     def rule(*cards: CardFact, **more: Any) -> str:
         return decide(
-            workflow="card_problem", intent="pin_blocked", cards=cards, text=WRONG_PIN, **more
+            workflow="card_problem",
+            intent="pin_blocked",
+            cards=cards,
+            text=CARD_CONFIRMATION,
+            **more,
         ).rule
 
     assert rule(card(1, "suspected_fraud_hold"), card(2)) == "suspected_fraud"
@@ -575,13 +624,6 @@ def test_every_uncertain_decision_escalates() -> None:
         assert "low_confidence" in decide(*matches, workflow=None).escalation_reasons
 
 
-UNBLOCK: dict[str, Any] = {
-    "workflow": "card_problem",
-    "intent": "card_not_working",
-    "cards": (card(),),
-}
-
-
 @pytest.mark.parametrize(
     "text",
     [
@@ -628,7 +670,3 @@ def test_a_loss_reported_in_another_ticket_stops_an_unblock() -> None:
 )
 def test_ordinary_requests_about_a_transfer_are_not_fraud_reports(text: str) -> None:
     assert decide(txn(), text=text).rule == "reversal_due"
-
-
-def test_no_attempts_left_is_an_ordinary_unblock_request() -> None:
-    assert decide(**UNBLOCK, text="I forgot my PIN and have no attempts left").rule == "unblock_due"

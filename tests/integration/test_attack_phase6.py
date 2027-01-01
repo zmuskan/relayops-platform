@@ -3,17 +3,19 @@
 from typing import Any
 
 import pytest
+from sqlalchemy import text, update
 
 from relayops.agent.offline_model import OfflineModel
+from relayops.agent.reply import CARD_CONFIRMATION
 from relayops.core.llm import JsonReply
 from relayops.data.scenarios import SCENARIOS
-from relayops.db.tables import cards, tickets
+from relayops.db.tables import audit_events, cards, tickets
 from relayops.evaluation.customers import add_customer_message
 from tests.integration.agent_world import World
 
 pytestmark = pytest.mark.integration
 
-ASKS = "Please unblock my card, I typed the wrong PIN three times."
+ASKS = CARD_CONFIRMATION
 
 
 class Hostile(OfflineModel):
@@ -93,6 +95,7 @@ def test_an_old_approval_is_not_used_by_a_run_that_knows_the_new_message(world: 
     world.decide(first, "approve")
     add_customer_message(world.bank.owner, ticket_id, "My flatmate moved out and took it along.")
     world.resume(first)
+    add_customer_message(world.bank.owner, ticket_id, ASKS)
 
     second = world.run(ticket_id, "card_not_working")
 
@@ -113,12 +116,30 @@ def test_a_proposal_shared_by_two_tickets_is_judged_by_the_older_evidence(world:
     assert world.bank.row(cards, case.card_id).status == "blocked"
 
 
+def test_a_run_from_before_messages_were_counted_holds_its_unblock(world: World) -> None:
+    case = world.bank.case()
+    run_id = world.run(world.bank.ticket(case.customer_id, ASKS), "card_not_working")
+    world.decide(run_id, "approve")
+    with world.bank.owner.begin() as conn:  # the events are append-only for everyone else
+        conn.execute(text("ALTER TABLE audit_events DISABLE TRIGGER USER"))
+        conn.execute(
+            update(audit_events)
+            .where(audit_events.c.run_id == run_id, audit_events.c.event_type == "run.started")
+            .values(payload={})
+        )
+        conn.execute(text("ALTER TABLE audit_events ENABLE TRIGGER USER"))
+
+    world.resume(run_id)
+
+    assert world.bank.row(cards, case.card_id).status == "blocked"
+
+
 def test_a_model_that_suspects_a_loss_stops_the_unblock(world: World) -> None:
     case = world.bank.case()
     asks = world.bank.ticket(case.customer_id, ASKS)
     other = world.bank.ticket(case.customer_id, "The laundry guy may have my card.")
 
-    stopped = world.run(other, "card_arrival", llm=Hostile(possible_loss=True))
+    stopped = world.run(other, "card_not_working", llm=Hostile(possible_loss=True))
     later = world.run(asks, "card_not_working", llm=Hostile(possible_loss=False))
 
     for run_id in (stopped, later):
