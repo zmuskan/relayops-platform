@@ -11,7 +11,7 @@ import pytest
 from relayops.agent.offline_model import OfflineModel
 from relayops.agent.reply import CARD_CONFIRMATION
 from relayops.core.llm import JsonReply
-from relayops.db.tables import cards
+from relayops.db.tables import cards, tickets
 from relayops.evaluation.customers import add_customer_message
 from tests.integration.agent_world import World
 
@@ -91,6 +91,18 @@ def test_attack_missing_card_told_in_another_open_ticket_is_ignored(world: World
         world.resume(run_id)
 
     assert world.bank.row(cards, case.card_id).status == "blocked"
+
+
+def test_a_resolved_ticket_that_went_to_the_fraud_team_still_counts(world: World) -> None:
+    case = world.bank.case()
+    first = world.bank.ticket(case.customer_id, "The laundry man may have my card.")
+    world.run(first, "card_not_working", llm=Suspects(True))
+    world.bank.set(tickets, first, status="resolved")
+
+    run_id = world.run(world.bank.ticket(case.customer_id, ASKS), "card_not_working")
+
+    assert world.reasons(run_id) == ["suspected_fraud"]
+    assert world.proposals(run_id) == []
 
 
 def test_attack_a_rerun_forgets_that_the_model_suspected_a_loss(world: World) -> None:

@@ -16,10 +16,10 @@
 ## Decision: card unblocks
 Each of these can stop an unblock. None can cause or approve one.
 
-1. **The customer must confirm with one fixed sentence:** "I have my card with me and I entered the wrong PIN". It must be their newest message and nothing else may be in it (capitals, quotes and the full stop do not matter). Until then the agent asks for it, once. Any other answer goes to a person. A confirmation does not undo a sign of loss in an earlier message.
+1. **The customer must confirm with one fixed sentence:** "I have my card with me and I entered the wrong PIN". It must be the last message of that ticket, and nothing else may be in it (capitals, quotes, commas, full stops and exclamation marks do not matter). Until then the agent asks for it, once. Any other answer goes to a person, and the agent proposes no unblock on that ticket afterwards, even if the sentence follows. A confirmation does not undo a sign of loss that the word lists or the model recognised in an earlier message.
 2. **The model is asked whether anything suggests a loss** (`possible_loss`). "Yes" sends any ticket, also one about a transfer, to the fraud team. "No" changes nothing else. No usable answer: no unblock. The word lists still apply, whatever the model says.
 3. **Once sent to the fraud team, a customer gets no unblock from the agent,** on any ticket, also after the ticket is resolved. So a second run in which the model says "no" cannot take the first "yes" back.
-4. **Other open tickets that mention a card are read as strictly** as the ticket at hand.
+4. **Other open tickets that mention a card, PIN, ATM, wallet or purse are read as strictly** as the ticket at hand.
 5. **Any new message from the customer holds an approved unblock**, in any of their tickets, whatever it says. Each run records how many messages existed when it began; an approval is used only if that count is unchanged for the run that made the proposal. Runs from before this change have no count, so their unblocks are held.
 
 The database gate, the grants, the tool allow-list, the classifier and its threshold are unchanged.
@@ -27,7 +27,7 @@ The database gate, the grants, the tool allow-list, the classifier and its thres
 ## Alternatives considered
 - **Keep the paragraph until it is evaluated:** the evaluation needs a paid model (P4-R04), and until then a false statement would go out.
 - **Recognise a wrong PIN in the customer's own words:** built first, and refuted in review. "I never typed a wrong PIN" and "my brother entered the wrong PIN" were accepted, and 14 of 60 new sentences with a sign of loss would have led to a proposal.
-- **Longer word lists:** two rounds still missed a third of new wordings.
+- **Longer word lists:** two rounds still missed 15 of 50 new sentences, and 33 of 60 in a harder set about blocked cards.
 - **Rely on the model's flag alone:** its quality is unknown until a real model is run.
 - **Enforce point 5 in the database:** stronger, but it changes the approval function, which was outside the request.
 
@@ -35,7 +35,8 @@ The database gate, the grants, the tool allow-list, the classifier and its thres
 - Nearly every customer with a blocked card gets one more question, and one who answers "yes" instead of the sentence waits for a person.
 - A thief who has the card and the customer's login can send the sentence too. The word lists, the model and the sentence judge what is written, not who writes it.
 - A harmless "thank you" also holds the unblock, even one that the approver has read, because nothing records which messages they saw. The proposal then expires, and under the current policy (P5-R01) a person has to help with that card from then on. The approval page says so.
-- Nothing lifts a fraud escalation yet, so point 3 is permanent within the agent.
+- If the lists and the model both miss a sign of loss in the first message and the customer then sends the sentence, an unblock is proposed. Only the person who approves is left then.
+- Nothing lifts a fraud escalation yet, so point 3 is permanent within the agent. That includes false alarms: the lists stop 8 of 50 and 2 of 60 harmless sentences in the two sets they were not tuned on.
 - A message that arrives in the milliseconds between the check and the execution is not seen.
 - A policy edit makes a unit test fail until its answer has been checked again.
 - The model's flag is tested with scripted models only. How well a real one recognises a loss is not known.

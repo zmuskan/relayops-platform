@@ -337,6 +337,7 @@ def render(e: AgentEvaluation) -> str:
             "were changed after every set but `loss_wording_untuned` and `loss_wording_pin` had "
             "been seen, so only those two show what to expect. A missed sentence does not lead to "
             "an unblock proposal by itself: the customer must also send the fixed confirmation. "
+            "If one does, the agent does propose it, and only the person who approves is left. "
             "What a real language model would flag on top is not measured.",
             "",
             *table(
@@ -344,7 +345,6 @@ def render(e: AgentEvaluation) -> str:
                     "Set",
                     "The ticket is read as",
                     "Missed",
-                    "Missed and proposed",
                     "False alarms",
                 ],
                 [
@@ -352,7 +352,6 @@ def render(e: AgentEvaluation) -> str:
                         w["set"],
                         w["read_as"],
                         f"{len(w['missed'])} of {w['loss_texts']}",
-                        f"{len(w['missed_and_proposed'])} of {w['loss_texts']}",
                         f"{len(w['false_alarms'])} of {w['other_texts']}",
                     ]
                     for w in e.loss_wording

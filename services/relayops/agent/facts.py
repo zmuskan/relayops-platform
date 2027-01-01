@@ -135,11 +135,11 @@ def _contact(conn: Connection, ticket_id: int, opened_at: datetime, transaction_
 
 
 def loss_reported_since(conn: Connection, ticket_id: int, intent: str) -> bool:
-    """Is there any report of loss now, in this ticket or another unresolved one?"""
+    """Is there any sign of loss now? The words and the escalations are read again, by code."""
     subject = conn.execute(select(tickets.c.subject).where(tickets.c.id == ticket_id)).scalar_one()
-    return reports_loss(
-        intent, subject, ticket_messages_of(conn, ticket_id)
-    ) or loss_reported_elsewhere(conn, ticket_id)
+    return reports_loss(intent, subject, ticket_messages_of(conn, ticket_id)) or known_loss(
+        conn, ticket_id
+    )
 
 
 def customer_wrote_since_proposal(conn: Connection, proposal_id: int | None) -> bool:
@@ -168,7 +168,7 @@ def customer_wrote_since_proposal(conn: Connection, proposal_id: int | None) -> 
     return bool(known != customer_messages(conn, row.customer_id))
 
 
-def loss_reported_elsewhere(conn: Connection, ticket_id: int) -> bool:
+def known_loss(conn: Connection, ticket_id: int) -> bool:
     """Was this customer sent to the fraud team, or does another unresolved ticket report a loss?
 
     An escalation counts on any ticket, this one and resolved ones too. It also holds what a
@@ -239,7 +239,7 @@ def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> F
             )
             for p in closed
         ],
-        loss_reported=loss_reported_elsewhere(conn, ticket_id),
+        loss_reported=known_loss(conn, ticket_id),
     )
 
 

@@ -14,6 +14,7 @@ from relayops.core.llm import FakeLLM, LLMOutputError, Usage
 from relayops.data.scenarios import SCENARIOS
 from relayops.db import migrate
 from relayops.db.tables import cards
+from relayops.evaluation.customers import add_customer_message
 from tests.integration.agent_world import World
 
 pytestmark = pytest.mark.integration
@@ -98,6 +99,7 @@ def test_rerun_after_executed_card_unblock_and_failed_run(world: World) -> None:
     assert world.ticket(case.ticket_id).status == "awaiting_customer"
     from relayops.agent.offline_model import OfflineModel
 
+    add_customer_message(world.bank.owner, case.ticket_id, CARD_CONFIRMATION)
     run_id = world.run(case.ticket_id, "card_not_working", llm=OfflineModel())
     world.decide(run_id, "approve")
     assert world.resume(run_id)

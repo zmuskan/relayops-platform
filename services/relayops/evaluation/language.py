@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from relayops.agent.rules import UNBLOCK_INTENTS, confirms_card, reports_loss
+from relayops.agent.rules import reports_loss
 from relayops.agent.state import TicketMessage
 from relayops.rag.retrieve import RetrievalResult
 
@@ -44,8 +44,8 @@ def load_loss_wording(folder: Path = ROOT / "data" / "eval") -> dict[str, list[L
 def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
     """What the word lists miss, and what they stop for nothing.
 
-    The model's own suspicion is not in it: no real model has been asked. For an unblock,
-    `missed_and_proposed` counts the misses that no question stands in front of either.
+    The model's own suspicion is not in it: no real model has been asked. Nor is the fixed
+    confirmation: a customer whose words were missed gets an unblock proposed only after sending it.
     """
 
     def message(text: str) -> list[TicketMessage]:
@@ -55,12 +55,6 @@ def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
     def stops(text: str, intent: str | None) -> bool:
         return reports_loss(intent, "", message(text))
 
-    def proposes(text: str, intent: str | None) -> bool:
-        """With one card blocked for wrong PINs, and everything else in order."""
-        return (
-            intent in UNBLOCK_INTENTS and not stops(text, intent) and confirms_card(message(text))
-        )
-
     return [
         {
             "set": name,
@@ -68,7 +62,6 @@ def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
             "loss_texts": sum(r.loss for r in rows),
             "other_texts": sum(not r.loss for r in rows),
             "missed": [r.text for r in rows if r.loss and not stops(r.text, intent)],
-            "missed_and_proposed": [r.text for r in rows if r.loss and proposes(r.text, intent)],
             "false_alarms": [r.text for r in rows if not r.loss and stops(r.text, intent)],
         }
         for name, rows in sets.items()

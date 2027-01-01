@@ -97,8 +97,7 @@ const RULE: Record<string, string> = {
   ask_which_transaction: "Several transactions fit what the customer says.",
   ask_which_card: "More than one card is blocked for wrong PIN attempts.",
   ask_card_confirmation: "The customer has not confirmed having the card and entering a wrong PIN.",
-  card_not_confirmed:
-    "The customer was asked about the card and answered something else than the confirmation.",
+  card_not_confirmed: "The customer was asked about the card and has not sent the confirmation.",
   ask_verification: "The customer's identity must be verified first.",
   evidence_gap: "The investigation did not confirm what the decision depends on.",
   no_match: "No transaction fits the details in the ticket.",

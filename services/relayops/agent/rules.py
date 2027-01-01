@@ -120,6 +120,7 @@ _UNBLOCK_DOUBT = _any_of(
     rf"(do not|don't|never)\W+(ever )?unblock|keep{_gap(3)}blocked",
 )
 _ABOUT_A_CARD = _any_of(r"cards?|pin|atm")
+_HOLDS_CARDS = _any_of(r"wallet|purse|handbag|batua")
 
 
 @dataclass(frozen=True)
@@ -154,9 +155,14 @@ def reports_loss(intent: str | None, subject: str, messages: Sequence[TicketMess
 def loss_in_other_ticket(
     intent: str | None, subject: str, messages: Sequence[TicketMessage]
 ) -> bool:
-    """For an unblock: another ticket about a card is read as strictly as the one at hand."""
+    """For an unblock: another ticket about a card is read as strictly as the one at hand.
+
+    So is one about what cards are kept in.
+    """
     if intent not in LOSS_INTENTS:
-        intent = "card_not_working" if _mentions_a_card(subject, messages) else None
+        words = " ".join([subject, *(m.body for m in messages if m.sender == "customer")])
+        about_a_card = _ABOUT_A_CARD.search(words) or _HOLDS_CARDS.search(words)
+        intent = "card_not_working" if about_a_card else None
     return reports_loss(intent, subject, messages)
 
 
@@ -168,18 +174,34 @@ def loss_suspected(
 
 
 def confirms_card(messages: Sequence[TicketMessage]) -> bool:
-    """Is the customer's newest message the sentence we asked for, and nothing else?
+    """Does the thread end with the sentence we asked for, and with no other answer before it?
 
-    Compared as a whole. Reviewers got every looser reading to accept a denial ("I never typed a
-    wrong PIN") or a card in other hands; what does not match here goes to a person instead.
+    Compared as a whole: reviewers got every looser reading to accept a denial ("I never typed a
+    wrong PIN") or a card in other hands. Last in the thread, because a confirmation that we have
+    already answered must not serve for a later block.
     """
-    own = [m.body for m in messages if m.sender == "customer"]
-    return bool(own) and _letters(own[-1]) == _letters(CARD_CONFIRMATION)
+    if not messages or not _is_confirmation(messages[-1]):
+        return False
+    return all(_is_confirmation(m) for m in _answers_about_card(messages))
 
 
-def _letters(text: str) -> str:
-    """Capitals, quotes, line breaks and the final stop do not matter."""
-    return " ".join(re.sub(r"[^\w\s]", "", text).casefold().split())
+def _is_confirmation(message: TicketMessage) -> bool:
+    """Capitals, spaces, quotes and the punctuation of a plain statement do not matter."""
+
+    def plain(text: str) -> str:
+        return " ".join(re.sub(r"[\"'“”‘’.,!]", "", text).casefold().split())
+
+    return message.sender == "customer" and plain(message.body) == plain(CARD_CONFIRMATION)
+
+
+def _asked_about_card(message: TicketMessage) -> bool:
+    return message.sender == "agent" and QUESTIONS["card_confirmation"] in message.body
+
+
+def _answers_about_card(messages: Sequence[TicketMessage]) -> list[TicketMessage]:
+    """What the customer has written since we first asked."""
+    asked = next((i for i, m in enumerate(messages) if _asked_about_card(m)), len(messages))
+    return [m for m in messages[asked:] if m.sender == "customer"]
 
 
 def names_a_transaction(fields: ExtractedFields) -> bool:

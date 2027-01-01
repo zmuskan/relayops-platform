@@ -130,7 +130,7 @@ class Facts(BaseModel):
     contacts: list[Contact]  # one per match
     cards: list[CardFact]
     closed_proposals: list[ClosedProposal]
-    loss_reported: bool = False  # in another unresolved ticket of this customer
+    loss_reported: bool = False  # by this customer, outside the words of this ticket
 
 
 class Decision(BaseModel):

@@ -8,7 +8,7 @@ A model is used in two places: `understand` (read the details, and say whether a
 
 | Node | Does | On failure |
 |---|---|---|
-| `understand` | model extracts amount, date, rail, reference, merchant and `possible_loss`; schema-checked | 3 unusable answers: `ask_customer`, or on to `classify` if the words report a loss. Outage: run stops |
+| `understand` | model extracts amount, date, rail, reference, merchant and `possible_loss`; schema-checked | 3 unusable answers: `ask_customer`, or on to `classify` if the general word list reports a loss. Outage: run stops |
 | `classify` | intent model. An uncertain guess is not stored as the ticket's intent | no model loaded: run stops |
 | `clarify` | uncertain, and nothing names a transaction: ask what it is about. No tools | |
 | `retrieve` | checks that the policies the rules cite are current, then searches | run stops |
@@ -41,7 +41,7 @@ The first matching row wins. "Transaction" workflows are failed_transfer, pendin
 |---|---|---|
 | 1 | The profile was not seen, or disagrees with the record | escalate `incomplete_evidence` |
 | 2 | A card is held for suspected fraud, or (for an unblock) the customer was ever sent to the fraud team, or another unresolved ticket reports a loss | escalate `suspected_fraud` |
-| 3 | Intent `pin_blocked` or `card_not_working`, and one card is blocked for wrong PIN attempts | closed proposal: escalate; KYC not verified: ask to verify; newest message is not the fixed confirmation: ask for it once, then escalate `incomplete_evidence`; otherwise propose `card_unblock` |
+| 3 | Intent `pin_blocked` or `card_not_working`, and one card is blocked for wrong PIN attempts | closed proposal: escalate; KYC not verified: ask to verify; last message is not the fixed confirmation: ask for it once, then escalate `incomplete_evidence`; otherwise propose `card_unblock` |
 | 4 | Same intents, several such cards | ask which card |
 | 5 | Same intents, a card blocked for another reason | escalate `incomplete_evidence` |
 | 6 | Anything else | policy answer, see below |

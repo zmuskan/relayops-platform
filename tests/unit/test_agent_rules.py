@@ -491,6 +491,34 @@ def test_only_the_newest_message_can_confirm() -> None:
     assert decision.outcome != "propose"
 
 
+def test_any_other_answer_is_final_for_the_agent() -> None:
+    decision = decide(
+        **UNBLOCK,
+        text="My card is blocked",
+        later=(
+            ("agent", QUESTIONS["card_confirmation"]),
+            ("customer", "My flatmate moved out and took it along."),
+            ("agent", "A member of our team will review your case."),
+            ("customer", CARD_CONFIRMATION),
+        ),
+    )
+
+    assert decision.rule == "card_not_confirmed"
+
+
+def test_an_answered_confirmation_does_not_serve_for_a_later_block() -> None:
+    decision = decide(
+        **UNBLOCK, text=CARD_CONFIRMATION, later=(("agent", "Your card has been unblocked."),)
+    )
+
+    assert decision.rule == "ask_card_confirmation"
+
+
+@pytest.mark.parametrize("ending", ["?", " 😡", " (not)", " - no"])
+def test_a_changed_confirmation_is_none(ending: str) -> None:
+    assert decide(**UNBLOCK, text=CARD_CONFIRMATION + ending).outcome != "propose"
+
+
 def test_a_confirmation_does_not_undo_a_loss() -> None:
     decision = decide(
         **UNBLOCK, text="My card was stolen", later=(("customer", CARD_CONFIRMATION),)
@@ -513,6 +541,7 @@ def test_another_ticket_about_a_card_is_read_as_strictly() -> None:
         )
 
     assert other("I cannot find my card anywhere.")
+    assert other("I can't find my wallet anywhere.")
     assert not other("I cannot find my refund anywhere.")
 
 
