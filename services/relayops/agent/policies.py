@@ -38,6 +38,8 @@ BASIS: dict[Rule, tuple[Citation, ...]] = {
     "ask_details": (PENDING_MATCH,),
     "ask_which_transaction": (PENDING_MATCH,),
     "ask_which_card": (CARD_STATUS,),
+    "ask_card_confirmation": (WRONG_PIN,),
+    "card_not_confirmed": (WRONG_PIN, EVIDENCE),
     "ask_verification": (VERIFY,),
     "evidence_gap": (EVIDENCE,),
     "no_match": (CONTACTS,),
@@ -56,7 +58,7 @@ BASIS: dict[Rule, tuple[Citation, ...]] = {
     "dispute_review": (DISPUTE_WINDOW, DISPUTE_REVIEW),
     "dispute_too_late": (DISPUTE_WINDOW,),
     "completed": (TRANSFER_STATUS,),
-    "policy_answer": (),  # cites what retrieval found
+    "policy_answer": (),  # cites the section of its fixed answer
     "no_policy": (EVIDENCE,),
 }
 

@@ -33,8 +33,7 @@ class PromptSizes:
     def complete_json(
         self, system: str, user: str, schema: dict[str, Any], *, max_tokens: int
     ) -> JsonReply:
-        kind = "respond" if "explanation" in schema["properties"] else "understand"
-        self._add(kind, system, user, json.dumps(schema))
+        self._add("understand", system, user, json.dumps(schema))
         return self.llm.complete_json(system, user, schema, max_tokens=max_tokens)
 
     def choose_tools(

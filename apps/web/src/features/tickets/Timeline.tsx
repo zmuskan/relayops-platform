@@ -32,14 +32,17 @@ const TITLE: Record<string, string> = {
 
 function Stated({ fields }: { fields: Record<string, unknown> }) {
   const items = Object.entries(fields)
-    .filter(([name]) => name !== "prior_contacts_mentioned")
+    .filter(([name]) => name !== "prior_contacts_mentioned" && name !== "possible_loss")
     .map(([name, value]) =>
       name === "amount_paise" && typeof value === "number"
         ? money(value)
         : `${words(name.replace("transfer_", "")).toLowerCase()} ${String(value)}`,
     );
   return (
-    <>{items.length > 0 ? `The customer states: ${items.join(", ")}.` : "No details stated."}</>
+    <>
+      {items.length > 0 ? `The customer states: ${items.join(", ")}.` : "No details stated."}
+      {fields.possible_loss === true && " The model suspects loss or misuse: nothing is proposed."}
+    </>
   );
 }
 
@@ -104,7 +107,7 @@ function summary({ name, failed, detail }: Step): ReactNode {
     case "ask_customer":
     case "clarify":
       return text(detail, "response_source") === "model"
-        ? "The policy explanation was written by the model and passed the checks."
+        ? "The model wrote part of this reply (older runs only)."
         : "Written by code, not by a model.";
     case "decision":
       return <Decided detail={detail} />;

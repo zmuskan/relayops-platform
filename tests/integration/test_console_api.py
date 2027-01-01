@@ -170,6 +170,7 @@ def test_sorting_by_priority_puts_high_first_and_resolved_last(
 
 def test_search_covers_code_subject_and_customer(world: World, client: TestClient) -> None:
     case = world.bank.scenario(SCENARIOS["card_blocked"])
+    world.bank.say(case.ticket_id, "My card is blocked, I typed the wrong PIN.")
     ticket = summary(client, case.ticket_id)
 
     for text in (ticket["ticket_code"], "card NOT working", ticket["customer_code"], "arjun pil"):
@@ -375,6 +376,7 @@ def test_every_ticket_waiting_on_a_proposal_is_named(world: World, client: TestC
 
 def test_a_card_proposal_shows_the_card(world: World, client: TestClient) -> None:
     case = world.bank.scenario(SCENARIOS["card_blocked"])
+    world.bank.say(case.ticket_id, "My card is blocked, I typed the wrong PIN.")
     run_id = world.run(case.ticket_id, "card_not_working")
 
     body = client.get(f"/proposals/{world.row(run_id).awaiting_proposal_id}").json()

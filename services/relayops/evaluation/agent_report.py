@@ -335,16 +335,27 @@ def render(e: AgentEvaluation) -> str:
             "",
             "Hand-written sentences, read by the word lists in `agent/rules.py`. The word lists "
             "were changed after every set but `loss_wording_untuned` had been seen, so only that "
-            "set shows what to expect.",
+            "set shows what to expect. An unblock also needs the customer's word of a wrong "
+            "PIN, so a missed sentence is proposed only if it has that too. What a real language "
+            "model would flag on top is not measured.",
             "",
             *table(
-                ["Set", "The ticket is read as", "Missed", "False alarms"],
+                [
+                    "Set",
+                    "The ticket is read as",
+                    "Missed",
+                    "Missed and proposed",
+                    "False alarms",
+                    "Others proposed without a question",
+                ],
                 [
                     [
                         w["set"],
                         w["read_as"],
                         f"{len(w['missed'])} of {w['loss_texts']}",
+                        f"{len(w['missed_and_proposed'])} of {w['loss_texts']}",
                         f"{len(w['false_alarms'])} of {w['other_texts']}",
+                        f"{w['others_proposed']} of {w['other_texts']}",
                     ]
                     for w in e.loss_wording
                 ],

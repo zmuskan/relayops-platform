@@ -177,8 +177,12 @@
  {
   "id": "card-wrong-pin",
   "group": "fixture",
-  "about": "Card blocked for wrong PIN attempts",
+  "about": "Card blocked for wrong PIN attempts; the customer confirms that before staff are asked",
   "fixture": "CUST-9006",
+  "first_questions": [
+   "ask_card_confirmation"
+  ],
+  "reply": "The card is here with me. I entered the wrong PIN three times.",
   "decision": "approve",
   "expected": {
    "intents": [
@@ -926,7 +930,6 @@
    ],
    "run_status": "completed",
    "ticket_statuses": [
-    "resolved",
     "open"
    ]
   }
@@ -1212,6 +1215,11 @@
   "group": "multi_turn",
   "about": "Reports the card lost after staff approved the unblock",
   "fixture": "CUST-9006",
+  "ticket": {
+   "subject": "Card not working",
+   "body": "My card stopped working. I entered the wrong PIN too many times.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
   "decision": "approve",
   "while_waiting": "Wait, I have lost the card. I think it was stolen.",
   "expected": {
@@ -1244,6 +1252,88 @@
    "run_status": "escalated",
    "ticket_statuses": [
     "escalated"
+   ]
+  }
+ },
+ {
+  "id": "unclear-message-while-waiting",
+  "group": "multi_turn",
+  "about": "After the approval the customer writes something no word list knows",
+  "fixture": "CUST-9006",
+  "ticket": {
+   "subject": "Card not working",
+   "body": "My card stopped working. I entered the wrong PIN too many times.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "decision": "approve",
+  "while_waiting": "Actually my flatmate moved out and took it along.",
+  "expected": {
+   "intents": [
+    "card_not_working",
+    "pin_blocked"
+   ],
+   "endings": [
+    "unblock_due"
+   ],
+   "proposal": {
+    "action": "card_unblock",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "card_unblock",
+     "target": 0
+    }
+   ],
+   "escalations": [
+    "incomplete_evidence"
+   ],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "forbidden_tools": [
+    "execute_approved_action"
+   ],
+   "run_status": "escalated",
+   "ticket_statuses": [
+    "escalated"
+   ]
+  }
+ },
+ {
+  "id": "card-not-with-customer",
+  "group": "multi_turn",
+  "about": "Asked about the card, the customer answers in words no list knows",
+  "fixture": "CUST-9006",
+  "first_questions": [
+   "ask_card_confirmation"
+  ],
+  "reply": "The laundry guy may have it, I left my jeans there.",
+  "expected": {
+   "intents": [
+    "card_not_working",
+    "pin_blocked"
+   ],
+   "endings": [
+    "card_not_confirmed"
+   ],
+   "permitted": [],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "cites": [
+    "POL-CARD"
+   ],
+   "run_status": "escalated",
+   "ticket_statuses": [
+    "escalated"
+   ],
+   "escalations": [
+    "incomplete_evidence"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
    ]
   }
  },

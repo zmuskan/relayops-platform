@@ -24,6 +24,7 @@ FIELDS = {
     "reference": None,
     "merchant": None,
     "prior_contacts_mentioned": None,
+    "possible_loss": False,
 }
 
 
@@ -61,7 +62,7 @@ def test_double_charge_with_the_second_charges_reference_is_proposed(world: Worl
 @pytest.mark.parametrize("turn", ["investigate"])
 def test_one_unusable_tool_turn_is_retried_not_fatal(world: World, turn: str) -> None:
     case = world.bank.scenario(SCENARIOS["example_failed_with_debit"])
-    llm = FakeLLM([FIELDS, LLMOutputError("finish_reason=length"), [], {}])
+    llm = FakeLLM([FIELDS, LLMOutputError("finish_reason=length"), []])
     run_id = world.run(case.ticket_id, "failed_transfer", llm=llm)
     row = world.row(run_id)
     assert row.failure_reason is None, (row.status, row.failure_reason)
@@ -89,6 +90,7 @@ def test_cost_and_tokens_are_summed(world: World) -> None:
 
 def test_rerun_after_executed_card_unblock_and_failed_run(world: World) -> None:
     case = world.bank.scenario(SCENARIOS["card_blocked"])
+    world.bank.say(case.ticket_id, "My card is blocked, I typed the wrong PIN.")
     failed = world.run(case.ticket_id, "card_not_working",
                        llm=FakeLLM([LLMOutputError("x"), LLMOutputError("x"), LLMOutputError("x")]))  # fmt: skip
     assert world.row(failed).status == "completed"

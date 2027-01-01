@@ -1,8 +1,7 @@
 """The fixed-stage graph (docs/architecture/agent-state.md).
 
-A model is asked three things: what the customer says (`understand`), which read-only tools
-to call (`investigate`) and a paragraph of explanation (`respond`). Every decision, every
-write and every edge is code.
+A model is asked two things: what the customer says (`understand`) and which read-only tools
+to call (`investigate`). Every decision, every write, every edge and every reply is code.
 """
 
 import time
@@ -20,7 +19,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 from sqlalchemy import Engine, select, update
 
-from relayops.agent import facts, policies, prompts, reply, rules, runs
+from relayops.agent import facts, policies, policy_answers, prompts, reply, rules, runs
 from relayops.agent.investigate import investigate as run_investigation
 from relayops.agent.state import (
     Approval,
@@ -31,17 +30,18 @@ from relayops.agent.state import (
 )
 from relayops.agent.tool_gateway import ToolGateway
 from relayops.core.calendar import IST
-from relayops.core.llm import LLMClient, LLMError, LLMOutputError
+from relayops.core.llm import LLMClient, LLMOutputError
 from relayops.db.tables import action_proposals, intents, tickets
 from relayops.mcp_server.schemas import EscalationReason
 from relayops.ml.inference import Prediction
-from relayops.rag.generate import Citation
 from relayops.rag.retrieve import RetrievalResult
 
 UNDERSTAND_ATTEMPTS = 3
 MAX_TOKENS = 1000
 MAX_QUERY_CHARS = 500
-LOSS_REPORTED = "loss_reported"  # ours, not one of the database's answers
+# Our reasons to hold an approved unblock, not the database's answers.
+LOSS_REPORTED = "loss_reported"
+CUSTOMER_WROTE_AGAIN = "customer_wrote_again"
 MAX_CLASSIFY_CHARS = 2000
 # A refusal with one of these reasons is a past decision by people, not a problem to look into.
 CLOSED_PROPOSALS: dict[str, EscalationReason] = {
@@ -236,7 +236,9 @@ class Nodes:
     async def execute(self, state: RunState) -> RunState:
         """The database decides whether the approval is good. This only asks.
 
-        A card is not unblocked if the customer reported it lost after the proposal was made.
+        An approved unblock is held if the customer reported a loss, or has written anything at
+        all since the run that proposed it began: nobody has judged that message yet, and no word
+        list or model is trusted to call it harmless.
         """
         proposal_id = state["proposal_id"]
 
@@ -246,16 +248,19 @@ class Nodes:
                     select(action_proposals.c.status).where(action_proposals.c.id == proposal_id)
                 ).scalar_one_or_none()
 
-        def unsafe_now() -> bool:
+        def reason_to_hold() -> str | None:
             with self._deps.app.connect() as conn:
-                return facts.loss_reported_since(conn, state["ticket_id"], state["intent"])
+                if facts.loss_reported_since(conn, state["ticket_id"], state["intent"]):
+                    return LOSS_REPORTED
+                wrote = facts.customer_wrote_since_proposal(conn, proposal_id)
+                return CUSTOMER_WROTE_AGAIN if wrote else None
 
         if (
             state["decision"].action_type == "card_unblock"
             and await anyio.to_thread.run_sync(stored_status) == "approved"
-            and await anyio.to_thread.run_sync(unsafe_now)
+            and (held := await anyio.to_thread.run_sync(reason_to_hold)) is not None
         ):
-            return {"execution": ExecutionOutcome(status="approved", reason=LOSS_REPORTED)}
+            return {"execution": ExecutionOutcome(status="approved", reason=held)}
         outcome = await self._deps.gateway.call(
             "execute", "execute_approved_action", {"proposal_id": proposal_id}
         )
@@ -288,53 +293,17 @@ class Nodes:
         return {"response": text, "response_source": "template", "citations": basis}
 
     async def respond(self, state: RunState) -> RunState:
-        """Code states the outcome. Only a plain policy question gets a model's explanation.
-
-        About money or a card the model says nothing: no word filter could prove that its
-        paragraph does not claim something that did not happen.
-        """
-        text, basis = reply.outcome_text(state), state["decision"].policy_basis
-        if state["decision"].rule != "policy_answer":
-            return {
-                "response": reply.with_sources(text, basis),
-                "response_source": "template",
-                "response_note": None,
-                "citations": basis,
-            }
-        offered = state["policy_chunks"]
-        basis = [Citation(c.source_id, c.version, c.section) for c in offered[:1]]
-        request = prompts.explanation_request(
-            text, prompts.ticket_text(state["subject"], state["messages"]), offered
-        )
-
-        def explain() -> tuple[str, list[Citation], str | None]:
-            try:
-                answer = self._deps.llm.complete_json(
-                    prompts.EXPLANATION_PROMPT,
-                    request,
-                    prompts.EXPLANATION_SCHEMA,
-                    max_tokens=MAX_TOKENS,
-                ).data
-            except LLMError as exc:  # the outcome is known and must still reach the customer
-                return "", [], type(exc).__name__
-            explanation = answer.get("explanation")
-            if not isinstance(explanation, str):
-                return "", [], "malformed"
-            cited = prompts.parse_citations(answer.get("citations"))
-            problem = reply.explanation_problem(explanation, cited, text, offered)
-            return explanation.strip(), cited or [], problem
-
-        explanation, cited, problem = await anyio.to_thread.run_sync(explain)
-        if problem is None:
-            citations = list(dict.fromkeys([*basis, *cited]))
-            text = f"{text}\n\n{explanation}"
+        """Code states the outcome, and people wrote what is said about policy. No model."""
+        if state["decision"].rule == "policy_answer":
+            answer = policy_answers.answer_for(state["policy_chunks"])
+            section, words = answer if answer else (None, None)
+            text, basis = reply.policy_reply(words), [section] if section else []
         else:
-            citations = list(basis)
+            text, basis = reply.outcome_text(state), state["decision"].policy_basis
         return {
-            "response": reply.with_sources(text, citations),
-            "response_source": "template" if problem else "model",
-            "response_note": problem,
-            "citations": citations,
+            "response": reply.with_sources(text, basis),
+            "response_source": "template",
+            "citations": basis,
         }
 
     async def save(self, state: RunState) -> RunState:
@@ -356,6 +325,8 @@ def escalation_reasons(state: RunState) -> list[EscalationReason]:
     if execution is not None:
         if execution.reason == LOSS_REPORTED:
             return ["suspected_fraud"]
+        if execution.reason == CUSTOMER_WROTE_AGAIN:
+            return ["incomplete_evidence"]
         expired = execution.status == "expired" or execution.reason == "proposal_expired"
         return ["expired_proposal" if expired else "action_refused"]
     approval = state.get("approval")
@@ -381,8 +352,8 @@ def ending_of(state: RunState) -> tuple[runs.RunEnding, runs.TicketEnding]:
         return "completed", "awaiting_customer"
     if decision.rule in ("reversal_wait", "pending_wait"):
         return "completed", "open"  # the money is still out: never "resolved"
-    if decision.rule == "policy_answer" and state["response_source"] == "template":
-        return "completed", "open"  # the reply names the policy but does not explain it
+    if decision.rule == "policy_answer":
+        return "completed", "open"  # nobody has checked that the section fits the question
     return "completed", "resolved"
 
 
@@ -408,7 +379,6 @@ def final_state(state: RunState) -> dict[str, Any]:
         "escalations": state.get("escalations", []),
         "response": state["response"],
         "response_source": state["response_source"],
-        "response_note": state.get("response_note"),
         "citations": [
             {"source_id": c.source_id, "version": c.version, "section": c.section}
             for c in state["citations"]
@@ -423,8 +393,8 @@ def after_understand(state: RunState) -> str:
 def after_classify(state: RunState) -> str:
     """An uncertain guess picks nothing. Without a record to look up, ask instead."""
     fields = state["fields"] or ExtractedFields()
-    nothing_to_check = not rules.names_a_transaction(fields) and not rules.reports_loss(
-        None, state["subject"], state["messages"]
+    nothing_to_check = not rules.names_a_transaction(fields) and not rules.loss_suspected(
+        None, state["subject"], state["messages"], fields
     )
     return "clarify" if state["uncertain"] and nothing_to_check else "retrieve"
 
@@ -485,10 +455,7 @@ def _summary(name: str, update_: RunState) -> dict[str, Any]:
     if name == "execute":
         return update_["execution"].model_dump(mode="json")
     shown = ("proposal_id", "proposal_refusal", "approval", "escalations", "response_source")
-    notes: dict[str, Any] = {k: v for k, v in update_.items() if k in shown}
-    if update_.get("response_note"):
-        notes["response_note"] = update_["response_note"]
-    return notes
+    return {k: v for k, v in update_.items() if k in shown}
 
 
 def _audited(deps: AgentDeps, name: str, node: Node) -> Node:

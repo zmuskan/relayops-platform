@@ -21,10 +21,10 @@ Update it after every task (newest state at the top of **Current state**).
 | 5 | MCP server + approval gate | Built, reviewed, merged | `master` (6cf702f) |
 | 6 | Agent orchestration (LangGraph) | Built, reviewed, merged. No real language model run yet | `master`, pull request 3 |
 | 7 | React + TypeScript frontend | Built, reviewed, merged | `master` (c9d8de7), pull request 4 |
-| 8 | Evaluation and reliability | Built, reviewed, merged. No real language model run yet | `master`, pull request 5 |
+| 8 | Evaluation and reliability | Built, **not merged**: pull request 5 is open. No real language model run yet | `claude/project-thread-u890ys`, pull request 5 |
 | 9 | Deployment (Docker, OTel, CI) and docs | Not started | — |
 
-`master` holds every merged phase. The `phase-4` branch is kept as history; everything on it is in `master`. The owner approved Phases 4–9 on 2026-12-30, so the phase gate needs no further approval for routine work. Ask only for unresolved architecture decisions, missing credentials, destructive operations or spending.
+`master` holds every merged phase (1 to 7). The `phase-4` branch is kept as history; everything on it is in `master`. The owner approved Phases 4–9 on 2026-12-30, so the phase gate needs no further approval for routine work. Ask only for unresolved architecture decisions, missing credentials, destructive operations or spending.
 
 ## Previous steps (what is done)
 

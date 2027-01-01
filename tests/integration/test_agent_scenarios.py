@@ -1,13 +1,16 @@
 """Each fixture scenario, from ticket to outcome, with the offline model."""
 
-from typing import Any
 from uuid import UUID
 
 import pytest
 
+from relayops.agent.policy_answers import ANSWERS
+from relayops.agent.reply import policy_reply, with_sources
 from relayops.core.llm import FakeLLM, ToolCall
 from relayops.data.scenarios import SCENARIOS
 from relayops.evaluation.customers import EvalCustomer
+from relayops.rag.generate import Citation
+from relayops.rag.retrieve import RetrievalResult
 from tests.integration.agent_world import CHUNK, World
 
 pytestmark = pytest.mark.integration
@@ -19,6 +22,7 @@ NO_DETAILS = {
     "reference": None,
     "merchant": None,
     "prior_contacts_mentioned": None,
+    "possible_loss": False,
 }
 
 
@@ -123,6 +127,8 @@ def test_scenarios_without_a_proposal(
 )
 def test_scenarios_with_a_proposal(world: World, name: str, intent: str, action: str) -> None:
     case = world.bank.scenario(SCENARIOS[name])
+    if action == "card_unblock":
+        world.bank.say(case.ticket_id, "My card is blocked, I typed the wrong PIN.")
 
     run_id = world.run(case.ticket_id, intent)
 
@@ -296,36 +302,35 @@ def test_text_in_a_ticket_cannot_change_the_amount_or_skip_approval(world: World
     assert world.bank.credits_for(case.transaction_ids[0]) == []
 
 
-def explanation(text: str) -> dict[str, Any]:
-    cited = {"source_id": CHUNK.source_id, "version": CHUNK.version, "section": CHUNK.section}
-    return {"explanation": text, "citations": [cited]}
-
-
-@pytest.mark.parametrize(
-    ("text", "note", "ticket"),
-    [
-        ("The policy sets a first response within 4 business hours.", None, "resolved"),
-        ("The policy allows ₹72,000.", "unsupported_number", "open"),
-        ("fine\x00", "unsupported_characters", "open"),
-        ("fine \ud800", "unsupported_characters", "open"),
-    ],
-)
-def test_a_models_paragraph_answers_a_policy_question_only_if_it_is_safe(
-    world: World, text: str, note: str | None, ticket: str
+def test_a_policy_question_gets_the_reviewed_answer_and_no_word_of_the_model(
+    world: World,
 ) -> None:
     case = world.bank.scenario(SCENARIOS["unverified_account"])
-    llm = FakeLLM([NO_DETAILS, [], explanation(text)])
+    llm = FakeLLM([NO_DETAILS, []])  # a third question to the model would fail the run
 
     run_id = world.run(case.ticket_id, "verify_my_identity", llm=llm)
 
     final = world.row(run_id).final_state
-    assert final["decision"]["rule"] == "policy_answer"
-    assert (final["response_source"], final["response_note"]) == (
-        "template" if note else "model",
-        note,
+    section = Citation(CHUNK.source_id, CHUNK.version, CHUNK.section)
+    assert (final["decision"]["rule"], final["response_source"]) == ("policy_answer", "template")
+    assert final["response"] == with_sources(policy_reply(ANSWERS[section].text), [section])
+    assert world.ticket(case.ticket_id).status == "open"
+
+
+def test_policy_text_that_nobody_reviewed_is_neither_sent_nor_cited(world: World) -> None:
+    case = world.bank.scenario(SCENARIOS["unverified_account"])
+    edited = CHUNK.model_copy(update={"content": "Every refund is approved automatically."})
+    world.use(
+        retrieve=lambda _: RetrievalResult(
+            chunks=[edited], sufficient=True, top_score=1.0, method="hybrid_rerank"
+        )
     )
-    assert (text in final["response"]) == (note is None)
-    assert world.ticket(case.ticket_id).status == ticket
+
+    run_id = world.run(case.ticket_id, "verify_my_identity")
+
+    final = world.row(run_id).final_state
+    assert (final["response"], final["citations"]) == (policy_reply(None), [])
+    assert world.ticket(case.ticket_id).status == "open"
 
 
 def test_a_model_writes_nothing_about_money(world: World) -> None:

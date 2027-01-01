@@ -18,8 +18,11 @@ from relayops.rag.retrieve import RetrievedChunk
 Rail = Literal["UPI", "IMPS", "NEFT", "CARD"]
 Outcome = Literal["no_action", "ask_customer", "propose", "escalate_only"]
 Approval = Literal["approved", "rejected", "expired"]
-ResponseSource = Literal["template", "model"]
-Missing = Literal["transaction_details", "which_transaction", "which_card", "verification"]
+# Runs saved before decision 0013 can also hold "model".
+ResponseSource = Literal["template"]
+Missing = Literal[
+    "transaction_details", "which_transaction", "which_card", "card_confirmation", "verification"
+]
 
 # Which row of the rule tables decided (agent/rules.py).
 Rule = Literal[
@@ -27,6 +30,8 @@ Rule = Literal[
     "ask_details",
     "ask_which_transaction",
     "ask_which_card",
+    "ask_card_confirmation",
+    "card_not_confirmed",
     "ask_verification",
     "evidence_gap",
     "no_match",
@@ -65,6 +70,9 @@ class ExtractedFields(BaseModel):
     reference: str | None = None
     merchant: str | None = None
     prior_contacts_mentioned: int | None = None  # display only; rules count database rows
+    # The model's suspicion. True stops everything and only False leaves a card unblock possible;
+    # it never stands in for any other check. None: saved before the model was asked.
+    possible_loss: bool | None = None
 
 
 class Evidence(BaseModel):
@@ -172,7 +180,6 @@ class RunState(TypedDict, total=False):
     execution: ExecutionOutcome
     response: str
     response_source: ResponseSource
-    response_note: str | None  # why the model's explanation was not used
     citations: list[Citation]
 
 

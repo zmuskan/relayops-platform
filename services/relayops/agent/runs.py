@@ -57,6 +57,19 @@ class Ending:
     final_state: dict[str, Any]
 
 
+def customer_messages(conn: Connection, customer_id: int) -> int:
+    """How much this customer has written so far, in all tickets. Messages are never deleted.
+
+    Counted and not dated: `sent_at` is the customer's time, not the moment the row appeared.
+    """
+    return conn.execute(
+        select(func.count())
+        .select_from(ticket_messages)
+        .join(tickets, tickets.c.id == ticket_messages.c.ticket_id)
+        .where(tickets.c.customer_id == customer_id, ticket_messages.c.sender == "customer")
+    ).scalar_one()
+
+
 def record_event(conn: Connection, run_id: UUID, event_type: str, payload: dict[str, Any]) -> None:
     conn.execute(
         insert(audit_events).values(
@@ -89,7 +102,10 @@ def start(app: Engine, ticket_id: int, model_id: str) -> UUID:
                     resolution_due_at=func.coalesce(tickets.c.resolution_due_at, due.resolution),
                 )
             )
-            record_event(conn, run_id, "run.started", {"ticket_id": ticket_id, "model": model_id})
+            # Before the messages are read, so one that comes in between counts as new.
+            written = customer_messages(conn, ticket.customer_id)
+            started = {"ticket_id": ticket_id, "model": model_id, "customer_messages": written}
+            record_event(conn, run_id, "run.started", started)
             return run_id
     except IntegrityError as exc:
         if getattr(getattr(exc.orig, "diag", None), "constraint_name", None) != ONE_ACTIVE_RUN:

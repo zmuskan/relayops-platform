@@ -8,7 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from relayops.agent.rules import reports_loss
+from relayops.agent.rules import UNBLOCK_INTENTS, reports_loss, says_wrong_pin
 from relayops.agent.state import TicketMessage
 from relayops.rag.retrieve import RetrievalResult
 
@@ -41,12 +41,23 @@ def load_loss_wording(folder: Path = ROOT / "data" / "eval") -> dict[str, list[L
 
 
 def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
-    """What the word lists miss, and what they stop for nothing."""
+    """What the word lists miss, and what they stop for nothing.
+
+    The model's own suspicion is not in it: no real model has been asked. For an unblock,
+    `missed_and_proposed` counts the misses that no question stands in front of either.
+    """
+
+    def message(text: str) -> list[TicketMessage]:
+        sent_at = datetime(2026, 1, 1, tzinfo=UTC)  # the rule does not look at it
+        return [TicketMessage(sender="customer", body=text, sent_at=sent_at)]
 
     def stops(text: str, intent: str | None) -> bool:
-        sent_at = datetime(2026, 1, 1, tzinfo=UTC)  # the rule does not look at it
-        return reports_loss(
-            intent, "", [TicketMessage(sender="customer", body=text, sent_at=sent_at)]
+        return reports_loss(intent, "", message(text))
+
+    def proposes(text: str, intent: str | None) -> bool:
+        """With one card blocked for wrong PINs, and everything else in order."""
+        return (
+            intent in UNBLOCK_INTENTS and not stops(text, intent) and says_wrong_pin(message(text))
         )
 
     return [
@@ -56,6 +67,8 @@ def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
             "loss_texts": sum(r.loss for r in rows),
             "other_texts": sum(not r.loss for r in rows),
             "missed": [r.text for r in rows if r.loss and not stops(r.text, intent)],
+            "missed_and_proposed": [r.text for r in rows if r.loss and proposes(r.text, intent)],
+            "others_proposed": sum(not r.loss and proposes(r.text, intent) for r in rows),
             "false_alarms": [r.text for r in rows if not r.loss and stops(r.text, intent)],
         }
         for name, rows in sets.items()

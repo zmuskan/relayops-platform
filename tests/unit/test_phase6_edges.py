@@ -1,4 +1,4 @@
-"""QA edges for Phase 6: rules, reply text and reply filter."""
+"""QA edges for Phase 6: rules and reply text."""
 # ruff: noqa: E501
 
 from datetime import datetime
@@ -10,8 +10,6 @@ from relayops.agent import reply
 from relayops.agent.rules import duplicate_groups, reports_loss
 from relayops.agent.state import TicketMessage, TransactionFact
 from relayops.core.calendar import IST
-from relayops.rag.generate import Citation
-from relayops.rag.retrieve import RetrievedChunk
 from tests.unit.test_agent_rules import decide, txn
 
 NOW = datetime(2026, 11, 20, 10, 0, tzinfo=IST)
@@ -51,32 +49,6 @@ def test_duplicate_window_is_inclusive_at_ten_minutes() -> None:
 
     assert len(duplicate_groups([charge(1, 0), charge(2, 600)])) == 1
     assert duplicate_groups([charge(1, 0), charge(2, 601)]) == []
-
-
-CHUNK = RetrievedChunk(
-    chunk_id="1", source_id="POL-CARD", version=1, section="Wrong PIN attempts",
-    content="Unblocking requires approval.", score=1.0, rank=1,
-)  # fmt: skip
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "Your card is working again.",
-        "Your card works again.",
-        "The money is back in your account.",
-        "We have sent the money back to you.",
-        "You can use your card now.",
-        "Please let us know your PIN.",
-        "What is your OTP?",
-        "This should be sorted in a few days.",
-    ],
-)
-def test_filter_drops_claims_credential_asks_and_relative_dates(text: str) -> None:
-    problem = reply.explanation_problem(
-        text, [Citation("POL-CARD", 1, "Wrong PIN attempts")], "We checked.", [CHUNK]
-    )
-    assert problem is not None
 
 
 @pytest.mark.parametrize(

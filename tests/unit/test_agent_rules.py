@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 
+from relayops.agent.reply import QUESTIONS
 from relayops.agent.rules import Case, names_a_transaction, reports_loss, validate
 from relayops.agent.state import (
     CardFact,
@@ -20,7 +21,8 @@ from relayops.agent.state import (
 from relayops.core.calendar import IST
 
 NOW = datetime(2026, 11, 20, 10, 0, tzinfo=IST)  # a Friday
-AMOUNT = ExtractedFields(amount_paise=850_000)
+AMOUNT = ExtractedFields(amount_paise=850_000, possible_loss=False)
+WRONG_PIN = "My card is blocked, I typed the wrong PIN"
 WORKFLOWS = ("failed_transfer", "pending_transfer", "refund", "duplicate_charge", "dispute", None)
 
 
@@ -83,6 +85,7 @@ def decide(
     fields: ExtractedFields = AMOUNT,
     text: str = "please help with my card or my transfer",
     subject: str = "Help",
+    later: tuple[tuple[str, str], ...] = (),
     loss_reported: bool = False,
     identical: tuple[TransactionFact, ...] = (),
     kyc: str = "verified",
@@ -113,7 +116,8 @@ def decide(
     )
     if evidence is None:
         evidence = [profile(kyc, list(cards)), *(seen(t) for t in matches)]
-    messages = [TicketMessage(sender="customer", body=text, sent_at=NOW)]
+    thread = (("customer", text), *later)
+    messages = [TicketMessage(sender=who, body=body, sent_at=NOW) for who, body in thread]
     if workflow is None:
         intent = None
     return validate(Case(intent, workflow, fields, subject, messages, evidence, facts, policy), NOW)
@@ -340,7 +344,9 @@ def test_dispute_window_counts_from_when_it_was_first_raised() -> None:
 
 
 def test_wrong_pin_block_proposes_an_unblock() -> None:
-    decision = decide(workflow="card_problem", intent="card_not_working", cards=(card(7),))
+    decision = decide(
+        workflow="card_problem", intent="card_not_working", cards=(card(7),), text=WRONG_PIN
+    )
 
     assert summary(decision) == ("unblock_due", "propose", [])
     assert (decision.action_type, decision.target_card_id) == ("card_unblock", 7)
@@ -416,12 +422,10 @@ def test_nobody_gets_an_unblock_without_writing_of_a_card() -> None:
         "I took my card to the ATM and typed the wrong PIN three times",
         "I am not in India and my card is blocked after wrong PIN",
         "I entered the wrong details three times and my card is blocked",
-        "I cannot find the option to unblock my card in the app",
         "I entered the wrong PIN three times",
-        "The card is in my hand but the machine rejects it",
-        "My card no longer works",
-        "The ATM gave my card back and said it is blocked",
-        "Mera card kaam nahi kar raha hai",
+        "Card blocked after PIN mistake",
+        "Galat PIN daal diya, card block ho gaya",
+        "My card was blocked after too many attempts",
     ],
 )
 def test_an_ordinary_blocked_card_is_still_unblocked(text: str) -> None:
@@ -430,6 +434,64 @@ def test_an_ordinary_blocked_card_is_still_unblocked(text: str) -> None:
     )
 
     assert decision.rule == "unblock_due"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I cannot find the option to unblock my card in the app",
+        "The card is in my hand but the machine rejects it",
+        "My card no longer works",
+        "The ATM gave my card back and said it is blocked",
+        "Mera card kaam nahi kar raha hai",
+        # Losses that the word lists do not know, from the evaluation.
+        "Plz help, my debt card is lsot since yesterday.",
+        "Please hotlist my debit card, it is not in my possession anymore.",
+        "Can you disable my card? I had it at the gym and my locker was opened.",
+    ],
+)
+def test_without_word_of_a_wrong_pin_the_customer_is_asked_first(text: str) -> None:
+    decision = decide(**UNBLOCK, text=text)
+
+    assert summary(decision) == ("ask_card_confirmation", "ask_customer", [])
+    assert decision.missing_information == ["card_confirmation"]
+
+
+def test_the_customer_is_asked_once_and_then_a_person_reads_it() -> None:
+    def after(answer: str) -> Decision:
+        return decide(
+            **UNBLOCK,
+            text="My card does not work",
+            later=(("agent", QUESTIONS["card_confirmation"]), ("customer", answer)),
+        )
+
+    assert after("It is with me, I typed the wrong PIN twice").rule == "unblock_due"
+    assert after("I think it is at the gym").rule == "card_not_confirmed"
+    assert after("It was stolen").rule == "suspected_fraud"
+    assert after("yes").escalation_reasons == ["incomplete_evidence"]
+
+
+def test_our_own_words_about_a_wrong_pin_are_not_the_customers() -> None:
+    decision = decide(
+        **UNBLOCK, text="My card does not work", later=(("agent", "Did you enter a wrong PIN?"),)
+    )
+
+    assert decision.rule == "ask_card_confirmation"
+
+
+def test_a_model_can_stop_every_case_and_allow_none() -> None:
+    def fields(possible_loss: bool | None) -> ExtractedFields:
+        return ExtractedFields(amount_paise=850_000, possible_loss=possible_loss)
+
+    for suspected in (
+        decide(**UNBLOCK, text=WRONG_PIN, fields=fields(True)),
+        decide(txn(), fields=fields(True)),
+        decide(workflow=None, intent=None, fields=fields(True)),
+    ):
+        assert (suspected.rule, suspected.outcome) == ("suspected_fraud", "escalate_only")
+    assert decide(**UNBLOCK, text="My card was stolen", fields=fields(False)).outcome != "propose"
+    assert decide(**UNBLOCK, text="My card is blocked", fields=fields(False)).outcome != "propose"
+    assert decide(**UNBLOCK, text=WRONG_PIN, fields=fields(None)).outcome != "propose"
 
 
 def test_ordinary_words_do_not_count_as_loss() -> None:
@@ -453,7 +515,9 @@ def test_ordinary_words_do_not_count_as_loss() -> None:
 
 def test_card_rows() -> None:
     def rule(*cards: CardFact, **more: Any) -> str:
-        return decide(workflow="card_problem", intent="pin_blocked", cards=cards, **more).rule
+        return decide(
+            workflow="card_problem", intent="pin_blocked", cards=cards, text=WRONG_PIN, **more
+        ).rule
 
     assert rule(card(1, "suspected_fraud_hold"), card(2)) == "suspected_fraud"
     assert rule(card(1, "reported lost by customer")) == "evidence_gap"

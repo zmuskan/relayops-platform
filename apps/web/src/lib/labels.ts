@@ -96,6 +96,8 @@ const RULE: Record<string, string> = {
   ask_details: "The ticket does not say enough to find a transaction.",
   ask_which_transaction: "Several transactions fit what the customer says.",
   ask_which_card: "More than one card is blocked for wrong PIN attempts.",
+  ask_card_confirmation: "The customer has not said that a wrong PIN blocked the card.",
+  card_not_confirmed: "The customer was asked about the card and did not confirm a wrong PIN.",
   ask_verification: "The customer's identity must be verified first.",
   evidence_gap: "The investigation did not confirm what the decision depends on.",
   no_match: "No transaction fits the details in the ticket.",
@@ -129,6 +131,7 @@ const MISSING: Record<string, string> = {
   transaction_details: "amount, date or reference of the transaction",
   which_transaction: "which transaction is meant",
   which_card: "which card is meant",
+  card_confirmation: "whether the customer has the card and entered a wrong PIN",
   verification: "identity verification",
 };
 

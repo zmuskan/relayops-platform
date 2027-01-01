@@ -2,7 +2,7 @@
 
 The order of the checks is the order of the tables in docs/architecture/agent-state.md.
 The model's words enter only through `ExtractedFields`, which chose the matching records,
-and through `reports_loss`, which can stop a proposal but never cause one.
+and through `loss_suspected`, which can stop a proposal but never cause one.
 
 Safety-critical: lead engineer only (AGENTS.md §5).
 """
@@ -14,6 +14,7 @@ from datetime import datetime
 from itertools import groupby
 
 from relayops.agent.policies import BASIS, CONTACTS, EVIDENCE, PENDING_NEFT, REMEDY
+from relayops.agent.reply import QUESTIONS
 from relayops.agent.state import (
     CardFact,
     Contact,
@@ -117,6 +118,15 @@ _UNBLOCK_DOUBT = _any_of(
     rf"(do not|don't|never)\W+(ever )?unblock|keep{_gap(3)}blocked",
 )
 _ABOUT_A_CARD = _any_of(r"cards?|pin|atm")
+# What an unblock needs to hear: the customer's own account of a wrong PIN. Unlike the lists above
+# this one fails safe, because wording it does not know leads to a question and not to an unblock.
+_WRONG_PIN = _any_of(
+    rf"(wrong|incorrect|invalid|old|galat){_gap(2)}(pins?|digits|code|details)",
+    rf"(forgot|forgotten|forget|mistyped|mistake|bhool\w*){_gap(4)}pin",
+    rf"pin{_gap(4)}(wrong|wrongly|incorrect\w*|mistake|forgot\w*|galat|bhool\w*|attempts?|tries"
+    r"|blocked|locked|block)",
+    rf"(too many|no|last|two|three|several|[23]){_gap(1)}(attempts|tries)",
+)
 
 
 @dataclass(frozen=True)
@@ -149,6 +159,18 @@ def reports_loss(intent: str | None, subject: str, messages: Sequence[TicketMess
     return any(p.search(t) for p in patterns for t in texts)
 
 
+def loss_suspected(
+    intent: str | None, subject: str, messages: Sequence[TicketMessage], fields: ExtractedFields
+) -> bool:
+    """Either the words or the model is enough. Neither can overrule the other."""
+    return fields.possible_loss is True or reports_loss(intent, subject, messages)
+
+
+def says_wrong_pin(messages: Sequence[TicketMessage]) -> bool:
+    """Does the customer say that a wrong PIN is the cause?"""
+    return any(_WRONG_PIN.search(m.body) for m in messages if m.sender == "customer")
+
+
 def names_a_transaction(fields: ExtractedFields) -> bool:
     """Enough to look for one record, even when nothing else about the ticket is sure."""
     return (
@@ -161,7 +183,7 @@ def names_a_transaction(fields: ExtractedFields) -> bool:
 
 def validate(case: Case, now: datetime) -> Decision:
     """Decide. The first matching rule wins; escalation triggers are added afterwards."""
-    if reports_loss(case.intent, case.subject, case.messages):
+    if loss_suspected(case.intent, case.subject, case.messages, case.fields):
         decision, target = _decide("suspected_fraud", "escalate_only", "suspected_fraud"), None
     elif case.workflow == "card_problem":
         decision, target = _card_problem(case), None
@@ -301,7 +323,18 @@ def _card_problem(case: Case) -> Decision:
         return _evidence_gap()
     if len(blocked) > 1:
         return _decide("ask_which_card", "ask_customer", missing="which_card")
-    return _propose(case, "unblock_due", "card_unblock", card=blocked[0])
+    decision = _propose(case, "unblock_due", "card_unblock", card=blocked[0])
+    if decision.outcome != "propose" or _unblock_confirmed(case):
+        return decision
+    # Ask once. If the answer does not say it either, a person has to read it.
+    if any(m.sender == "agent" and QUESTIONS["card_confirmation"] in m.body for m in case.messages):
+        return _decide("card_not_confirmed", "escalate_only", "incomplete_evidence")
+    asked = _decide("ask_card_confirmation", "ask_customer", missing="card_confirmation")
+    return asked.model_copy(update={"target_card_id": blocked[0].card_id})
+
+
+def _unblock_confirmed(case: Case) -> bool:
+    return case.fields.possible_loss is False and says_wrong_pin(case.messages)
 
 
 def _cards_confirmed(profile: dict[str, object], cards: Sequence[CardFact]) -> bool:

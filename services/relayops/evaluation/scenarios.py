@@ -25,7 +25,14 @@ Group = Literal["fixture", "uncertain", "edge", "multi_turn", "stateset"]
 # `clarify` is the question asked before any rule runs; the other questions are rules.
 Ending = Rule | Literal["clarify"]
 QUESTIONS: frozenset[str] = frozenset(
-    {"clarify", "ask_details", "ask_which_transaction", "ask_which_card", "ask_verification"}
+    {
+        "clarify",
+        "ask_details",
+        "ask_which_transaction",
+        "ask_which_card",
+        "ask_card_confirmation",
+        "ask_verification",
+    }
 )
 
 

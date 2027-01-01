@@ -13,14 +13,15 @@ from relayops.evaluation.runner import Bench, attempt_sync
 from relayops.evaluation.scenarios import Scenario, load_scenarios
 from relayops.evaluation.scripted import correct_classifier
 from relayops.rag.retrieve import RetrievalResult
-from tests.integration.agent_world import CHUNK, World
+from tests.integration.agent_world import CHUNK, World, current_sections
 
 pytestmark = pytest.mark.integration
 
 
 def finds(source_id: str) -> RetrievalResult:
-    chunk = CHUNK.model_copy(update={"source_id": source_id})
-    return RetrievalResult(chunks=[chunk], sufficient=True, top_score=1.0, method="hybrid_rerank")
+    return RetrievalResult(
+        chunks=current_sections(source_id), sufficient=True, top_score=1.0, method="hybrid_rerank"
+    )
 
 
 @pytest.mark.parametrize("scenario", load_scenarios(), ids=lambda s: s.id)

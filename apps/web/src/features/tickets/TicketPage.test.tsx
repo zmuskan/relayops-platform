@@ -61,6 +61,24 @@ it("shows the steps, the tool calls and the text of a cited policy", async () =>
   expect(await timeline.findByText("Staff may propose a reversal.")).toBeVisible();
 });
 
+it("says when the model suspects a loss, and when a reply had words of the model", async () => {
+  serve({
+    ticket: ticketDetail({ runs: [run(RUN, "awaiting_approval")] }),
+    run: runDetail({
+      timeline: [
+        node("understand", { fields: { possible_loss: true } }),
+        node("respond", { response_source: "model" }),
+      ],
+    }),
+    proposal: proposalDetail(),
+  });
+  open("/tickets/7");
+  const timeline = within(await screen.findByRole("region", { name: "Timeline" }));
+  expect(timeline.getByText(/The model suspects loss or misuse/)).toBeVisible();
+  expect(timeline.queryByText(/possible loss true/)).toBeNull();
+  expect(timeline.getByText(/older runs only/)).toBeVisible();
+});
+
 it("shows why a run failed, with no claim that something was done", async () => {
   serve({
     ticket: ticketDetail({ runs: [run(RUN, "failed")] }),

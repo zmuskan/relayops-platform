@@ -64,6 +64,7 @@ def extract(ticket: str) -> dict[str, Any]:
         "reference": _last(_REFERENCE, text),
         "merchant": _last(_MERCHANT, text),
         "prior_contacts_mentioned": 2 if "twice" in text and "contacted" in text else None,
+        "possible_loss": False,  # it does not look: the word lists do, whatever a model says
     }
 
 
@@ -123,8 +124,6 @@ class OfflineModel:
     def complete_json(
         self, system: str, user: str, schema: dict[str, Any], *, max_tokens: int
     ) -> JsonReply:
-        if "explanation" in schema["properties"]:  # nothing to add to the code-written reply
-            return JsonReply({"explanation": "", "citations": []})
         return JsonReply(extract(user))
 
     def choose_tools(
