@@ -70,3 +70,27 @@ test.describe("on a phone", () => {
     });
   }
 });
+
+test("the search box keeps a key typed as the address updates", async ({ page }) => {
+  await page.addInitScript(() => {
+    const replace = history.replaceState.bind(history);
+    history.replaceState = (...args) => {
+      replace(...args);
+      if (!String(args[2]).includes("q=Char")) return;
+      history.replaceState = replace;
+      // The next key arrives after the search was sent and before the new address is drawn.
+      queueMicrotask(() => {
+        const box = document.querySelector("#search");
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+          box,
+          "Charg",
+        );
+        box?.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+  });
+  await page.goto("/tickets");
+  await page.getByLabel("Search").fill("Char");
+  await expect(page).toHaveURL(/q=Charg/);
+  await expect(page.getByLabel("Search")).toHaveValue("Charg");
+});

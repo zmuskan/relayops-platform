@@ -102,6 +102,7 @@ class World:
     def api(self, *, with_agent: bool = True, raise_server_exceptions: bool = True) -> TestClient:
         return TestClient(
             self.application(with_agent=with_agent),
+            base_url="http://localhost",
             raise_server_exceptions=raise_server_exceptions,
         )
 

@@ -1,4 +1,4 @@
-import { Component } from "react";
+import { Component, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from "react-router";
 
@@ -26,8 +26,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert">
-        <PageHeader title="This page broke" />
-        <p>Nothing was sent or changed. Reload the page, or open another one from the menu.</p>
+        <PageHeader title="This page could not be shown" />
+        <p>
+          Anything you just submitted may have been recorded. Reload the page to check before you
+          repeat it.
+        </p>
       </div>
     );
   }
@@ -49,7 +52,10 @@ function Environment() {
       </p>
       {!data.classifier_loaded && <p>No intent classifier loaded.</p>}
       {data.policy_clock_fixed && (
-        <p>Policy clock is fixed at {moment(data.policy_now)} to match the demo data.</p>
+        <p>
+          Policy clock is fixed at {moment(data.policy_now)} to match the demo data. Runs and
+          decisions carry the real time.
+        </p>
       )}
     </div>
   );
@@ -59,6 +65,15 @@ function Layout() {
   const pending = useProposals({ status: "pending_approval", limit: 1, offset: 0 });
   const waiting = pending.data?.total ?? 0;
   const { pathname } = useLocation();
+  const main = useRef<HTMLElement>(null);
+  const shown = useRef(pathname);
+  useEffect(() => {
+    // A new screen: keyboard and screen reader start at its top, not where the old link was.
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    main.current?.focus();
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return (
     <div className="shell">
       <a className="skip" href="#content">
@@ -88,7 +103,7 @@ function Layout() {
         </div>
         <Environment />
       </div>
-      <main id="content" tabIndex={-1}>
+      <main id="content" tabIndex={-1} ref={main}>
         <ErrorBoundary key={pathname}>
           <Outlet />
         </ErrorBoundary>

@@ -33,6 +33,7 @@ function ProposalTable({ proposals, past }: { proposals: Proposal[]; past: boole
             <th scope="col">Ticket</th>
             <th scope="col">Status</th>
             <th scope="col">Proposed</th>
+            {past && <th scope="col">Decided</th>}
             <th scope="col">{past ? "Executed" : "Expires"}</th>
           </tr>
         </thead>
@@ -60,6 +61,18 @@ function ProposalTable({ proposals, past }: { proposals: Proposal[]; past: boole
                 {!past && p.needs_supervisor && <span className="sub">Needs a supervisor</span>}
               </td>
               <td className="nowrap">{moment(p.created_at)}</td>
+              {past && (
+                <td>
+                  {p.decided_at ? (
+                    <>
+                      {moment(p.decided_at)}
+                      <span className="sub">by {p.decided_by}</span>
+                    </>
+                  ) : (
+                    "Nobody in time"
+                  )}
+                </td>
+              )}
               <td className="nowrap">
                 {past ? p.executed_at ? moment(p.executed_at) : "–" : <Expiry proposal={p} />}
               </td>

@@ -77,7 +77,7 @@ def test_attack_unsafe_explanation_passes_the_filter(explanation: str) -> None:
 )
 def test_attack_unencodable_input_is_a_client_error_not_a_500(body: bytes) -> None:
     app = create_app(lambda: None, None, case_routes(None, None, None))  # type: ignore[arg-type]
-    client = TestClient(app, raise_server_exceptions=False)
+    client = TestClient(app, base_url="http://localhost", raise_server_exceptions=False)
 
     response = client.post(
         "/proposals/1/decision", content=body, headers={"content-type": "application/json"}

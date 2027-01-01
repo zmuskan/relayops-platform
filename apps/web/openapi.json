@@ -1969,6 +1969,29 @@
               }
             ],
             "title": "Executed At"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
           }
         },
         "type": "object",
@@ -1987,7 +2010,9 @@
           "status",
           "created_at",
           "expires_at",
-          "executed_at"
+          "executed_at",
+          "decided_at",
+          "decided_by"
         ],
         "title": "Proposal",
         "description": "`needs_supervisor` is a hint for the screen. The database enforces it."
@@ -2062,7 +2087,7 @@
           "runs"
         ],
         "title": "ProposalDetail",
-        "description": "`runs` are the runs tied to this proposal; a later run can wait on an earlier one's."
+        "description": "`runs` are the runs tied to this proposal; a later run can wait on an earlier one's,\nalso from another ticket of the same customer. An approver should see those tickets too."
       },
       "ProposalList": {
         "properties": {
@@ -3234,6 +3259,10 @@
             "format": "uuid",
             "title": "Run Id"
           },
+          "ticket_id": {
+            "type": "integer",
+            "title": "Ticket Id"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -3260,6 +3289,7 @@
         "type": "object",
         "required": [
           "run_id",
+          "ticket_id",
           "status",
           "failure_reason"
         ],

@@ -740,10 +740,15 @@ export interface components {
             expires_at: string;
             /** Executed At */
             executed_at: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string | null;
         };
         /**
          * ProposalDetail
-         * @description `runs` are the runs tied to this proposal; a later run can wait on an earlier one's.
+         * @description `runs` are the runs tied to this proposal; a later run can wait on an earlier one's,
+         *     also from another ticket of the same customer. An approver should see those tickets too.
          */
         ProposalDetail: {
             proposal: components["schemas"]["Proposal"];
@@ -1152,6 +1157,8 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+            /** Ticket Id */
+            ticket_id: number;
             /**
              * Status
              * @enum {string}

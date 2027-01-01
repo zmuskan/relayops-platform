@@ -1,7 +1,9 @@
 import {
   keepPreviousData,
   QueryClient,
+  queryOptions,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -9,7 +11,7 @@ import {
 import { client, unwrap } from "./client";
 import { ApiError } from "./errors";
 import type { paths } from "./schema";
-import type { RunStatus } from "./types";
+import type { RunStatus, TicketDetail } from "./types";
 
 export type TicketQuery = NonNullable<paths["/tickets"]["get"]["parameters"]["query"]>;
 export type RunQuery = NonNullable<paths["/runs"]["get"]["parameters"]["query"]>;
@@ -19,18 +21,25 @@ const WORKING_MS = 1_500;
 const DECIDED_MS = 3_000;
 const WAITING_MS = 10_000;
 const QUEUE_MS = 15_000;
+const RECOVER_MS = 5_000;
 
-/** Reads are tried once more unless the server refused them. Writes are never repeated. */
+/**
+ * Reads are tried once more unless the server refused them. Writes are never repeated.
+ *
+ * `networkMode`: by default a write made while the browser is offline waits and is sent when the
+ * network returns. An approval must be sent now or fail now, never hours later.
+ */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        networkMode: "always",
         retry: (failures, error) =>
           failures < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
         retryDelay: 800,
         staleTime: 2_000,
       },
-      mutations: { retry: false },
+      mutations: { networkMode: "always", retry: false },
     },
   });
 }
@@ -41,11 +50,16 @@ export function pollEvery(status: RunStatus | undefined): number | false {
   return status === "awaiting_approval" ? WAITING_MS : false;
 }
 
+/** Every screen needs these two, so they come back by themselves after an outage. */
+const untilLoaded = (query: { state: { data: unknown; error: unknown } }): number | false =>
+  query.state.data === undefined && query.state.error !== null ? RECOVER_MS : false;
+
 export function useSystem() {
   return useQuery({
     queryKey: ["system"],
     queryFn: ({ signal }) => unwrap(client.GET("/system", { signal })),
     staleTime: 60_000,
+    refetchInterval: untilLoaded,
   });
 }
 
@@ -54,6 +68,7 @@ export function useStaff() {
     queryKey: ["staff"],
     queryFn: ({ signal }) => unwrap(client.GET("/staff", { signal })),
     staleTime: Infinity,
+    refetchInterval: untilLoaded,
   });
 }
 
@@ -65,14 +80,18 @@ export function useTickets(query: TicketQuery) {
   });
 }
 
-export function useTicket(id: number) {
-  return useQuery({
+const ticketOptions = (id: number) =>
+  queryOptions({
     queryKey: ["ticket", id],
     queryFn: ({ signal }) =>
       unwrap(client.GET("/tickets/{ticket_id}", { params: { path: { ticket_id: id } }, signal })),
     refetchInterval: (query) => pollEvery(query.state.data?.runs[0]?.status),
   });
-}
+
+export const useTicket = (id: number) => useQuery(ticketOptions(id));
+
+/** Several tickets in the order of their ids in `ids`. */
+export const useTicketsById = (ids: number[]) => useQueries({ queries: ids.map(ticketOptions) });
 
 /** `version` changes when a run may have changed the customer's records. */
 export function useCustomer(ticketId: number, version: string) {
@@ -185,12 +204,27 @@ function useRefreshAll() {
 }
 
 export function useStartRun(ticketId: number) {
+  const queries = useQueryClient();
   const refresh = useRefreshAll();
   return useMutation({
     mutationFn: () =>
       unwrap(
         client.POST("/tickets/{ticket_id}/runs", { params: { path: { ticket_id: ticketId } } }),
       ),
+    // Shown at once: if the server is lost now, the page must not claim that nothing was started.
+    onSuccess: ({ run_id, status }) => {
+      const run = {
+        run_id,
+        status,
+        started_at: new Date().toISOString(),
+        finished_at: null,
+        failure_reason: null,
+      };
+      queries.setQueryData<TicketDetail>(
+        ["ticket", ticketId],
+        (known) => known && { ...known, runs: [run, ...known.runs] },
+      );
+    },
     onSettled: refresh,
   });
 }
@@ -237,3 +271,5 @@ export function useDecide(proposalId: number) {
     onSettled: refresh,
   });
 }
+
+export type Decide = ReturnType<typeof useDecide>;

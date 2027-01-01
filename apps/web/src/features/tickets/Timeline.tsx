@@ -21,7 +21,7 @@ const TITLE: Record<string, string> = {
   validate: "Applied the rules",
   escalate: "Escalated to a person",
   propose: "Proposed an action",
-  wait_for_approval: "Continued after the decision",
+  wait_for_approval: "Continued after the wait",
   execute: "Asked the database to execute",
   ask_customer: "Asked the customer",
   respond: "Wrote the reply",

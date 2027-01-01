@@ -1,10 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import type { ProposalDetail } from "../../api/types";
-import { proposal, proposalDetail, runDetail, ticketDetail } from "../../test/data";
+import {
+  OTHER_RUN,
+  proposal,
+  proposalDetail,
+  RUN,
+  runDetail,
+  system,
+  ticketDetail,
+  ticketSummary,
+} from "../../test/data";
 import { open } from "../../test/render";
 import { API, serve, server } from "../../test/server";
 
@@ -193,4 +202,120 @@ it("offers to continue a run only when its proposal is decided", async () => {
   open("/approvals/5");
   expect(await screen.findByText(/Rejected by Anita Rao/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Retry the run" })).toBeEnabled();
+});
+
+it("never sends a decision later that was made without a network", async () => {
+  decisionAnswers(() => HttpResponse.error());
+  const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const user = open("/approvals/5");
+  await actAs(user, "Vikram Shah (agent)");
+  await user.click(await confirmation());
+  window.dispatchEvent(new Event("offline"));
+  await user.click(await approveButton());
+  expect(await screen.findByText(/You can decide again/)).toBeVisible();
+  expect(sent).toHaveLength(1);
+  onLine.mockReturnValue(true);
+  window.dispatchEvent(new Event("online"));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(sent).toHaveLength(1);
+});
+
+it("shows every ticket that waits on the proposal, with its escalations", async () => {
+  const escalation = (reason: "suspected_fraud" | "repeat_contact") => ({
+    run_id: OTHER_RUN,
+    reason,
+    created_at: "2027-01-01T10:00:00Z",
+  });
+  server.use(
+    http.get(`${API}/tickets/7`, () =>
+      HttpResponse.json(ticketDetail({ escalations: [escalation("suspected_fraud")] })),
+    ),
+    http.get(`${API}/tickets/8`, () =>
+      HttpResponse.json(
+        ticketDetail({
+          ticket: ticketSummary({ id: 8, ticket_code: "TKT-9001-4" }),
+          messages: [
+            { id: 2, sender: "customer", body: "Asking again.", sent_at: "2026-11-20T04:00:00Z" },
+          ],
+          escalations: [escalation("repeat_contact")],
+        }),
+      ),
+    ),
+  );
+  const waiting = { status: "awaiting_approval" as const, failure_reason: null };
+  serve({
+    proposal: proposalDetail({
+      runs: [
+        { ...waiting, run_id: RUN, ticket_id: 7 },
+        { ...waiting, run_id: OTHER_RUN, ticket_id: 8 },
+      ],
+    }),
+  });
+  open("/approvals/5");
+  const second = await screen.findByRole("region", {
+    name: "What the customer wrote in TKT-9001-4",
+  });
+  expect(within(second).getByText("Asking again.")).toBeVisible();
+  expect(within(second).getByText("Customer has contacted us before about this")).toBeVisible();
+  expect(screen.getByText("Suspected loss, theft or fraud")).toBeVisible();
+});
+
+it("says that an approved action was held back once its run has ended", async () => {
+  serve({
+    proposal: proposalDetail({
+      proposal: proposal({ status: "approved" }),
+      decision: {
+        staff_id: 1,
+        decision: "approve",
+        note: null,
+        decided_at: "2027-01-01T10:05:00Z",
+      },
+      runs: [{ run_id: RUN, ticket_id: 7, status: "escalated", failure_reason: null }],
+    }),
+  });
+  open("/approvals/5");
+  expect(await screen.findByText(/Held back: the run ended without executing it/)).toBeVisible();
+  expect(screen.queryByText("Not executed yet")).not.toBeInTheDocument();
+});
+
+it("tells the slower of two people that their own decision was not recorded", async () => {
+  decisionAnswers(() => {
+    serve({
+      proposal: proposalDetail({
+        proposal: proposal({ status: "rejected" }),
+        decision: {
+          staff_id: 1,
+          decision: "reject",
+          note: null,
+          decided_at: "2027-01-01T10:05:00Z",
+        },
+      }),
+    });
+    return HttpResponse.json({ detail: "not_pending" }, { status: 409 });
+  });
+  const user = open("/approvals/5");
+  await actAs(user, "Vikram Shah (agent)");
+  await user.click(await confirmation());
+  await user.click(await approveButton());
+  expect(await screen.findByText(/Rejected by Anita Rao/)).toBeVisible();
+  expect(screen.getByRole("alert")).toHaveTextContent(/Your own decision was not recorded/);
+});
+
+it("does not offer a decision the server could not record", async () => {
+  server.use(
+    http.get(`${API}/system`, () =>
+      HttpResponse.json({ ...system, agent_model_id: null, offline_stand_in: false }),
+    ),
+  );
+  const user = open("/approvals/5");
+  expect(await screen.findByText(/no decision can be recorded/)).toBeVisible();
+  await user.click(await confirmation());
+  expect(await approveButton()).toBeDisabled();
+});
+
+it("moves the focus to the safe button when it asks about a rejection", async () => {
+  const user = open("/approvals/5");
+  await actAs(user, "Vikram Shah (agent)");
+  await user.click(await rejectButton());
+  expect(screen.getByRole("button", { name: "Go back" })).toHaveFocus();
 });

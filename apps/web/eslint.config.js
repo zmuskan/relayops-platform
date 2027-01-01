@@ -25,5 +25,10 @@ export default tseslint.config(
       ],
     },
   },
-  { files: ["eslint.config.js"], ...tseslint.configs.disableTypeChecked },
+  {
+    files: ["**/*.{js,mjs}"],
+    extends: [tseslint.configs.disableTypeChecked],
+    // Node scripts, and the browser code they send to a page.
+    languageOptions: { globals: { console: false, process: false, URL: false } },
+  },
 );

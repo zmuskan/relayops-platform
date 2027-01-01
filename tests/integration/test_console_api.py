@@ -1,11 +1,13 @@
 """The endpoints behind the console: queue, customer, assignment, proposals, policies."""
 
-from datetime import timedelta
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, select
+from sqlalchemy import Engine, insert, select
+from sqlalchemy.exc import DBAPIError
 
 from relayops.agent.offline_model import OFFLINE_MODEL_ID
 from relayops.data.fixtures import FIXTURE_NOW
@@ -38,7 +40,7 @@ def test_system_says_which_clock_and_model_are_in_use(client: TestClient) -> Non
     body = client.get("/system").json()
 
     assert body["policy_clock_fixed"] is True
-    assert body["policy_now"].startswith(FIXTURE_NOW.isoformat()[:16]) or body["policy_now"]
+    assert datetime.fromisoformat(body["policy_now"]) == FIXTURE_NOW
     assert (body["agent_model_id"], body["offline_stand_in"]) == (OFFLINE_MODEL_ID, True)
 
 
@@ -284,6 +286,8 @@ def test_assigning_and_releasing_a_ticket_is_audited(world: World, client: TestC
         (None, {"staff_id": 1}, 422),
         (None, {"changed_by": 1}, 422),
         (None, {"staff_id": 0, "changed_by": 1}, 422),
+        (None, {"staff_id": True, "changed_by": 1}, 422),
+        (None, {"staff_id": 1, "changed_by": "1"}, 422),
     ],
 )
 def test_bad_assignments_change_nothing(
@@ -295,6 +299,22 @@ def test_bad_assignments_change_nothing(
     assert response.status_code == status
     assert world.ticket(case.ticket_id).assigned_staff_id is None
     assert assignments(world, case.ticket_id) == []
+
+
+@pytest.mark.parametrize("role", ["relay_tools", "relay_approver"])
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"actor": "console", "event_type": "note"},
+        {"actor": "mcp_server", "event_type": "ticket.assigned"},
+    ],
+)
+def test_only_the_api_can_write_assignment_events(
+    role_engine: Callable[[str], Engine], role: str, event: dict[str, str]
+) -> None:
+    with role_engine(role).connect() as conn, pytest.raises(DBAPIError) as error:
+        conn.execute(insert(audit_events).values(**event))
+    assert getattr(error.value.orig, "sqlstate", None) == "42501"
 
 
 # --- proposals ------------------------------------------------------------------------------
@@ -314,7 +334,12 @@ def test_proposal_detail_before_and_after_the_decision(world: World, client: Tes
     assert before["transaction"]["masked_account_number"].startswith("****")
     assert (before["card"], before["decision"], before["execution_result"]) == (None, None, None)
     assert before["runs"] == [
-        {"run_id": str(run_id), "status": "awaiting_approval", "failure_reason": None}
+        {
+            "run_id": str(run_id),
+            "ticket_id": case.ticket_id,
+            "status": "awaiting_approval",
+            "failure_reason": None,
+        }
     ]
 
     member = world.bank.staff_id()
@@ -326,9 +351,26 @@ def test_proposal_detail_before_and_after_the_decision(world: World, client: Tes
     assert after["transaction"]["reversed_by_transaction_id"] is not None
     assert after["runs"][0]["status"] == "completed"
     decided = client.get("/proposals", params={"status": "decided", "limit": 200}).json()
-    assert proposal_id in [p["id"] for p in decided["proposals"]]
+    [listed] = [p for p in decided["proposals"] if p["id"] == proposal_id]
+    assert listed["decided_by"] == world.bank.row(staff, member).full_name
+    assert listed["decided_at"] == after["decision"]["decided_at"]
     assert "pending_approval" not in {p["status"] for p in decided["proposals"]}
     assert decided["total"] >= 1
+
+
+def test_every_ticket_waiting_on_a_proposal_is_named(world: World, client: TestClient) -> None:
+    case = world.bank.scenario(SCENARIOS["example_failed_with_debit"])
+    second = world.bank.ticket(
+        case.customer_id, "My transfer of 8,500 rupees on 12 November failed. Money was deducted."
+    )
+    first_run = world.run(case.ticket_id, "failed_transfer")
+    second_run = world.run(second, "failed_transfer")
+    proposal_id = world.row(first_run).awaiting_proposal_id
+    assert world.row(second_run).awaiting_proposal_id == proposal_id
+
+    runs = client.get(f"/proposals/{proposal_id}").json()["runs"]
+
+    assert [r["ticket_id"] for r in runs] == [case.ticket_id, second]
 
 
 def test_a_card_proposal_shows_the_card(world: World, client: TestClient) -> None:

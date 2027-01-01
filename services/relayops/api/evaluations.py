@@ -1,4 +1,4 @@
-"""Saved evaluation reports, as recorded. Nothing is calculated here.
+"""Saved evaluation reports, as recorded. Only the ticket counts are added up here.
 
 Phase 8 adds runs stored in `evaluation_runs`. Until then the results that exist are the
 JSON reports of earlier phases, listed by hand so that each carries its caveats.

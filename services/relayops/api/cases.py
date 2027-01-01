@@ -114,7 +114,7 @@ class RunDetail(BaseModel):
 class DecisionRequest(BaseModel):
     """`staff_id` comes from the demo staff picker. It is not an authenticated identity."""
 
-    staff_id: Annotated[int, Field(ge=1, le=MAX_BIGINT)]
+    staff_id: Annotated[int, Field(strict=True, ge=1, le=MAX_BIGINT)]
     decision: Decision
     # A NUL cannot be stored in Postgres text.
     note: Annotated[str, StringConstraints(max_length=1000, pattern=r"^[^\x00]*$")] | None = None

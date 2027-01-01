@@ -36,6 +36,8 @@ class Proposal(BaseModel):
     created_at: AwareDatetime
     expires_at: AwareDatetime
     executed_at: AwareDatetime | None
+    decided_at: AwareDatetime | None
+    decided_by: str | None
 
 
 class ProposalList(BaseModel):
@@ -67,12 +69,14 @@ class RecordedDecision(BaseModel):
 
 class WaitingRun(BaseModel):
     run_id: UUID
+    ticket_id: int
     status: RunStatus
     failure_reason: str | None
 
 
 class ProposalDetail(BaseModel):
-    """`runs` are the runs tied to this proposal; a later run can wait on an earlier one's."""
+    """`runs` are the runs tied to this proposal; a later run can wait on an earlier one's,
+    also from another ticket of the same customer. An approver should see those tickets too."""
 
     proposal: Proposal
     kyc_status: str
@@ -129,7 +133,12 @@ def proposal_routes(app: Engine) -> APIRouter:
             else None,
             execution_result=row.execution_result,
             runs=[
-                WaitingRun(run_id=r.id, status=r.status, failure_reason=r.failure_reason)
+                WaitingRun(
+                    run_id=r.id,
+                    ticket_id=r.ticket_id,
+                    status=r.status,
+                    failure_reason=r.failure_reason,
+                )
                 for r in waiting
             ],
         )

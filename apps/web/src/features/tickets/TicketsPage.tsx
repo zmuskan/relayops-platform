@@ -49,14 +49,18 @@ function Search() {
   const applied = params.get("q") ?? "";
   const [typed, setTyped] = useState(applied);
   const [seen, setSeen] = useState(applied);
+  const [sent, setSent] = useState(applied);
   if (seen !== applied) {
-    // The address changed from outside (Back, or "Clear filters"): show that instead.
     setSeen(applied);
-    if (typed.trim() !== applied) setTyped(applied);
+    // The address changed from outside (Back, or "Clear filters"): show that instead. If it is
+    // what this box sent, more may have been typed since.
+    if (applied !== sent) setTyped(applied);
+    setSent(applied);
   }
   useEffect(() => {
     if (typed.trim() === applied) return;
     const timer = setTimeout(() => {
+      setSent(typed.trim());
       setParams((current) => withParam(current, "q", typed.trim()), { replace: true });
     }, SEARCH_DELAY_MS);
     return () => {
@@ -215,7 +219,11 @@ export function TicketsPage() {
             </p>
             {rows.length === 0 ? (
               <Empty>
-                {filtered ? "No ticket matches these filters." : "There are no tickets here."}
+                {total > 0
+                  ? "This page is past the last ticket."
+                  : filtered
+                    ? "No ticket matches these filters."
+                    : "There are no tickets here."}
               </Empty>
             ) : (
               <TicketTable tickets={rows} />

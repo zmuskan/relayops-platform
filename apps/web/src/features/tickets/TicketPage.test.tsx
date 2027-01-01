@@ -163,3 +163,20 @@ it("warns about an old answer instead of hiding it", async () => {
   expect(screen.getByText("I sent 8,500.")).toBeVisible();
   expect(screen.getByText(/The agent is switched off/)).toBeVisible();
 });
+
+it("still says that a run was started if the server is lost right after", async () => {
+  serve({ ticket: ticketDetail() });
+  server.use(
+    http.post(`${API}/tickets/7/runs`, () => {
+      server.use(
+        http.get(`${API}/tickets/7`, () => HttpResponse.error()),
+        http.get(`${API}/runs/:id`, () => HttpResponse.error()),
+      );
+      return HttpResponse.json({ run_id: RUN, status: "running" }, { status: 202 });
+    }),
+  );
+  const user = open("/tickets/7");
+  await user.click(await screen.findByRole("button", { name: "Start investigation" }));
+  expect(await screen.findByText("A run is already in progress.")).toBeVisible();
+  expect(screen.queryByText(/Nobody has investigated this ticket/)).not.toBeInTheDocument();
+});

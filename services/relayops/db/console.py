@@ -28,6 +28,7 @@ from relayops.db.tables import (
     accounts,
     action_proposals,
     agent_runs,
+    approvals,
     audit_events,
     cards,
     customers,
@@ -288,9 +289,13 @@ def proposals() -> Select[Any]:
             customers.c.customer_code,
             customers.c.full_name.label("customer_name"),
             customers.c.kyc_status,
+            approvals.c.decided_at,
+            staff.c.full_name.label("decided_by"),
         )
         .join(tickets, tickets.c.id == action_proposals.c.ticket_id)
         .join(customers, customers.c.id == tickets.c.customer_id)
+        .outerjoin(approvals, approvals.c.proposal_id == action_proposals.c.id)
+        .outerjoin(staff, staff.c.id == approvals.c.staff_id)
     )
 
 

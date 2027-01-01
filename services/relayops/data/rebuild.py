@@ -43,6 +43,7 @@ def rebuild(settings: Settings, target: str) -> tuple[dict[str, int], float, str
     try:
         with lock:
             ensure_roles(owner_url, passwords_from(settings))
+            migrate.discard_escalations(engine)
             migrate.downgrade(target, DEV_DOWNGRADE_TARGET if target == "dev" else "base")
             migrate.upgrade(target)
             started = time.monotonic()

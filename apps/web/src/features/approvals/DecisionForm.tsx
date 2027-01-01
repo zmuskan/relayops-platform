@@ -1,13 +1,16 @@
 import { useRef, useState } from "react";
 
 import { ApiError, describeError } from "../../api/errors";
-import { useDecide } from "../../api/queries";
-import type { DecisionInput } from "../../api/queries";
+import { useSystem } from "../../api/queries";
+import type { Decide, DecisionInput } from "../../api/queries";
 import type { Proposal } from "../../api/types";
 import { timeLeft } from "../../lib/format";
 import { actionText } from "../../lib/labels";
 import { useNow } from "../../lib/useNow";
 import { StaffPicker, useIdentity } from "../staff/identity";
+
+/** The button that was pressed has gone: start on the safe one of its replacements. */
+const focusOnArrival = (button: HTMLButtonElement | null) => button?.focus();
 
 /** After an unclear answer the form stays shut until the record was read again. */
 type Check = "none" | "reading" | "failed" | "done";
@@ -17,19 +20,22 @@ type Check = "none" | "reading" | "failed" | "done";
  * database decide again, and accept one decision for each proposal.
  *
  * `evidenceShown`: nobody can confirm having read messages that did not load.
+ * `decide` lives in the page: if someone else was faster, this form is gone before its answer.
  * `reload` resolves to whether the proposal could be read again.
  */
 export function DecisionForm({
   proposal,
   evidenceShown,
+  decide,
   reload,
 }: {
   proposal: Proposal;
   evidenceShown: boolean;
+  decide: Decide;
   reload: () => Promise<boolean>;
 }) {
   const { current } = useIdentity();
-  const decide = useDecide(proposal.id);
+  const system = useSystem();
   const sending = useRef(false); // closes the gap before React has disabled the buttons
   const [read, setRead] = useState(false);
   const [note, setNote] = useState("");
@@ -37,7 +43,10 @@ export function DecisionForm({
   const [check, setCheck] = useState<Check>("none");
   const overdue = timeLeft(proposal.expires_at, useNow()) === null;
   const supervisorMissing = proposal.needs_supervisor && current?.role !== "supervisor";
-  const locked = decide.isPending || decide.isSuccess || check === "reading" || check === "failed";
+  // Without the agent the server records nothing, because no run could act on the decision.
+  const off = system.data !== undefined && system.data.agent_model_id === null;
+  const locked =
+    off || decide.isPending || decide.isSuccess || check === "reading" || check === "failed";
 
   const readAgain = async () => {
     setCheck("reading");
@@ -117,6 +126,7 @@ export function DecisionForm({
               </button>
               <button
                 type="button"
+                ref={focusOnArrival}
                 onClick={() => {
                   setRejecting(false);
                 }}
@@ -148,6 +158,7 @@ export function DecisionForm({
         )}
       </fieldset>
       <div role="status">
+        {off && <p>The agent is switched off on this server, so no decision can be recorded.</p>}
         {decide.isPending && <p>Recording the decision…</p>}
         {decide.isSuccess && <p>The decision is recorded.</p>}
         {!evidenceShown && <p>Approving needs the messages and the finding on this page.</p>}

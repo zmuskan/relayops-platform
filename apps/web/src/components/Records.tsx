@@ -1,8 +1,14 @@
 import type { ReactNode } from "react";
 
-import type { CustomerContext, Message, ProposalDetail, TransactionRecord } from "../api/types";
+import type {
+  CustomerContext,
+  Message,
+  ProposalDetail,
+  TicketDetail,
+  TransactionRecord,
+} from "../api/types";
 import { moment, money } from "../lib/format";
-import { words } from "../lib/labels";
+import { escalationText, words } from "../lib/labels";
 import { Empty, Facts } from "./ui";
 
 const SENDER: Record<Message["sender"], string> = {
@@ -25,6 +31,19 @@ export function Conversation({ messages }: { messages: Message[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+export function Escalations({ escalations }: { escalations: TicketDetail["escalations"] }) {
+  return (
+    <ul className="plain rows">
+      {escalations.map((e) => (
+        <li key={`${e.run_id}-${e.reason}`}>
+          {escalationText(e.reason)}
+          <span className="muted small">{moment(e.created_at)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

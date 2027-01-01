@@ -1,6 +1,6 @@
 # Data model (ERD)
 
-Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); Phase 2 added the operational and knowledge tables, Phase 5 the runs, proposals, approvals and escalations (migrations 0006–0007), Phase 6 the checkpoint tables (0008). `evaluation_runs` is not built yet.
+Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); Phase 2 added the operational and knowledge tables, Phase 5 the runs, proposals, approvals and escalations (migrations 0006–0007), Phase 6 the checkpoint tables (0008), Phase 7 `tickets.assigned_staff_id` (0009). `evaluation_runs` is not built yet.
 
 Conventions:
 - Primary keys: `bigint GENERATED ALWAYS AS IDENTITY` unless an external code is the natural key (noted). Identity columns are GENERATED ALWAYS; fixtures load explicit ids via COPY (verified on PG18).
@@ -29,6 +29,7 @@ erDiagram
     action_proposals }o--|| transactions : targets
     action_proposals ||--o| approvals : "decided by"
     staff     ||--o{ approvals : decides
+    staff     |o--o{ tickets : "looks after"
     knowledge_documents ||--o{ knowledge_chunks : "split into"
     agent_runs ||--o{ audit_events : "logs (logical, no FK)"
     tickets   }o--o| transactions : "is about"
@@ -50,7 +51,7 @@ erDiagram
 - Indexes: `(account_id, created_at)`, `(status)`, `(merchant, amount_paise, created_at)`.
 - Transitions: `initiated → pending → completed`; `initiated → pending → failed`; `failed → reversed` only when a reversal row exists (done by `execute_approved_action`, which updates the original's `status` and `updated_at`).
 
-**tickets** — `id` PK · `ticket_code text UNIQUE NOT NULL` · `customer_id → customers NOT NULL` · `subject text NOT NULL` · `status text NOT NULL CHECK IN ('open','investigating','awaiting_approval','awaiting_customer','escalated','resolved')` · `intent_id → intents NULL` · `intent_confidence real NULL CHECK (0..1)` · `transaction_id → transactions NULL` (set by code after `investigate`; used to count prior contacts and find the first contact) · `opened_at timestamptz NOT NULL` · `first_response_due_at timestamptz NULL` · `resolution_due_at timestamptz NULL`.
+**tickets** — `id` PK · `ticket_code text UNIQUE NOT NULL` · `customer_id → customers NOT NULL` · `subject text NOT NULL` · `status text NOT NULL CHECK IN ('open','investigating','awaiting_approval','awaiting_customer','escalated','resolved')` · `intent_id → intents NULL` · `intent_confidence real NULL CHECK (0..1)` · `transaction_id → transactions NULL` (set by code after `investigate`; used to count prior contacts and find the first contact) · `opened_at timestamptz NOT NULL` · `first_response_due_at timestamptz NULL` · `resolution_due_at timestamptz NULL` · `assigned_staff_id → staff NULL` (migration 0009; information for people, read by no rule or gate).
 
 **ticket_messages** — `id` PK · `ticket_id → tickets NOT NULL` · `sender text NOT NULL CHECK IN ('customer','agent','staff')` · `body text NOT NULL` · `sent_at timestamptz NOT NULL`. Index `(ticket_id, sent_at)`.
 

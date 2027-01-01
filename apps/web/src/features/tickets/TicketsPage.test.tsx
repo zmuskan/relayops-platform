@@ -73,3 +73,9 @@ it("reports a failure and can try again", async () => {
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("link", { name: "Money deducted" })).toBeVisible();
 });
+
+it("tells a page past the end from an empty queue", async () => {
+  queue([], 30);
+  open("/tickets?offset=500");
+  expect(await screen.findByText("This page is past the last ticket.")).toBeVisible();
+});

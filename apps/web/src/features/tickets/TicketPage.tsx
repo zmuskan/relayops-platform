@@ -4,10 +4,10 @@ import { describeError } from "../../api/errors";
 import { useRun, useStartRun, useSystem, useTicket } from "../../api/queries";
 import type { RunDetail, TicketDetail } from "../../api/types";
 import { PolicyList } from "../../components/Policy";
-import { Conversation } from "../../components/Records";
+import { Conversation, Escalations } from "../../components/Records";
 import { Badge, Empty, Loaded, PageHeader, Panel } from "../../components/ui";
 import { count, dollars, moment } from "../../lib/format";
-import { escalationText, RUN_STATUS, TICKET_STATUS } from "../../lib/labels";
+import { RUN_STATUS, TICKET_STATUS } from "../../lib/labels";
 import { stepsOf } from "../../lib/timeline";
 import { NotFoundPage } from "../NotFoundPage";
 import { Finding } from "./Finding";
@@ -157,8 +157,9 @@ function Workspace({ detail }: { detail: TicketDetail }) {
           {runId === undefined ? (
             <Panel title="Investigation">
               <Empty>
-                Nobody has investigated this ticket yet. Starting an investigation reads records
-                only; anything that changes money or a card needs an approval.
+                Nobody has investigated this ticket yet. An investigation can reply to the customer,
+                escalate, update this ticket and propose an action. Money and cards change only
+                after a person approves.
               </Empty>
             </Panel>
           ) : (
@@ -174,14 +175,7 @@ function Workspace({ detail }: { detail: TicketDetail }) {
           <TicketFacts ticket={ticket} />
           {detail.escalations.length > 0 && (
             <Panel title="Escalations">
-              <ul className="plain rows">
-                {detail.escalations.map((e) => (
-                  <li key={`${e.run_id}-${e.reason}`}>
-                    {escalationText(e.reason)}
-                    <span className="muted small">{moment(e.created_at)}</span>
-                  </li>
-                ))}
-              </ul>
+              <Escalations escalations={detail.escalations} />
             </Panel>
           )}
           <CustomerPanels ticket={ticket} />

@@ -6,11 +6,11 @@ import { classificationOf, decisionOf, evidenceOf, stepsOf } from "./timeline";
 describe("stepsOf", () => {
   it("gives a step the calls recorded before it and the policies recorded after it", () => {
     const steps = stepsOf([
-      node("node.retrieve.completed"),
+      node("node.retrieve"),
       chunk("A"),
       tool({ tool: "one" }),
       tool({ tool: "two" }),
-      node("node.investigate.completed"),
+      node("node.investigate"),
     ]);
     expect(steps.map((s) => s.name)).toEqual(["retrieve", "investigate"]);
     expect(steps[0]?.chunks.map((c) => c.section)).toEqual(["A"]);
@@ -18,7 +18,7 @@ describe("stepsOf", () => {
   });
 
   it("shows calls of a step that has not ended", () => {
-    const steps = stepsOf([node("node.classify.completed"), tool()]);
+    const steps = stepsOf([node("node.classify"), tool()]);
     expect(steps.at(-1)).toMatchObject({ name: "unfinished", at: null });
     expect(steps.at(-1)?.tools).toHaveLength(1);
   });
@@ -28,6 +28,19 @@ describe("stepsOf", () => {
     expect(steps.map((s) => [s.name, s.tools.length])).toEqual([
       ["run.stopped", 0],
       ["unfinished", 1],
+    ]);
+  });
+
+  it("keeps a call in its own stage when the two clocks disagree", () => {
+    // Calls carry the server's clock, steps the database's: this one sorts a step too late.
+    const steps = stepsOf([
+      node("node.execute"),
+      tool({ stage: "execute", tool: "execute_approved_action" }),
+      node("node.respond"),
+    ]);
+    expect(steps.map((s) => [s.name, s.tools.length])).toEqual([
+      ["execute", 1],
+      ["respond", 0],
     ]);
   });
 
@@ -45,7 +58,7 @@ describe("what a run found", () => {
   });
 
   it("counts a classification without a clear flag as uncertain", () => {
-    const steps = stepsOf([node("node.classify.completed", { intent: "card_arrival" })]);
+    const steps = stepsOf([node("node.classify", { intent: "card_arrival" })]);
     expect(classificationOf(steps)?.uncertain).toBe(true);
   });
 
@@ -55,7 +68,7 @@ describe("what a run found", () => {
 
   it("drops a policy reference it cannot read", () => {
     const steps = stepsOf([
-      node("node.validate.completed", { policy_basis: [{ source_id: "POL-X" }, null] }),
+      node("node.validate", { policy_basis: [{ source_id: "POL-X" }, null] }),
     ]);
     expect(decisionOf(steps)?.basis).toEqual([]);
   });

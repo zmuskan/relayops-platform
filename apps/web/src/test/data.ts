@@ -118,18 +118,18 @@ export const chunk = (section: string): TimelineEvent => ({
 
 export const timeline: TimelineEvent[] = [
   node("run.started", { model: "offline-rules" }),
-  node("node.understand.completed", { fields: { amount_paise: 850_000 }, duration_ms: 4 }),
-  node("node.classify.completed", {
+  node("node.understand", { fields: { amount_paise: 850_000 }, duration_ms: 4 }),
+  node("node.classify", {
     intent: "transaction_charged_twice",
     workflow: "duplicate_charge",
     intent_confidence: 0.349,
     uncertain: true,
   }),
-  node("node.retrieve.completed", { sufficient: true }),
+  node("node.retrieve", { sufficient: true }),
   chunk("Manual reversal proposal"),
   tool(),
-  node("node.investigate.completed", { tool_calls: 1 }),
-  node("node.validate.completed", {
+  node("node.investigate", { tool_calls: 1 }),
+  node("node.validate", {
     rule: "reversal_due",
     outcome: "propose",
     action_type: "reversal",
@@ -139,7 +139,7 @@ export const timeline: TimelineEvent[] = [
       { source_id: "POL-FAILED-TRANSFER", version: 1, section: "Manual reversal proposal" },
     ],
   }),
-  node("node.propose.completed", { proposal_id: 5 }),
+  node("node.propose", { proposal_id: 5 }),
 ];
 
 export function runDetail(changes: Partial<RunDetail> = {}): RunDetail {
@@ -180,6 +180,8 @@ export function proposal(changes: Partial<Proposal> = {}): Proposal {
     created_at: AT,
     expires_at: new Date(Date.now() + 3_600_000).toISOString(),
     executed_at: null,
+    decided_at: null,
+    decided_by: null,
     ...changes,
   };
 }
@@ -192,7 +194,7 @@ export function proposalDetail(changes: Partial<ProposalDetail> = {}): ProposalD
     card: null,
     decision: null,
     execution_result: null,
-    runs: [{ run_id: RUN, status: "awaiting_approval", failure_reason: null }],
+    runs: [{ run_id: RUN, ticket_id: 7, status: "awaiting_approval", failure_reason: null }],
     ...changes,
   };
 }

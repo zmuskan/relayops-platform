@@ -1,6 +1,6 @@
 # Permissions, approvals and threat model
 
-Source of truth: design §6. Implemented up to Phase 6; `evaluation_runs` arrives with Phase 8.
+Source of truth: design §6. Implemented up to Phase 7; `evaluation_runs` arrives with Phase 8.
 
 ## Roles and who connects as what
 
@@ -24,7 +24,7 @@ S = SELECT, I = INSERT, U = UPDATE, X = EXECUTE, — = nothing.
 | customers, accounts | S | — | S | — | S |
 | cards | S | — | S | — | S, U(status, blocked_reason) (unblock) |
 | transactions | S | — | S | — | S, I (reversal/refund credits, via function), U(status, updated_at) (original `failed → reversed`) |
-| tickets | S, I, U(status, intent_id, intent_confidence, transaction_id, first_response_due_at, resolution_due_at) | — | S | — | S (execute check: ticket customer) |
+| tickets | S, I, U(status, intent_id, intent_confidence, transaction_id, first_response_due_at, resolution_due_at, assigned_staff_id) | — | S | — | S (execute check: ticket customer) |
 | ticket_messages | S, I | — | S | — | — |
 | intents | S | — | S | — | — |
 | disputes | S | — | S | — | — |
@@ -80,6 +80,8 @@ An update trigger allows changes to `status`, `executed_at` and `execution_resul
 
 A trigger on `audit_events` lets only `relay_executor` write `proposal.*` events or the actors `database` and `staff`. Other roles can add their own events but cannot forge a decision or an execution.
 
+Since migration 0009 a second trigger lets only `relay_app` write `ticket.*` events or the actor `console`, so the tool server cannot claim that a person assigned a ticket.
+
 ## No automatic re-proposal
 
 Rejected or expired proposals are never re-proposed automatically; the insert trigger enforces it. In Phase 6 `validate` also returns `escalate_only` (reason `rejected_proposal` or `expired_proposal`) if any rejected or expired proposal exists for the same target and `action_type`.
@@ -134,6 +136,9 @@ The functions read the database clock with `clock_timestamp()`, an accepted exce
 | Tool called outside its stage | Per-stage allow-list in the gateway; refusal logged | `test_allow_list.py`, `test_tool_gateway.py` |
 | Audit trail tampering | INSERT-only grants; row + TRUNCATE triggers; runtime never uses owner | Phase 1 |
 | Forged decision or execution event | Trigger: only `relay_executor` writes `proposal.*` events | `test_attack_phase5.py` |
+| Another web site acts through a visitor's browser | `Origin` must match `Host` for every change; `Host` must be a local name (DNS rebinding); no CORS header, also not from the web server | `test_cross_site.py`, `e2e/states.spec.ts`, `App.test.tsx` |
+| A decision is sent twice, or later than intended | The screen sends once and never repeats or queues a write; after an unclear answer it reads the record first; the database accepts one decision | `ApprovalPage.test.tsx`, `test_approval_gate.py` |
+| Customer, policy or tool text runs as code in the console | Rendered as text only; a lint rule forbids raw HTML | `eslint.config.js`, adversarial QA |
 | Model-generated SQL | Not possible: typed tool inputs, parameterised Core queries only | code review |
 | Secret leakage | `.env` gitignored; SecretStr; passwords via `psycopg.sql.Literal`, never argv; offline migrations disabled | Phase 1 + QA |
 | Owner disables the audit trigger | Accepted risk: only migrations run as owner | — |
@@ -152,3 +157,12 @@ The functions read the database clock with `clock_timestamp()`, an accepted exce
 - Any sign of loss or theft stops a card unblock, in the ticket, in another unresolved ticket of the customer, and again just before execution. It is a list of words, so the approver must still read the ticket. An approved unblock that was held back stays approved until it expires (24 hours after it was proposed).
 - Logs hold error types and fixed codes, not exception text, except for unexpected internal errors, whose traceback is logged.
 - There is no login. Anyone who can reach the API can read tickets and record decisions as any staff member (demo shortcut).
+
+## Support console (Phase 7)
+
+- The console has no right of its own. A decision goes through `POST /proposals/{id}/decision` to `record_decision`; nothing in the console or the API can execute an action directly.
+- Its checks (supervisor needed, expired, evidence confirmed) only help the person. The database decides again, and a browser test goes around the page to prove it.
+- The approver sees the messages and escalations of every ticket that waits on the proposal, and the bank record as it is now. Approving stays closed until they have loaded.
+- The chosen person is kept in memory only and is gone after a reload. The screens call it a demo shortcut.
+- Assigning a ticket gives no rights.
+- `LOCAL_HOSTS` in `relayops/api/app.py` lists the names the API answers to. Serving it under another name needs a login first.

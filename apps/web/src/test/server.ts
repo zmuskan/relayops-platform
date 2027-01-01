@@ -11,6 +11,7 @@ export const server = setupServer(
   http.get(`${API}/system`, () => HttpResponse.json(system)),
   http.get(`${API}/staff`, () => HttpResponse.json({ staff })),
   http.get(`${API}/proposals`, () => HttpResponse.json({ proposals: [], total: 0 })),
+  http.get(`${API}/evaluations`, () => HttpResponse.json({ evaluations: [] })),
   http.get(`${API}/tickets/:id/customer`, () => HttpResponse.json(customer)),
   http.get(`${API}/policies/:source/versions/:version`, () => HttpResponse.json(policy)),
 );

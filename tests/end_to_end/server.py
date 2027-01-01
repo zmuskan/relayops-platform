@@ -95,6 +95,7 @@ def fresh_database(settings: Settings) -> Iterator[Engine]:
     try:
         with migrate.test_database_lock(owner):
             ensure_roles(url, passwords_from(settings))
+            migrate.discard_escalations(owner)
             migrate.downgrade("test", "base")
             migrate.upgrade("test")
             load_dataset(owner, add_scenarios(build_population()))

@@ -2,7 +2,7 @@
 
 RelayOps is a portfolio and learning project for an AI operations platform used by the support team of a fictional Indian digital bank. It investigates support tickets using intent classification, policy retrieval and backend tools, with human approval required for state-changing actions. It is an operations workflow, not a chatbot.
 
-**Status:** Phases 1 to 6 of 9 are done. The web UI, agent evaluation and Docker setup are not built yet. The agent has not been run with a real language model, only with scripted ones.
+**Status:** Phases 1 to 7 of 9 are done. Agent evaluation and the Docker setup are not built yet. The agent has not been run with a real language model, only with scripted ones.
 
 | Part | State |
 |---|---|
@@ -11,9 +11,10 @@ RelayOps is a portfolio and learning project for an AI operations platform used 
 | Intent classifier, `POST /classify` | Done |
 | Policy retrieval with refusal and checked citations | Done; answers from a real model are not evaluated yet |
 | MCP server with customer-scoped tools, audit of every call | Done |
-| Human approval enforced by the database | Done; decisions are made through the API |
+| Human approval enforced by the database | Done |
 | Agent: investigate, decide by rules, propose, wait for approval, execute, reply | Done, with scripted models |
-| UI, evaluation, deployment | Phases 7 to 9, see the [backlog](docs/backlog.md) |
+| Support console: tickets, approvals, operations, saved evaluations | Done; there is no login |
+| Agent evaluation, deployment | Phases 8 and 9, see the [backlog](docs/backlog.md) |
 
 ## Results so far
 
@@ -45,7 +46,25 @@ python tasks.py demo-agent
 
 It uses an offline stand-in for the language model, so it costs nothing. [Saved run and what it shows](reports/phase6/README.md).
 
-To work through the API instead, run `python tasks.py api` and open `/docs`. `RELAYOPS_LLM_PROVIDER=offline` is the setting in `.env.example`; `openai` uses a paid model. There is no login: anyone who can reach the API can approve, so keep it on your machine.
+To work on tickets yourself, use the console below, or run `python tasks.py api` and open `/docs`. `RELAYOPS_LLM_PROVIDER=offline` is the setting in `.env.example`; `openai` uses a paid model. There is no login: anyone who can reach the API can approve, so keep it on your machine.
+
+## The support console
+
+![Approving a proposal](reports/phase7/approval-1-before.png)
+
+Staff search the ticket queue, start an investigation, follow each step with its tool calls and policy sections, and approve or reject what the agent proposes. Operations shows totals of recorded runs; Evaluations shows the saved reports. Customers and tickets are generated demo data; the numbers about runs are measured. [More pictures and the run behind them](reports/phase7/README.md).
+
+After the quick start, with [Node.js](https://nodejs.org/) 22:
+
+```text
+python tasks.py web-setup
+python tasks.py api          # first terminal
+python tasks.py web-dev      # second terminal, then open http://localhost:5173
+```
+
+You choose which staff member you are. That is a demo shortcut, not a login, so keep both servers on your machine. Starting investigations needs the trained intent model and `rag-models`.
+
+If your copy lies in a synchronised folder such as OneDrive, exclude `apps/web/node_modules` from the synchronisation.
 
 ## Prerequisites
 
@@ -101,6 +120,11 @@ Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` sk
 | `python tasks.py demo-approval` | Propose, approve and execute one reversal on the development database. Runs once per `rebuild-db`. |
 | `python tasks.py demo-agent` | Run the example ticket through the agent on the development database. Runs once per `rebuild-db`. `--report FILE` saves the output. |
 | `python tasks.py api` | Run the API with uvicorn. |
+| `python tasks.py web-setup` | Install the console's locked packages. `--browser` also downloads Chromium for the browser tests. |
+| `python tasks.py web-dev` | Run the console on port 5173, in front of the API on port 8000. |
+| `python tasks.py web-check` | Formatting, lint, types, component tests and build of the console. |
+| `python tasks.py web-e2e` | Browser tests against the real API. Rebuilds the test database. |
+| `python tasks.py web-types` | Renew the console's types after an API change. |
 
 ## Run the API
 
@@ -115,6 +139,7 @@ Use `python tasks.py api`, not bare `uv run`, which would create a `.venv` insid
 - [Design specification](docs/superpowers/specs/2026-11-22-relayops-design.md)
 - [Architecture overview](docs/architecture/overview.md)
 - [Database ERD](docs/architecture/erd.md)
+- [API contracts](docs/api/contracts.md)
 - [MCP tools](docs/architecture/mcp-tools.md)
 - [Agent state](docs/architecture/agent-state.md)
 - [Permissions and security](docs/security/permissions.md)

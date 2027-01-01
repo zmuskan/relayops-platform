@@ -138,8 +138,8 @@ class CustomerContext(BaseModel):
 class AssignmentRequest(BaseModel):
     """`changed_by` comes from the demo staff picker. It is not an authenticated identity."""
 
-    staff_id: Annotated[int, Field(ge=1, le=MAX_BIGINT)] | None
-    changed_by: Annotated[int, Field(ge=1, le=MAX_BIGINT)]
+    staff_id: Annotated[int, Field(strict=True, ge=1, le=MAX_BIGINT)] | None
+    changed_by: Annotated[int, Field(strict=True, ge=1, le=MAX_BIGINT)]
 
 
 class PolicySection(BaseModel):

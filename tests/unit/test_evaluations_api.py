@@ -11,7 +11,9 @@ from relayops.api.evaluations import REPO_ROOT, REPORTS, evaluation_routes
 
 
 def client(root: Path = REPO_ROOT) -> TestClient:
-    return TestClient(create_app(lambda: None, None, evaluation_routes(root)))
+    return TestClient(
+        create_app(lambda: None, None, evaluation_routes(root)), base_url="http://localhost"
+    )
 
 
 def test_every_listed_report_is_served() -> None:

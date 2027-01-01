@@ -83,14 +83,20 @@ test("a second decision from an old page is refused and shown", async ({ page, r
   await page.getByLabel("Decide as").selectOption({ index: 1 });
   await page.getByRole("checkbox").check();
   const staffId = Number(await page.getByLabel("Decide as").inputValue());
+  // This page does not hear of the other decision until it has tried its own.
+  await page.route("**/api/proposals/*", (route) => route.abort());
   const first = await request.post(`/api/proposals/${id}/decision`, {
     data: { staff_id: staffId, decision: "reject", note: null },
   });
   expect(first.ok()).toBe(true);
 
-  const approve = page.getByRole("button", { name: /^Approve/ });
-  // The page may have noticed already; if not, the server refuses.
-  if (await approve.isVisible()) await approve.click({ timeout: 2_000 }).catch(() => undefined);
+  const answer = page.waitForResponse(`**/api/proposals/${id}/decision`);
+  await page.getByRole("button", { name: /^Approve/ }).click();
+  expect((await answer).status()).toBe(409);
+  await page.unroute("**/api/proposals/*");
+  await expect(page.getByText(/Your own decision was not recorded/)).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText(/^Rejected by/)).toBeVisible();
   await expect(page.getByText("Not executed", { exact: true })).toBeVisible();
 });

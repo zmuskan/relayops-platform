@@ -1,8 +1,18 @@
+import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
-import { useProposal, useRun, useTicket } from "../../api/queries";
-import type { Proposal, ProposalDetail } from "../../api/types";
-import { CardFacts, Conversation, Kyc, TransactionFacts } from "../../components/Records";
+import { ApiError, describeError } from "../../api/errors";
+import { useDecide, useProposal, useRun, useTicketsById } from "../../api/queries";
+import type { Decide, useTicket } from "../../api/queries";
+import type { ProposalDetail, WaitingRun } from "../../api/types";
+import {
+  CardFacts,
+  Conversation,
+  Escalations,
+  Kyc,
+  TransactionFacts,
+} from "../../components/Records";
 import { Badge, Facts, Loaded, PageHeader, Panel } from "../../components/ui";
 import { moment, money } from "../../lib/format";
 import { actionText, failureText, PROPOSAL_STATUS, RUN_STATUS } from "../../lib/labels";
@@ -15,13 +25,35 @@ import { parseId } from "../tickets/TicketPage";
 import { Expiry } from "./ApprovalsPage";
 import { DecisionForm } from "./DecisionForm";
 
+const isActive = (run: WaitingRun) =>
+  run.status === "running" || run.status === "awaiting_approval";
+
+function execution({ proposal, runs }: ProposalDetail): ReactNode {
+  if (proposal.executed_at) return `Executed ${moment(proposal.executed_at)}`;
+  if (proposal.status !== "approved") return "Not executed";
+  if (runs.some(isActive)) return <strong>Not executed yet</strong>;
+  // For example, the customer reported a loss after the proposal was made.
+  return <strong>Held back: the run ended without executing it. Its timeline says why.</strong>;
+}
+
 /** Three separate facts: what was decided, whether it was carried out, and what is stuck. */
-function Outcome({ detail }: { detail: ProposalDetail }) {
+function Outcome({ detail, attempt }: { detail: ProposalDetail; attempt: Decide }) {
   const { staff } = useIdentity();
   const { proposal, decision, runs } = detail;
   const decider = staff.find((s) => s.id === decision?.staff_id)?.full_name;
+  const focus = useRef<HTMLDivElement>(null);
+  const attempted = attempt.isSuccess || attempt.isError;
+  useEffect(() => {
+    // The form this person used is gone: take them to what replaced it.
+    if (attempted) focus.current?.focus();
+  }, [attempted]);
   return (
-    <>
+    <div ref={focus} tabIndex={-1}>
+      {attempt.error instanceof ApiError && !attempt.error.outcomeUnknown && (
+        <div className="notice notice-bad" role="alert">
+          <span>Your own decision was not recorded. {describeError(attempt.error)}</span>
+        </div>
+      )}
       <Facts
         items={[
           [
@@ -31,70 +63,64 @@ function Outcome({ detail }: { detail: ProposalDetail }) {
               : "Nobody decided in time",
           ],
           ["Note", decision?.note ? <q key="n">{decision.note}</q> : "–"],
-          [
-            "Execution",
-            proposal.executed_at ? (
-              `Executed ${moment(proposal.executed_at)}`
-            ) : proposal.status === "approved" ? (
-              <strong key="e">Not executed yet</strong>
-            ) : (
-              "Not executed"
-            ),
-          ],
+          ["Execution", execution(detail)],
         ]}
       />
       {runs.map((run) => (
         <div key={run.run_id} className="run-line">
           <p>
-            Run <Badge tone={RUN_STATUS[run.status].tone}>{RUN_STATUS[run.status].text}</Badge>{" "}
+            <Link to={`/tickets/${run.ticket_id}?run=${run.run_id}`}>Run</Link>{" "}
+            <Badge tone={RUN_STATUS[run.status].tone}>{RUN_STATUS[run.status].text}</Badge>{" "}
             {run.failure_reason !== null && <strong>{failureText(run.failure_reason)}.</strong>}
           </p>
           <RetryRun run={run} proposal={proposal.status} />
         </div>
       ))}
-    </>
+    </div>
   );
 }
 
-function Evidence({
-  proposal,
+/** A second ticket about the same record waits on the same proposal: its words count too. */
+function TicketEvidence({
+  id,
   ticket,
-  run,
+  several,
 }: {
-  proposal: Proposal;
+  id: number;
   ticket: ReturnType<typeof useTicket>;
-  run: ReturnType<typeof useRun>;
+  several: boolean;
 }) {
+  const code = several && ticket.data ? ` in ${ticket.data.ticket.ticket_code}` : "";
   return (
-    <>
-      <Panel
-        title="What the customer wrote"
-        aside={<Link to={`/tickets/${proposal.ticket_id}`}>Open the ticket</Link>}
-      >
-        <Loaded query={ticket} what="ticket">
-          {({ messages }) => <Conversation messages={messages} />}
-        </Loaded>
-      </Panel>
-      <Panel
-        title="Why the agent proposes this"
-        aside={
-          <Link to={`/tickets/${proposal.ticket_id}?run=${proposal.run_id}`}>Full timeline</Link>
-        }
-      >
-        <Loaded query={run} what="investigation">
-          {({ timeline }) => <Finding steps={stepsOf(timeline)} />}
-        </Loaded>
-      </Panel>
-    </>
+    <Panel
+      title={`What the customer wrote${code}`}
+      aside={<Link to={`/tickets/${id}`}>Open the ticket</Link>}
+    >
+      <Loaded query={ticket} what="ticket">
+        {({ messages, escalations }) => (
+          <>
+            <Conversation messages={messages} />
+            {escalations.length > 0 && (
+              <>
+                <h3>Escalated for</h3>
+                <Escalations escalations={escalations} />
+              </>
+            )}
+          </>
+        )}
+      </Loaded>
+    </Panel>
   );
 }
 
 function Approval({ detail, reload }: { detail: ProposalDetail; reload: () => Promise<boolean> }) {
-  const { proposal, transaction, card } = detail;
+  const { proposal, transaction, card, runs } = detail;
   const { text, tone } = PROPOSAL_STATUS[proposal.status];
   const pending = proposal.status === "pending_approval";
-  const ticket = useTicket(proposal.ticket_id);
+  const ticketIds = [...new Set([proposal.ticket_id, ...runs.map((r) => r.ticket_id)])];
+  const tickets = useTicketsById(ticketIds);
   const run = useRun(proposal.run_id);
+  const decide = useDecide(proposal.id);
   return (
     <>
       <p className="crumb">
@@ -111,7 +137,26 @@ function Approval({ detail, reload }: { detail: ProposalDetail; reload: () => Pr
       />
       <div className="workspace">
         <div className="workspace-main">
-          <Evidence proposal={proposal} ticket={ticket} run={run} />
+          {ticketIds.map((id, index) => {
+            const ticket = tickets[index];
+            return (
+              ticket && (
+                <TicketEvidence key={id} id={id} ticket={ticket} several={ticketIds.length > 1} />
+              )
+            );
+          })}
+          <Panel
+            title="Why the agent proposes this"
+            aside={
+              <Link to={`/tickets/${proposal.ticket_id}?run=${proposal.run_id}`}>
+                Full timeline
+              </Link>
+            }
+          >
+            <Loaded query={run} what="investigation">
+              {({ timeline }) => <Finding steps={stepsOf(timeline)} />}
+            </Loaded>
+          </Panel>
         </div>
         <aside className="workspace-aside" aria-label="Record and decision">
           <Panel title={transaction ? "Transaction on record" : "Card on record"}>
@@ -133,11 +178,12 @@ function Approval({ detail, reload }: { detail: ProposalDetail; reload: () => Pr
             {pending ? (
               <DecisionForm
                 proposal={proposal}
-                evidenceShown={ticket.data !== undefined && run.data !== undefined}
+                evidenceShown={run.data !== undefined && tickets.every((t) => t.data !== undefined)}
+                decide={decide}
                 reload={reload}
               />
             ) : (
-              <Outcome detail={detail} />
+              <Outcome detail={detail} attempt={decide} />
             )}
           </Panel>
         </aside>

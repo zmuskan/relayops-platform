@@ -20,7 +20,7 @@ export function ClassificationText({ steps }: { steps: Step[] }) {
   return (
     <>
       <Badge tone="wait">Uncertain</Badge> Best guess {words(found.intent).toLowerCase()}
-      {confidence}. The guess was ignored; the bank&apos;s records decided.
+      {confidence}. The guess was not used.
     </>
   );
 }

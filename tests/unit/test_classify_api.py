@@ -30,7 +30,7 @@ def _ok() -> None:
 
 
 def _client(classifier: IntentClassifier | None) -> TestClient:
-    return TestClient(create_app(_ok, classifier))
+    return TestClient(create_app(_ok, classifier), base_url="http://localhost")
 
 
 def test_classify_returns_contract_shape() -> None:

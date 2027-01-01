@@ -16,57 +16,47 @@ export interface Step {
 }
 
 /**
- * A step is recorded when it ends, so the calls it made come before it. Calls left over at the
- * end belong to a step that is still working, or that was cut off.
+ * A step is recorded when it ends, and its calls name it as their stage. The position alone
+ * would not do: calls carry the server's clock and steps the database's. Calls of a step that
+ * was not recorded belong to one that is still working, or that was cut off.
  */
 export function stepsOf(events: TimelineEvent[]): Step[] {
   const steps: Step[] = [];
-  let waiting: ToolCall[] = [];
+  const calls: { call: ToolCall; after: number }[] = [];
   for (const event of events) {
-    if (event.kind === "tool") {
-      waiting.push(event.detail);
-    } else if (event.kind === "chunk") {
-      steps.at(-1)?.chunks.push(event.detail);
-    } else if (event.kind === "node") {
-      const [, name = "", outcome] = text(event.detail, "event").split(".");
-      const isStep = text(event.detail, "event").startsWith("node.");
-      steps.push({
-        key: `${steps.length}-${name}`,
-        name: isStep ? name : text(event.detail, "event"),
-        at: event.at,
-        failed: outcome === "failed",
-        durationMs: number(event.detail, "duration_ms"),
-        detail: event.detail,
-        tools: isStep ? waiting : [],
-        chunks: [],
-      });
-      if (isStep) waiting = [];
-    } else {
-      steps.push({
-        key: `${steps.length}-decision`,
-        name: "decision",
-        at: event.at,
-        failed: false,
-        durationMs: null,
-        detail: event.detail,
-        tools: [],
-        chunks: [],
-      });
-    }
+    if (event.kind === "tool") calls.push({ call: event.detail, after: steps.length });
+    else if (event.kind === "chunk") steps.at(-1)?.chunks.push(event.detail);
+    else steps.push(stepOf(event, steps.length));
   }
-  if (waiting.length > 0) {
-    steps.push({
-      key: "unfinished",
-      name: "unfinished",
-      at: null,
-      failed: false,
-      durationMs: null,
-      detail: {},
-      tools: waiting,
-      chunks: [],
-    });
+  const unfinished: ToolCall[] = [];
+  for (const { call, after } of calls) {
+    const next = steps.findIndex((step, index) => index >= after && step.name === call.stage);
+    const step = steps[next] ?? steps.findLast(({ name }) => name === call.stage);
+    (step?.tools ?? unfinished).push(call);
   }
+  if (unfinished.length > 0)
+    steps.push({ ...EMPTY, key: "unfinished", name: "unfinished", tools: unfinished });
   return steps;
+}
+
+const EMPTY = { at: null, failed: false, durationMs: null, detail: {}, chunks: [] };
+
+function stepOf(
+  event: Extract<TimelineEvent, { kind: "node" | "approval" }>,
+  position: number,
+): Step {
+  const base = { ...EMPTY, at: event.at, detail: event.detail, tools: [], chunks: [] };
+  if (event.kind === "approval") return { ...base, key: `${position}-decision`, name: "decision" };
+  const recorded = text(event.detail, "event"); // "node.classify", "node.classify.failed", "run.started"
+  const [prefix, stage = "", outcome] = recorded.split(".");
+  const name = prefix === "node" ? stage : recorded;
+  return {
+    ...base,
+    key: `${position}-${name}`,
+    name,
+    failed: outcome === "failed",
+    durationMs: number(event.detail, "duration_ms"),
+  };
 }
 
 export interface Classified {

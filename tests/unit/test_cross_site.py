@@ -29,3 +29,15 @@ def test_our_own_pages_and_programs_pass(client: TestClient, headers: dict[str, 
 
 def test_reading_is_not_restricted(client: TestClient) -> None:
     assert client.get("/health", headers={"Origin": "https://evil.example"}).status_code == 200
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_a_foreign_name_for_this_machine_is_refused(method: str) -> None:
+    """DNS rebinding: a page re-points its own name here, so its Origin and Host agree."""
+    page = "http://attacker.example:8000"
+    client = TestClient(create_app(lambda: None), base_url=page)
+
+    path = "/health" if method == "GET" else "/classify"
+    response = client.request(method, path, headers={"Origin": page})
+
+    assert response.status_code == 400

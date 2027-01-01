@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictStr
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from relayops.api.cases import DecisionRefused
 from relayops.db.console import UnknownRecord
@@ -14,7 +15,9 @@ from relayops.db.engine import DatabaseUnavailable
 from relayops.ml.inference import IntentClassifier
 
 MAX_TEXT_CHARS = 2000
-
+# There is no login, so the API answers only to this machine's own names. Otherwise a web page
+# could re-point its name here (DNS rebinding) and pass the check of Origin against Host.
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
 READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -60,6 +63,7 @@ def create_app(
     *routers: APIRouter,
 ) -> FastAPI:
     app = FastAPI(title="RelayOps", dependencies=[Depends(refuse_other_sites)])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(DecisionRefused, _decision_refused)
     app.add_exception_handler(UnknownRecord, _unknown_record)

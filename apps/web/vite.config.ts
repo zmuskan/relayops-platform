@@ -11,8 +11,9 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy, strictPort: true },
-  preview: { proxy, strictPort: true },
+  // `cors: false`: by default Vite lets pages on every other local port read /api through here.
+  server: { proxy, strictPort: true, cors: false },
+  preview: { proxy, strictPort: true, cors: false },
   test: {
     environment: "jsdom",
     environmentOptions: { jsdom: { url: "http://localhost:3000" } },

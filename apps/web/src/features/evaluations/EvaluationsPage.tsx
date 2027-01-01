@@ -73,7 +73,7 @@ function Configurations({ run }: { run: EvaluationRun }) {
           {run.configurations.map((c) => (
             <tr key={`${c.split}-${c.name}`} className={c.selected ? "selected" : undefined}>
               <th scope="row">
-                {c.name} {c.selected && <Badge tone="info">In use</Badge>}
+                {c.name} {c.selected && <Badge tone="info">Selected</Badge>}
               </th>
               <td>{c.split}</td>
               {names.map((name) => (

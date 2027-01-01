@@ -17,6 +17,7 @@ export type Citation = Schemas["CitationOut"];
 export type RunListItem = Schemas["RunListItem"];
 export type Proposal = Schemas["Proposal"];
 export type ProposalDetail = Schemas["ProposalDetail"];
+export type WaitingRun = Schemas["WaitingRun"];
 export type OperationsSummary = Schemas["OperationsSummary"];
 export type Timing = Schemas["Timing"];
 export type EvaluationRun = Schemas["EvaluationRun"];

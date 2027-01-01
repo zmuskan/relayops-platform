@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useId } from "react";
 
-import { describeError } from "../api/errors";
+import { ApiError, describeError } from "../api/errors";
 import type { Tone } from "../lib/labels";
 
 export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
@@ -64,11 +64,13 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="state">{children}</p>;
 }
 
+const isMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
+
 export function Failure({ error, retry }: { error: unknown; retry?: () => void }) {
   return (
     <div className="state state-error" role="alert">
       <p>{describeError(error)}</p>
-      {retry && (
+      {retry && !isMissing(error) && (
         <button type="button" onClick={retry}>
           Try again
         </button>

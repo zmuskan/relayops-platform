@@ -44,6 +44,7 @@ export const percent = (share: number, digits = 1): string => `${(share * 100).t
 export function duration(ms: number | null): string {
   if (ms === null) return "–";
   const whole = Math.round(ms);
+  if (whole === 0) return "<1 ms";
   if (whole < 1_000) return `${whole} ms`;
   const tenths = Math.round(whole / 100);
   if (tenths < 600) return `${(tenths / 10).toFixed(1)} s`;

@@ -2,12 +2,16 @@
 
 All times are ISO-8601 UTC. Money is integer paise. `relay_app` is used for all API operations except the decision endpoint, which uses `relay_approver` (§6.8). Agent runs execute as FastAPI background tasks; starting a run returns immediately.
 
+The exact fields and types of every answer are in the generated schema, [`apps/web/openapi.json`](../../apps/web/openapi.json). A test fails if it is not current; `python tasks.py web-types` renews it and the web app's types. This page says what the fields mean.
+
 ## Shared conventions
 
 - All IDs are `int` (Postgres `bigint`) except `run_id`, which is a UUID. `staff_id` is an `int`.
 - List endpoints take `limit: int` (1–200, default 50) and `offset: int` (≥ 0, default 0).
 - Error bodies are `{"detail": str}` unless a response shape is given below. Validation errors (422) use FastAPI's body without the `input` field.
-- Staff identity is selected from the fictional `staff` table in the UI. This is a demo shortcut; there is no real authentication. Before the UI exists, decisions are made through `/docs`.
+- Staff identity is selected from the fictional `staff` table in the UI. This is a demo shortcut; there is no real authentication.
+- There is no login, so the API answers only to the names `localhost` and `127.0.0.1` (400 for any other `Host`; stops DNS rebinding). A request that changes something and carries the `Origin` of another site gets 403 `{"detail": "cross_site_request"}`. No CORS header is ever sent.
+- The web app reaches the API under `/api`; the web server removes that prefix.
 
 ## Endpoints
 
@@ -38,13 +42,35 @@ Response `200`: `intent: str`, `workflow: str` (one of the eight agent workflows
 | 422 | Invalid request (missing, non-string, empty after trim, or over 2,000 characters) |
 | 503 | `{"detail": "intent model not loaded"}` |
 
+### `GET /system`
+
+Purpose: what this server runs with, so that a screen never presents the demo as more than it is. Role: none (no database).
+
+Response `200`: `policy_now` (the clock of the policy rules and SLA dates, **not** of proposal expiry), `policy_clock_fixed`, `agent_model_id` (null: the agent is off), `offline_stand_in` (fixed rules instead of a language model), `classifier_loaded`.
+
+### `GET /staff`
+
+Purpose: the fictional staff for the demo picker. Role: `relay_app`. Choosing one is not a login.
+
 ### `GET /tickets`
 
-Purpose: list the ticket queue, filterable by status. Role: `relay_app`.
+Purpose: the ticket queue. Role: `relay_app`.
 
-Query: `status: Literal["open","investigating","awaiting_approval","awaiting_customer","escalated","resolved"] | None` (the ticket statuses in `erd.md`); `limit`, `offset` as in the shared conventions.
+Query: `status`, `priority` (`high`, `medium`, `unassessed`, `normal`), `workflow`, `classification` (`classified`, `uncertain`, `unclassified`), `assigned_to` (staff id) or `unassigned=true`, `q` (up to 100 characters: ticket code, subject, customer name or code; taken literally), `sort` (`priority` by default, `newest`, `oldest`), `limit`, `offset`.
 
-Response `200`: `tickets: list[TicketSummary]`; `TicketSummary = {id: int, ticket_code: str, customer_id: int, status: str, subject: str, opened_at: datetime}`.
+Response `200`: `tickets: list[TicketSummary]`, `total` (all matches, not only this page).
+
+- **Intent.** `classification = "uncertain"` means the classifier's confidence was too low. Then `intent` and `workflow` are null and only the confidence is given: a guess is never an intent.
+- **Priority** is derived, not stored, and nothing acts on it. First match wins; null for a resolved ticket.
+
+| Priority | `priority_reason` | Fact |
+|---|---|---|
+| high | `suspected_fraud` | An escalation for suspected loss, theft or fraud |
+| high | `high_amount` | An escalation for ₹1,00,000 or more |
+| medium | `awaiting_approval` | A proposal waits for a decision |
+| medium | `escalated` | The ticket is with a person |
+| unassessed | `not_assessed` | No investigation has finished |
+| normal | `nothing_flagged` | Investigated, nothing above applies |
 
 | Status | Meaning |
 |---|---|
@@ -53,20 +79,23 @@ Response `200`: `tickets: list[TicketSummary]`; `TicketSummary = {id: int, ticke
 
 ### `GET /tickets/{id}`
 
-Purpose: return a ticket, its messages, and runs. Role: `relay_app`.
+Purpose: one ticket with its messages, its runs (newest first) and its escalations. Role: `relay_app`. 404 if it does not exist.
 
-Path: `id: int`. Request body: none.
+### `GET /tickets/{id}/customer`
 
-Response `200`: `ticket: Ticket`, `messages: list[TicketMessage]`, `runs: list[RunSummary]`.
-- `Ticket = {id: int, ticket_code: str, customer_id: int, status: str, subject: str, opened_at: datetime}`
-- `TicketMessage = {id: int, sender: str, body: str, sent_at: datetime}`
-- `RunSummary = {run_id: UUID, status: str}`
+Purpose: the records of this ticket's customer: accounts with derived balances, cards, the latest transactions, and other tickets. Role: `relay_app`. The customer comes from the ticket row; the caller cannot name one. Account numbers are masked; e-mail address and phone number are left out.
 
-| Status | Meaning |
-|---|---|
-| 200 | Ticket found |
-| 404 | Ticket not found |
-| 422 | Invalid path |
+### `PUT /tickets/{id}/assignment`
+
+Purpose: say who looks after a ticket. Role: `relay_app`. Information for people only: no rule, tool or approval reads it.
+
+Request: `staff_id: int | null` (null releases the ticket), `changed_by: int` (from the demo picker). Both must be JSON integers.
+
+Response `200`: the `TicketSummary`. The change and an audit event (`ticket.assigned`, with old and new person and who changed it) are written in one transaction. 404 for an unknown ticket or staff member; nothing is written then.
+
+### `GET /policies/{source_id}/versions/{version}`
+
+Purpose: the text of one policy version by section, for citations. Role: `relay_app`. `superseded_by_version` is set if a newer version replaced it. 404 if unknown.
 
 ### `POST /tickets/{id}/runs`
 
@@ -91,7 +120,8 @@ Purpose: poll run state, timeline (steps, tool calls, chunks), and response. Rol
 Path: `run_id: UUID`. Request body: none.
 
 Response `200`: `run_id: UUID`, `status: Literal["running", "awaiting_approval", "completed", "escalated", "failed"]`, `timeline: list[TimelineEvent]`, `response: str | None` (null until available), `proposal_id: int | None`, `citations: list[Citation]`, `failure_reason: str | None` (a code from `agent-state.md`), `ticket_id: int`, `model_id: str | None`, `started_at: datetime`, `finished_at: datetime | None`, `input_tokens: int`, `output_tokens: int`, `cost_usd_micros: int`, `cost_known: bool` (false if tokens were used while no price was configured).
-- `TimelineEvent = {kind: "node" | "tool" | "chunk" | "approval", at: datetime, detail: dict[str, Any]}`
+- `TimelineEvent = {kind, at, detail}`, where `kind` is `node` (a finished or failed step), `tool` (`ToolCallDetail`), `chunk` (a policy section the search returned) or `approval`. A step is recorded when it ends. A call names its step in `stage`: use that, not the order, because calls carry the server's clock and steps the database's.
+- A decision the database refused is in the audit trail (`proposal.decision_refused`), not in the timeline.
 - `Citation = {source_id: str, version: int, section: str}`
 
 | Status | Meaning |
@@ -116,18 +146,36 @@ Response `202`: `{run_id: UUID, status: str}`.
 | 422 | Invalid path |
 | 503 | No language model is configured |
 
-### `GET /proposals?status=pending_approval`
+### `GET /runs`
+
+Purpose: run history, newest first. Role: `relay_app`. Query: `status`, `since` (with a time zone), `limit`, `offset`.
+
+Response `200`: `runs`, `total`. `step_ms` adds up the recorded steps, so it leaves out the wait for a decision and the start of the tool server; null if no step was recorded. `cost_known` is false if tokens were used while no price was configured.
+
+### `GET /operations/summary`
+
+Purpose: totals over recorded runs, optionally those started since `since`. Role: `relay_app`.
+
+Response `200`: runs by status, failure and day (India time), `step_time` and `decision_wait`, calls per tool (`refused` by the allow-list and `failed` apart), steps, models with tokens and cost (`unpriced_runs` are not in the sum), proposals by status and escalations by reason. A `Timing` has `samples`; its percentiles are null without samples, never 0.
+
+### `GET /proposals`
 
 Purpose: return the approval queue. Role: `relay_app`. With an agent configured, calls `expire_proposals()` first and then resumes, in the background, the waiting runs whose proposal was decided or expired (see `agent-state.md`).
 
-Query: `status: Literal["pending_approval","approved","rejected","expired","executed"] = "pending_approval"` (the proposal statuses in `erd.md`); `limit`, `offset` as in the shared conventions. Request body: none.
+Query: `status`: a proposal status (`erd.md`) or `decided` for everything no longer pending; default `pending_approval`. `limit`, `offset`. Pending proposals come oldest first because they expire; all others newest first.
 
-Response `200`: `proposals: list[Proposal]`; `Proposal = {id: int, run_id: UUID, ticket_id: int, action_type: str, transaction_id: int | None, card_id: int | None, amount_paise: int | None, status: str, created_at: datetime, expires_at: datetime}`.
+Response `200`: `proposals`, `total`. Each has its ticket, customer, amount, status, times, and `decided_by` and `decided_at` if a person decided. `needs_supervisor` is a hint for the screen; the database enforces the limit.
 
 | Status | Meaning |
 |---|---|
 | 200 | Queue returned |
 | 422 | Invalid query |
+
+### `GET /proposals/{id}`
+
+Purpose: what an approver must see. Role: `relay_app`. Reading has no side effect.
+
+Response `200`: `proposal`, `kyc_status`, the `transaction` or `card` **as it is now in the bank's records**, `decision`, `execution_result`, and `runs`: every run tied to this proposal with its `ticket_id`. A second ticket about the same transaction waits on the same proposal, so an approver should read all of these tickets. 404 if unknown.
 
 ### `POST /proposals/{id}/decision`
 
@@ -150,15 +198,10 @@ Response `200`: `{proposal_id: int, status: str, run_resume: "scheduled"}` where
 | 422 | Invalid request |
 | 503 | No language model is configured; nothing is recorded |
 
-### `GET /evaluations` (Phase 8, not implemented)
+### `GET /evaluations`
 
-Purpose: list saved evaluation runs. Role: `relay_app`.
+Purpose: the saved evaluation results. Role: none (reads JSON reports in the repository; no database until Phase 8 adds `evaluation_runs`).
 
-Query: `kind: Literal["intent","retrieval","rag_answer","agent","regression"] | None`; `limit`, `offset` as in the shared conventions.
+Response `200`: `evaluations: list[EvaluationRun]`, from a fixed list of reports in `relayops/api/evaluations.py`. `kind` is `intent`, `retrieval`, `rag_answer`, `agent` or `regression`; the last three have no results yet. `provenance` is `historical`, `reproduced` or `retrained`. `finished_at` is null if the report has no date. `facts` and the `metrics` of each configuration are the report's own numbers; only the ticket counts are added up here. `selected` is the configuration that this report chose. `notes` are its caveats.
 
-Response `200`: `evaluations: list[EvaluationRun]`; `EvaluationRun = {id: int, kind: str, model_id: str | None, metrics: dict[str, Any], report_path: str, git_commit: str, started_at: datetime, finished_at: datetime}`.
-
-| Status | Meaning |
-|---|---|
-| 200 | Saved runs returned |
-| 422 | Invalid query |
+A missing or malformed report is an error (500), never an empty list.
