@@ -200,8 +200,8 @@ Response `200`: `{proposal_id: int, status: str, run_resume: "scheduled"}` where
 
 ### `GET /evaluations`
 
-Purpose: the saved evaluation results. Role: none (reads JSON reports in the repository; no database until Phase 8 adds `evaluation_runs`).
+Purpose: the saved evaluation results. Role: none (reads JSON reports in the repository, no database; decision 0012).
 
-Response `200`: `evaluations: list[EvaluationRun]`, from a fixed list of reports in `relayops/api/evaluations.py`. `kind` is `intent`, `retrieval`, `rag_answer`, `agent` or `regression`; the last three have no results yet. `provenance` is `historical`, `reproduced` or `retrained`. `finished_at` is null if the report has no date. `facts` and the `metrics` of each configuration are the report's own numbers; only the ticket counts are added up here. `selected` is the configuration that this report chose. `notes` are its caveats.
+Response `200`: `evaluations: list[EvaluationRun]`, from a fixed list of reports in `relayops/api/evaluations.py`. `kind` is `intent`, `retrieval`, `rag_answer`, `agent` or `regression`; `rag_answer` has no results yet. `provenance` is `original` (the only run), `historical` (a first run that was repeated later), `reproduced` or `retrained`. `finished_at` is null if the report has no date. `facts` and the `metrics` of each configuration are the report's own numbers; only the ticket counts are added up here. `selected` is the configuration that this report chose. `notes` are its caveats.
 
 A missing or malformed report is an error (500), never an empty list.

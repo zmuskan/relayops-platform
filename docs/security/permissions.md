@@ -1,6 +1,6 @@
 # Permissions, approvals and threat model
 
-Source of truth: design §6. Implemented up to Phase 7; `evaluation_runs` arrives with Phase 8.
+Source of truth: design §6. Implemented up to Phase 8, which added no table and no grant (decision 0012).
 
 ## Roles and who connects as what
 
@@ -39,7 +39,6 @@ S = SELECT, I = INSERT, U = UPDATE, X = EXECUTE, — = nothing.
 | action_proposals | S | — | S, I(run_id, ticket_id, action_type, transaction_id, card_id) | S | S, U(status, executed_at, execution_result) |
 | approvals | S | — | S | S | S, I (via `record_decision`) |
 | audit_events | S, I | — | S, I | I | I |
-| evaluation_runs | S, I | — | — | — | — |
 | `execute_approved_action(bigint)` | — | — | X | — | owner |
 | `record_decision(bigint, bigint, text, text)` | — | — | — | X | owner |
 | `expire_proposals()` | X | — | — | — | owner |

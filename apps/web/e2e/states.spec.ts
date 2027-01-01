@@ -41,7 +41,7 @@ test("records that do not exist", async ({ page }) => {
 test("evaluations come from the saved reports", async ({ page }) => {
   await page.goto("/evaluations");
   await expect(page.getByText("reports/phase6/classifier/intent_comparison.json")).toBeVisible();
-  await expect(page.getByText("The agent has not been evaluated on scenarios yet.")).toBeVisible();
+  await expect(page.getByText("reports/phase8/agent_scenarios.json")).toBeVisible();
   await expectAccessible(page);
 });
 

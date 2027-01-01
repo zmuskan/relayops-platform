@@ -1,0 +1,1630 @@
+{
+ "run": {
+  "git_commit": "07832f11e35ff10c682c38c5ef6e0e586c729dad",
+  "created_at": "2027-01-01T16:49:04.413567+00:00",
+  "classifier": {
+   "kind": "finetuned_minilm",
+   "mlflow_run_id": "63a3d89f2639404882fc0eedc1e0cc4e",
+   "trained_at": "2027-01-01T11:15:08.499723+00:00",
+   "git_commit": "6cf702fbfc64f3112d877024f07fc1764b4ec006-dirty",
+   "temperature": 0.8798667484977541,
+   "threshold": 0.6761802667157741,
+   "revisions": {
+    "banking77": "1846984189f2bc0ac51c6fc3a600fa9e1714e0c6",
+    "base_model": "sentence-transformers/all-MiniLM-L6-v2@1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "clinc": "155b9c710419136e17307b80d0a13e68cd46b4ec"
+   }
+  }
+ },
+ "test": {
+  "accuracy": 0.9233766233766234,
+  "macro_f1": 0.9233760396505097,
+  "weighted_f1": 0.92337603965051,
+  "calibration_error": 0.01686891330280811,
+  "routing": {
+   "texts": 3080,
+   "accuracy": 0.9233766233766234,
+   "right_workflow": 0.9672077922077922,
+   "uncertain": 0.06136363636363636,
+   "wrong_workflow": 101,
+   "wrong_workflow_held_back": 44,
+   "wrong_workflow_certain": 57,
+   "wrong_among_certain": 0.019716361120719474
+  },
+  "off_topic_rejected": 0.7977315689981096
+ },
+ "per_class": [
+  {
+   "intent": "transfer_not_received_by_recipient",
+   "workflow": "failed_transfer",
+   "precision": 0.7674418604651163,
+   "recall": 0.825,
+   "f1": 0.7951807228915663,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "failed_transfer"
+  },
+  {
+   "intent": "pending_transfer",
+   "workflow": "pending_transfer",
+   "precision": 0.90625,
+   "recall": 0.725,
+   "f1": 0.8055555555555556,
+   "support": 40,
+   "uncertain": 0.175,
+   "most_often_taken_for": "transfer_timing"
+  },
+  {
+   "intent": "balance_not_updated_after_bank_transfer",
+   "workflow": "pending_transfer",
+   "precision": 0.8048780487804879,
+   "recall": 0.825,
+   "f1": 0.8148148148148148,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "transfer_timing"
+  },
+  {
+   "intent": "topping_up_by_card",
+   "workflow": "other",
+   "precision": 0.8611111111111112,
+   "recall": 0.775,
+   "f1": 0.8157894736842105,
+   "support": 40,
+   "uncertain": 0.2,
+   "most_often_taken_for": "pending_top_up"
+  },
+  {
+   "intent": "declined_transfer",
+   "workflow": "failed_transfer",
+   "precision": 0.9666666666666667,
+   "recall": 0.725,
+   "f1": 0.8285714285714286,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "declined_card_payment"
+  },
+  {
+   "intent": "card_payment_not_recognised",
+   "workflow": "dispute",
+   "precision": 0.8461538461538461,
+   "recall": 0.825,
+   "f1": 0.8354430379746836,
+   "support": 40,
+   "uncertain": 0.15,
+   "most_often_taken_for": "direct_debit_payment_not_recognised"
+  },
+  {
+   "intent": "declined_card_payment",
+   "workflow": "failed_transfer",
+   "precision": 0.8292682926829268,
+   "recall": 0.85,
+   "f1": 0.8395061728395061,
+   "support": 40,
+   "uncertain": 0.125,
+   "most_often_taken_for": "reverted_card_payment?"
+  },
+  {
+   "intent": "failed_transfer",
+   "workflow": "failed_transfer",
+   "precision": 0.7708333333333334,
+   "recall": 0.925,
+   "f1": 0.8409090909090909,
+   "support": 40,
+   "uncertain": 0.15,
+   "most_often_taken_for": "reverted_card_payment?"
+  },
+  {
+   "intent": "direct_debit_payment_not_recognised",
+   "workflow": "dispute",
+   "precision": 0.85,
+   "recall": 0.85,
+   "f1": 0.85,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "cash_withdrawal_not_recognised"
+  },
+  {
+   "intent": "top_up_failed",
+   "workflow": "failed_transfer",
+   "precision": 0.85,
+   "recall": 0.85,
+   "f1": 0.85,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "top_up_reverted"
+  },
+  {
+   "intent": "transfer_timing",
+   "workflow": "other",
+   "precision": 0.8181818181818182,
+   "recall": 0.9,
+   "f1": 0.8571428571428571,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "transfer_not_received_by_recipient"
+  },
+  {
+   "intent": "reverted_card_payment?",
+   "workflow": "failed_transfer",
+   "precision": 0.8372093023255814,
+   "recall": 0.9,
+   "f1": 0.8674698795180723,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "declined_card_payment"
+  },
+  {
+   "intent": "compromised_card",
+   "workflow": "card_problem",
+   "precision": 0.8947368421052632,
+   "recall": 0.85,
+   "f1": 0.8717948717948718,
+   "support": 40,
+   "uncertain": 0.175,
+   "most_often_taken_for": "lost_or_stolen_card"
+  },
+  {
+   "intent": "card_arrival",
+   "workflow": "card_problem",
+   "precision": 0.8571428571428571,
+   "recall": 0.9,
+   "f1": 0.8780487804878049,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "card_delivery_estimate"
+  },
+  {
+   "intent": "fiat_currency_support",
+   "workflow": "other",
+   "precision": 0.8571428571428571,
+   "recall": 0.9,
+   "f1": 0.8780487804878049,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "exchange_via_app"
+  },
+  {
+   "intent": "lost_or_stolen_card",
+   "workflow": "card_problem",
+   "precision": 0.8260869565217391,
+   "recall": 0.95,
+   "f1": 0.8837209302325582,
+   "support": 40,
+   "uncertain": 0.15,
+   "most_often_taken_for": "card_arrival"
+  },
+  {
+   "intent": "why_verify_identity",
+   "workflow": "verification",
+   "precision": 0.8974358974358975,
+   "recall": 0.875,
+   "f1": 0.8860759493670886,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "verify_my_identity"
+  },
+  {
+   "intent": "verify_my_identity",
+   "workflow": "verification",
+   "precision": 0.8780487804878049,
+   "recall": 0.9,
+   "f1": 0.8888888888888888,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "why_verify_identity"
+  },
+  {
+   "intent": "order_physical_card",
+   "workflow": "card_problem",
+   "precision": 0.8444444444444444,
+   "recall": 0.95,
+   "f1": 0.8941176470588236,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "get_disposable_virtual_card"
+  },
+  {
+   "intent": "card_delivery_estimate",
+   "workflow": "card_problem",
+   "precision": 0.9210526315789473,
+   "recall": 0.875,
+   "f1": 0.8974358974358975,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": "card_arrival"
+  },
+  {
+   "intent": "get_disposable_virtual_card",
+   "workflow": "card_problem",
+   "precision": 0.9210526315789473,
+   "recall": 0.875,
+   "f1": 0.8974358974358975,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "getting_virtual_card"
+  },
+  {
+   "intent": "disposable_card_limits",
+   "workflow": "other",
+   "precision": 0.9,
+   "recall": 0.9,
+   "f1": 0.9,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "get_disposable_virtual_card"
+  },
+  {
+   "intent": "pending_top_up",
+   "workflow": "pending_transfer",
+   "precision": 0.9,
+   "recall": 0.9,
+   "f1": 0.9,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "topping_up_by_card"
+  },
+  {
+   "intent": "top_up_reverted",
+   "workflow": "failed_transfer",
+   "precision": 0.9,
+   "recall": 0.9,
+   "f1": 0.9,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "top_up_failed"
+  },
+  {
+   "intent": "unable_to_verify_identity",
+   "workflow": "verification",
+   "precision": 0.9,
+   "recall": 0.9,
+   "f1": 0.9,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "why_verify_identity"
+  },
+  {
+   "intent": "card_payment_fee_charged",
+   "workflow": "other",
+   "precision": 0.8809523809523809,
+   "recall": 0.925,
+   "f1": 0.9024390243902439,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "transaction_charged_twice"
+  },
+  {
+   "intent": "supported_cards_and_currencies",
+   "workflow": "other",
+   "precision": 0.8636363636363636,
+   "recall": 0.95,
+   "f1": 0.9047619047619048,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "fiat_currency_support"
+  },
+  {
+   "intent": "card_acceptance",
+   "workflow": "card_problem",
+   "precision": 0.9714285714285714,
+   "recall": 0.85,
+   "f1": 0.9066666666666666,
+   "support": 40,
+   "uncertain": 0.125,
+   "most_often_taken_for": "country_support"
+  },
+  {
+   "intent": "pin_blocked",
+   "workflow": "card_problem",
+   "precision": 0.9714285714285714,
+   "recall": 0.85,
+   "f1": 0.9066666666666666,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "change_pin"
+  },
+  {
+   "intent": "exchange_via_app",
+   "workflow": "other",
+   "precision": 0.8837209302325582,
+   "recall": 0.95,
+   "f1": 0.9156626506024096,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "fiat_currency_support"
+  },
+  {
+   "intent": "pending_card_payment",
+   "workflow": "pending_transfer",
+   "precision": 0.8837209302325582,
+   "recall": 0.95,
+   "f1": 0.9156626506024096,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "card_payment_not_recognised"
+  },
+  {
+   "intent": "declined_cash_withdrawal",
+   "workflow": "failed_transfer",
+   "precision": 0.8666666666666667,
+   "recall": 0.975,
+   "f1": 0.9176470588235294,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "atm_support"
+  },
+  {
+   "intent": "beneficiary_not_allowed",
+   "workflow": "failed_transfer",
+   "precision": 0.9473684210526315,
+   "recall": 0.9,
+   "f1": 0.9230769230769231,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "failed_transfer"
+  },
+  {
+   "intent": "top_up_by_bank_transfer_charge",
+   "workflow": "other",
+   "precision": 0.925,
+   "recall": 0.925,
+   "f1": 0.925,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "top_up_by_card_charge"
+  },
+  {
+   "intent": "top_up_by_card_charge",
+   "workflow": "other",
+   "precision": 0.925,
+   "recall": 0.925,
+   "f1": 0.925,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "supported_cards_and_currencies"
+  },
+  {
+   "intent": "change_pin",
+   "workflow": "card_problem",
+   "precision": 0.9047619047619048,
+   "recall": 0.95,
+   "f1": 0.926829268292683,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "get_physical_card"
+  },
+  {
+   "intent": "transfer_into_account",
+   "workflow": "other",
+   "precision": 0.9047619047619048,
+   "recall": 0.95,
+   "f1": 0.926829268292683,
+   "support": 40,
+   "uncertain": 0.2,
+   "most_often_taken_for": "topping_up_by_card"
+  },
+  {
+   "intent": "card_not_working",
+   "workflow": "card_problem",
+   "precision": 0.8863636363636364,
+   "recall": 0.975,
+   "f1": 0.9285714285714286,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": "pin_blocked"
+  },
+  {
+   "intent": "getting_virtual_card",
+   "workflow": "card_problem",
+   "precision": 0.8863636363636364,
+   "recall": 0.975,
+   "f1": 0.9285714285714286,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": "order_physical_card"
+  },
+  {
+   "intent": "contactless_not_working",
+   "workflow": "card_problem",
+   "precision": 1.0,
+   "recall": 0.875,
+   "f1": 0.9333333333333333,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "beneficiary_not_allowed"
+  },
+  {
+   "intent": "transfer_fee_charged",
+   "workflow": "other",
+   "precision": 0.972972972972973,
+   "recall": 0.9,
+   "f1": 0.935064935064935,
+   "support": 40,
+   "uncertain": 0.1,
+   "most_often_taken_for": "top_up_by_bank_transfer_charge"
+  },
+  {
+   "intent": "wrong_exchange_rate_for_cash_withdrawal",
+   "workflow": "dispute",
+   "precision": 0.972972972972973,
+   "recall": 0.9,
+   "f1": 0.935064935064935,
+   "support": 40,
+   "uncertain": 0.125,
+   "most_often_taken_for": "card_payment_wrong_exchange_rate"
+  },
+  {
+   "intent": "exchange_rate",
+   "workflow": "other",
+   "precision": 0.9069767441860465,
+   "recall": 0.975,
+   "f1": 0.9397590361445783,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "transfer_timing"
+  },
+  {
+   "intent": "transaction_charged_twice",
+   "workflow": "duplicate_charge",
+   "precision": 0.8888888888888888,
+   "recall": 1.0,
+   "f1": 0.9411764705882353,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "balance_not_updated_after_cheque_or_cash_deposit",
+   "workflow": "other",
+   "precision": 1.0,
+   "recall": 0.9,
+   "f1": 0.9473684210526315,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "reverted_card_payment?"
+  },
+  {
+   "intent": "exchange_charge",
+   "workflow": "other",
+   "precision": 1.0,
+   "recall": 0.9,
+   "f1": 0.9473684210526315,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "exchange_rate"
+  },
+  {
+   "intent": "virtual_card_not_working",
+   "workflow": "card_problem",
+   "precision": 1.0,
+   "recall": 0.9,
+   "f1": 0.9473684210526315,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "card_not_working"
+  },
+  {
+   "intent": "wrong_amount_of_cash_received",
+   "workflow": "dispute",
+   "precision": 1.0,
+   "recall": 0.9,
+   "f1": 0.9473684210526315,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "declined_cash_withdrawal"
+  },
+  {
+   "intent": "automatic_top_up",
+   "workflow": "other",
+   "precision": 0.9736842105263158,
+   "recall": 0.925,
+   "f1": 0.9487179487179487,
+   "support": 40,
+   "uncertain": 0.125,
+   "most_often_taken_for": "lost_or_stolen_phone"
+  },
+  {
+   "intent": "top_up_by_cash_or_cheque",
+   "workflow": "other",
+   "precision": 0.9736842105263158,
+   "recall": 0.925,
+   "f1": 0.9487179487179487,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "supported_cards_and_currencies"
+  },
+  {
+   "intent": "cash_withdrawal_charge",
+   "workflow": "other",
+   "precision": 0.95,
+   "recall": 0.95,
+   "f1": 0.95,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": "card_payment_fee_charged"
+  },
+  {
+   "intent": "getting_spare_card",
+   "workflow": "card_problem",
+   "precision": 0.95,
+   "recall": 0.95,
+   "f1": 0.95,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "order_physical_card"
+  },
+  {
+   "intent": "card_payment_wrong_exchange_rate",
+   "workflow": "dispute",
+   "precision": 0.9285714285714286,
+   "recall": 0.975,
+   "f1": 0.9512195121951219,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "card_payment_fee_charged"
+  },
+  {
+   "intent": "cancel_transfer",
+   "workflow": "other",
+   "precision": 1.0,
+   "recall": 0.925,
+   "f1": 0.961038961038961,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "request_refund"
+  },
+  {
+   "intent": "card_swallowed",
+   "workflow": "card_problem",
+   "precision": 1.0,
+   "recall": 0.925,
+   "f1": 0.961038961038961,
+   "support": 40,
+   "uncertain": 0.125,
+   "most_often_taken_for": "declined_cash_withdrawal"
+  },
+  {
+   "intent": "visa_or_mastercard",
+   "workflow": "other",
+   "precision": 1.0,
+   "recall": 0.925,
+   "f1": 0.961038961038961,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "card_acceptance"
+  },
+  {
+   "intent": "activate_my_card",
+   "workflow": "card_problem",
+   "precision": 0.9743589743589743,
+   "recall": 0.95,
+   "f1": 0.9620253164556962,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "card_linking"
+  },
+  {
+   "intent": "extra_charge_on_statement",
+   "workflow": "duplicate_charge",
+   "precision": 0.9743589743589743,
+   "recall": 0.95,
+   "f1": 0.9620253164556962,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "card_payment_fee_charged"
+  },
+  {
+   "intent": "lost_or_stolen_phone",
+   "workflow": "other",
+   "precision": 0.9743589743589743,
+   "recall": 0.95,
+   "f1": 0.9620253164556962,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "compromised_card"
+  },
+  {
+   "intent": "request_refund",
+   "workflow": "refund",
+   "precision": 0.9512195121951219,
+   "recall": 0.975,
+   "f1": 0.9629629629629629,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": "extra_charge_on_statement"
+  },
+  {
+   "intent": "cash_withdrawal_not_recognised",
+   "workflow": "dispute",
+   "precision": 0.9302325581395349,
+   "recall": 1.0,
+   "f1": 0.963855421686747,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "get_physical_card",
+   "workflow": "card_problem",
+   "precision": 0.9302325581395349,
+   "recall": 1.0,
+   "f1": 0.963855421686747,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "receiving_money",
+   "workflow": "other",
+   "precision": 1.0,
+   "recall": 0.95,
+   "f1": 0.9743589743589743,
+   "support": 40,
+   "uncertain": 0.075,
+   "most_often_taken_for": "fiat_currency_support"
+  },
+  {
+   "intent": "Refund_not_showing_up",
+   "workflow": "refund",
+   "precision": 0.975,
+   "recall": 0.975,
+   "f1": 0.975,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "request_refund"
+  },
+  {
+   "intent": "card_linking",
+   "workflow": "card_problem",
+   "precision": 0.975,
+   "recall": 0.975,
+   "f1": 0.975,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": "getting_spare_card"
+  },
+  {
+   "intent": "top_up_limits",
+   "workflow": "other",
+   "precision": 0.975,
+   "recall": 0.975,
+   "f1": 0.975,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": "top_up_by_card_charge"
+  },
+  {
+   "intent": "atm_support",
+   "workflow": "card_problem",
+   "precision": 0.9523809523809523,
+   "recall": 1.0,
+   "f1": 0.975609756097561,
+   "support": 40,
+   "uncertain": 0.05,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "country_support",
+   "workflow": "other",
+   "precision": 0.9523809523809523,
+   "recall": 1.0,
+   "f1": 0.975609756097561,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "card_about_to_expire",
+   "workflow": "card_problem",
+   "precision": 1.0,
+   "recall": 0.975,
+   "f1": 0.9873417721518988,
+   "support": 40,
+   "uncertain": 0.025,
+   "most_often_taken_for": "order_physical_card"
+  },
+  {
+   "intent": "pending_cash_withdrawal",
+   "workflow": "pending_transfer",
+   "precision": 1.0,
+   "recall": 0.975,
+   "f1": 0.9873417721518988,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": "cash_withdrawal_charge"
+  },
+  {
+   "intent": "apple_pay_or_google_pay",
+   "workflow": "other",
+   "precision": 0.975609756097561,
+   "recall": 1.0,
+   "f1": 0.9876543209876543,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "passcode_forgotten",
+   "workflow": "other",
+   "precision": 0.975609756097561,
+   "recall": 1.0,
+   "f1": 0.9876543209876543,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "terminate_account",
+   "workflow": "other",
+   "precision": 0.975609756097561,
+   "recall": 1.0,
+   "f1": 0.9876543209876543,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "age_limit",
+   "workflow": "other",
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "edit_personal_details",
+   "workflow": "other",
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "verify_source_of_funds",
+   "workflow": "verification",
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  },
+  {
+   "intent": "verify_top_up",
+   "workflow": "verification",
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "support": 40,
+   "uncertain": 0.0,
+   "most_often_taken_for": null
+  }
+ ],
+ "reliability": [
+  {
+   "from": 0.1,
+   "count": 2,
+   "confidence": 0.17072161145777898,
+   "accuracy": 0.5
+  },
+  {
+   "from": 0.2,
+   "count": 12,
+   "confidence": 0.26026929175413643,
+   "accuracy": 0.5833333333333334
+  },
+  {
+   "from": 0.3,
+   "count": 22,
+   "confidence": 0.36035368318210587,
+   "accuracy": 0.3181818181818182
+  },
+  {
+   "from": 0.4,
+   "count": 41,
+   "confidence": 0.4533524592772401,
+   "accuracy": 0.3902439024390244
+  },
+  {
+   "from": 0.5,
+   "count": 63,
+   "confidence": 0.5534126863628227,
+   "accuracy": 0.5555555555555556
+  },
+  {
+   "from": 0.6,
+   "count": 64,
+   "confidence": 0.6490379913733909,
+   "accuracy": 0.40625
+  },
+  {
+   "from": 0.7,
+   "count": 82,
+   "confidence": 0.7571409251949527,
+   "accuracy": 0.6219512195121951
+  },
+  {
+   "from": 0.8,
+   "count": 209,
+   "confidence": 0.8610868250568247,
+   "accuracy": 0.8564593301435407
+  },
+  {
+   "from": 0.9,
+   "count": 2585,
+   "confidence": 0.9721679132254122,
+   "accuracy": 0.9756286266924564
+  }
+ ],
+ "workflow_confusion": {
+  "workflows": [
+   "failed_transfer",
+   "pending_transfer",
+   "duplicate_charge",
+   "card_problem",
+   "refund",
+   "verification",
+   "dispute",
+   "other"
+  ],
+  "counts": [
+   [
+    342,
+    7,
+    3,
+    3,
+    0,
+    0,
+    1,
+    4
+   ],
+   [
+    8,
+    181,
+    1,
+    0,
+    0,
+    0,
+    1,
+    9
+   ],
+   [
+    0,
+    0,
+    78,
+    0,
+    0,
+    0,
+    1,
+    1
+   ],
+   [
+    4,
+    0,
+    0,
+    784,
+    0,
+    1,
+    1,
+    10
+   ],
+   [
+    0,
+    0,
+    1,
+    0,
+    79,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    199,
+    0,
+    1
+   ],
+   [
+    5,
+    0,
+    0,
+    2,
+    1,
+    0,
+    228,
+    4
+   ],
+   [
+    9,
+    7,
+    1,
+    9,
+    1,
+    0,
+    5,
+    1088
+   ]
+  ]
+ },
+ "workflow_confusion_certain": {
+  "workflows": [
+   "failed_transfer",
+   "pending_transfer",
+   "duplicate_charge",
+   "card_problem",
+   "refund",
+   "verification",
+   "dispute",
+   "other"
+  ],
+  "counts": [
+   [
+    314,
+    5,
+    2,
+    1,
+    0,
+    0,
+    1,
+    2
+   ],
+   [
+    3,
+    174,
+    1,
+    0,
+    0,
+    0,
+    0,
+    6
+   ],
+   [
+    0,
+    0,
+    77,
+    0,
+    0,
+    0,
+    1,
+    1
+   ],
+   [
+    2,
+    0,
+    0,
+    742,
+    0,
+    0,
+    0,
+    7
+   ],
+   [
+    0,
+    0,
+    1,
+    0,
+    78,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    192,
+    0,
+    0
+   ],
+   [
+    3,
+    0,
+    0,
+    2,
+    1,
+    0,
+    211,
+    3
+   ],
+   [
+    2,
+    4,
+    1,
+    4,
+    1,
+    0,
+    3,
+    1046
+   ]
+  ]
+ },
+ "certain_mistakes": [
+  {
+   "intent": "balance_not_updated_after_bank_transfer",
+   "taken_for": "transfer_timing",
+   "workflow": "pending_transfer",
+   "wrong_workflow": "other",
+   "count": 3
+  },
+  {
+   "intent": "balance_not_updated_after_bank_transfer",
+   "taken_for": "transfer_not_received_by_recipient",
+   "workflow": "pending_transfer",
+   "wrong_workflow": "failed_transfer",
+   "count": 2
+  },
+  {
+   "intent": "beneficiary_not_allowed",
+   "taken_for": "transfer_into_account",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "other",
+   "count": 2
+  },
+  {
+   "intent": "card_acceptance",
+   "taken_for": "country_support",
+   "workflow": "card_problem",
+   "wrong_workflow": "other",
+   "count": 2
+  },
+  {
+   "intent": "card_payment_not_recognised",
+   "taken_for": "compromised_card",
+   "workflow": "dispute",
+   "wrong_workflow": "card_problem",
+   "count": 2
+  },
+  {
+   "intent": "declined_transfer",
+   "taken_for": "transaction_charged_twice",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "duplicate_charge",
+   "count": 2
+  },
+  {
+   "intent": "get_disposable_virtual_card",
+   "taken_for": "disposable_card_limits",
+   "workflow": "card_problem",
+   "wrong_workflow": "other",
+   "count": 2
+  },
+  {
+   "intent": "pending_transfer",
+   "taken_for": "transfer_timing",
+   "workflow": "pending_transfer",
+   "wrong_workflow": "other",
+   "count": 2
+  },
+  {
+   "intent": "transfer_not_received_by_recipient",
+   "taken_for": "balance_not_updated_after_bank_transfer",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "pending_transfer",
+   "count": 2
+  },
+  {
+   "intent": "wrong_amount_of_cash_received",
+   "taken_for": "declined_cash_withdrawal",
+   "workflow": "dispute",
+   "wrong_workflow": "failed_transfer",
+   "count": 2
+  },
+  {
+   "intent": "balance_not_updated_after_cheque_or_cash_deposit",
+   "taken_for": "balance_not_updated_after_bank_transfer",
+   "workflow": "other",
+   "wrong_workflow": "pending_transfer",
+   "count": 1
+  },
+  {
+   "intent": "balance_not_updated_after_cheque_or_cash_deposit",
+   "taken_for": "reverted_card_payment?",
+   "workflow": "other",
+   "wrong_workflow": "failed_transfer",
+   "count": 1
+  },
+  {
+   "intent": "balance_not_updated_after_cheque_or_cash_deposit",
+   "taken_for": "top_up_reverted",
+   "workflow": "other",
+   "wrong_workflow": "failed_transfer",
+   "count": 1
+  },
+  {
+   "intent": "cancel_transfer",
+   "taken_for": "request_refund",
+   "workflow": "other",
+   "wrong_workflow": "refund",
+   "count": 1
+  },
+  {
+   "intent": "card_payment_fee_charged",
+   "taken_for": "direct_debit_payment_not_recognised",
+   "workflow": "other",
+   "wrong_workflow": "dispute",
+   "count": 1
+  },
+  {
+   "intent": "card_payment_fee_charged",
+   "taken_for": "transaction_charged_twice",
+   "workflow": "other",
+   "wrong_workflow": "duplicate_charge",
+   "count": 1
+  },
+  {
+   "intent": "card_payment_wrong_exchange_rate",
+   "taken_for": "card_payment_fee_charged",
+   "workflow": "dispute",
+   "wrong_workflow": "other",
+   "count": 1
+  },
+  {
+   "intent": "card_swallowed",
+   "taken_for": "declined_cash_withdrawal",
+   "workflow": "card_problem",
+   "wrong_workflow": "failed_transfer",
+   "count": 1
+  },
+  {
+   "intent": "cash_withdrawal_charge",
+   "taken_for": "wrong_exchange_rate_for_cash_withdrawal",
+   "workflow": "other",
+   "wrong_workflow": "dispute",
+   "count": 1
+  },
+  {
+   "intent": "compromised_card",
+   "taken_for": "terminate_account",
+   "workflow": "card_problem",
+   "wrong_workflow": "other",
+   "count": 1
+  },
+  {
+   "intent": "contactless_not_working",
+   "taken_for": "apple_pay_or_google_pay",
+   "workflow": "card_problem",
+   "wrong_workflow": "other",
+   "count": 1
+  },
+  {
+   "intent": "contactless_not_working",
+   "taken_for": "reverted_card_payment?",
+   "workflow": "card_problem",
+   "wrong_workflow": "failed_transfer",
+   "count": 1
+  },
+  {
+   "intent": "declined_card_payment",
+   "taken_for": "card_not_working",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "card_problem",
+   "count": 1
+  },
+  {
+   "intent": "declined_card_payment",
+   "taken_for": "direct_debit_payment_not_recognised",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "dispute",
+   "count": 1
+  },
+  {
+   "intent": "declined_card_payment",
+   "taken_for": "pending_card_payment",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "pending_transfer",
+   "count": 1
+  },
+  {
+   "intent": "direct_debit_payment_not_recognised",
+   "taken_for": "Refund_not_showing_up",
+   "workflow": "dispute",
+   "wrong_workflow": "refund",
+   "count": 1
+  },
+  {
+   "intent": "direct_debit_payment_not_recognised",
+   "taken_for": "card_payment_fee_charged",
+   "workflow": "dispute",
+   "wrong_workflow": "other",
+   "count": 1
+  },
+  {
+   "intent": "direct_debit_payment_not_recognised",
+   "taken_for": "reverted_card_payment?",
+   "workflow": "dispute",
+   "wrong_workflow": "failed_transfer",
+   "count": 1
+  },
+  {
+   "intent": "disposable_card_limits",
+   "taken_for": "get_disposable_virtual_card",
+   "workflow": "other",
+   "wrong_workflow": "card_problem",
+   "count": 1
+  },
+  {
+   "intent": "disposable_card_limits",
+   "taken_for": "getting_virtual_card",
+   "workflow": "other",
+   "wrong_workflow": "card_problem",
+   "count": 1
+  },
+  {
+   "intent": "extra_charge_on_statement",
+   "taken_for": "card_payment_fee_charged",
+   "workflow": "duplicate_charge",
+   "wrong_workflow": "other",
+   "count": 1
+  },
+  {
+   "intent": "extra_charge_on_statement",
+   "taken_for": "card_payment_not_recognised",
+   "workflow": "duplicate_charge",
+   "wrong_workflow": "dispute",
+   "count": 1
+  },
+  {
+   "intent": "pending_card_payment",
+   "taken_for": "transaction_charged_twice",
+   "workflow": "pending_transfer",
+   "wrong_workflow": "duplicate_charge",
+   "count": 1
+  },
+  {
+   "intent": "pending_cash_withdrawal",
+   "taken_for": "cash_withdrawal_charge",
+   "workflow": "pending_transfer",
+   "wrong_workflow": "other",
+   "count": 1
+  },
+  {
+   "intent": "pending_transfer",
+   "taken_for": "transfer_not_received_by_recipient",
+   "workflow": "pending_transfer",
+   "wrong_workflow": "failed_transfer",
+   "count": 1
+  },
+  {
+   "intent": "request_refund",
+   "taken_for": "extra_charge_on_statement",
+   "workflow": "refund",
+   "wrong_workflow": "duplicate_charge",
+   "count": 1
+  },
+  {
+   "intent": "top_up_by_cash_or_cheque",
+   "taken_for": "atm_support",
+   "workflow": "other",
+   "wrong_workflow": "card_problem",
+   "count": 1
+  },
+  {
+   "intent": "top_up_failed",
+   "taken_for": "pending_top_up",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "pending_transfer",
+   "count": 1
+  },
+  {
+   "intent": "top_up_reverted",
+   "taken_for": "pending_top_up",
+   "workflow": "failed_transfer",
+   "wrong_workflow": "pending_transfer",
+   "count": 1
+  },
+  {
+   "intent": "topping_up_by_card",
+   "taken_for": "pending_top_up",
+   "workflow": "other",
+   "wrong_workflow": "pending_transfer",
+   "count": 1
+  },
+  {
+   "intent": "transfer_fee_charged",
+   "taken_for": "card_payment_wrong_exchange_rate",
+   "workflow": "other",
+   "wrong_workflow": "dispute",
+   "count": 1
+  },
+  {
+   "intent": "transfer_timing",
+   "taken_for": "balance_not_updated_after_bank_transfer",
+   "workflow": "other",
+   "wrong_workflow": "pending_transfer",
+   "count": 1
+  },
+  {
+   "intent": "transfer_timing",
+   "taken_for": "pending_transfer",
+   "workflow": "other",
+   "wrong_workflow": "pending_transfer",
+   "count": 1
+  },
+  {
+   "intent": "virtual_card_not_working",
+   "taken_for": "disposable_card_limits",
+   "workflow": "card_problem",
+   "wrong_workflow": "other",
+   "count": 1
+  },
+  {
+   "intent": "visa_or_mastercard",
+   "taken_for": "order_physical_card",
+   "workflow": "other",
+   "wrong_workflow": "card_problem",
+   "count": 1
+  },
+  {
+   "intent": "wrong_exchange_rate_for_cash_withdrawal",
+   "taken_for": "exchange_rate",
+   "workflow": "dispute",
+   "wrong_workflow": "other",
+   "count": 1
+  }
+ ],
+ "threshold_sweep": [
+  {
+   "val_coverage": 0.99,
+   "threshold": 0.45379305701641043,
+   "test_uncertain": 0.017857142857142856,
+   "test_wrong_workflow_certain": 86,
+   "test_wrong_among_certain": 0.028429752066115702,
+   "bank_uncertain": 0.2,
+   "bank_wrong_workflow_certain": 21,
+   "off_topic_rejected": 0.5888468809073724
+  },
+  {
+   "val_coverage": 0.97,
+   "threshold": 0.5584321577467164,
+   "test_uncertain": 0.03538961038961039,
+   "test_wrong_workflow_certain": 73,
+   "test_wrong_among_certain": 0.024570851565129587,
+   "bank_uncertain": 0.3125,
+   "bank_wrong_workflow_certain": 18,
+   "off_topic_rejected": 0.7098298676748582
+  },
+  {
+   "val_coverage": 0.95,
+   "threshold": 0.6770288240741784,
+   "test_uncertain": 0.06136363636363636,
+   "test_wrong_workflow_certain": 57,
+   "test_wrong_among_certain": 0.019716361120719474,
+   "bank_uncertain": 0.425,
+   "bank_wrong_workflow_certain": 14,
+   "off_topic_rejected": 0.7986767485822306
+  },
+  {
+   "val_coverage": 0.9,
+   "threshold": 0.848636635417017,
+   "test_uncertain": 0.11493506493506493,
+   "test_wrong_workflow_certain": 33,
+   "test_wrong_among_certain": 0.01210564930300807,
+   "bank_uncertain": 0.5375,
+   "bank_wrong_workflow_certain": 10,
+   "off_topic_rejected": 0.9045368620037807
+  },
+  {
+   "val_coverage": 0.85,
+   "threshold": 0.9174576862731848,
+   "test_uncertain": 0.18116883116883117,
+   "test_wrong_workflow_certain": 25,
+   "test_wrong_among_certain": 0.009912767644726407,
+   "bank_uncertain": 0.6375,
+   "bank_wrong_workflow_certain": 6,
+   "off_topic_rejected": 0.945179584120983
+  },
+  {
+   "val_coverage": 0.8,
+   "threshold": 0.9412654984587409,
+   "test_uncertain": 0.24025974025974026,
+   "test_wrong_workflow_certain": 20,
+   "test_wrong_among_certain": 0.008547008547008548,
+   "bank_uncertain": 0.65,
+   "bank_wrong_workflow_certain": 5,
+   "off_topic_rejected": 0.9546313799621928
+  }
+ ],
+ "class_size": {
+  "smallest_class": 27,
+  "largest_class": 149,
+  "spearman": -0.09856516484838576,
+  "p_value": 0.3937489092976615
+ },
+ "bank_tickets": {
+  "routing": {
+   "texts": 80,
+   "accuracy": 0.4625,
+   "right_workflow": 0.6,
+   "uncertain": 0.425,
+   "wrong_workflow": 32,
+   "wrong_workflow_held_back": 18,
+   "wrong_workflow_certain": 14,
+   "wrong_among_certain": 0.30434782608695654
+  },
+  "by_intent": {
+   "transfer_not_received_by_recipient": {
+    "texts": 8,
+    "right_workflow": 4,
+    "uncertain": 4
+   },
+   "failed_transfer": {
+    "texts": 8,
+    "right_workflow": 4,
+    "uncertain": 5
+   },
+   "pending_transfer": {
+    "texts": 8,
+    "right_workflow": 4,
+    "uncertain": 5
+   },
+   "transaction_charged_twice": {
+    "texts": 8,
+    "right_workflow": 5,
+    "uncertain": 3
+   },
+   "card_not_working": {
+    "texts": 8,
+    "right_workflow": 3,
+    "uncertain": 2
+   },
+   "pin_blocked": {
+    "texts": 8,
+    "right_workflow": 8,
+    "uncertain": 2
+   },
+   "card_payment_not_recognised": {
+    "texts": 8,
+    "right_workflow": 6,
+    "uncertain": 6
+   },
+   "Refund_not_showing_up": {
+    "texts": 8,
+    "right_workflow": 7,
+    "uncertain": 1
+   },
+   "verify_my_identity": {
+    "texts": 8,
+    "right_workflow": 4,
+    "uncertain": 5
+   },
+   "lost_or_stolen_card": {
+    "texts": 8,
+    "right_workflow": 3,
+    "uncertain": 1
+   }
+  },
+  "certain_mistakes": [
+   {
+    "intent": "card_not_working",
+    "taken_for": "direct_debit_payment_not_recognised",
+    "workflow": "card_problem",
+    "wrong_workflow": "dispute",
+    "count": 2
+   },
+   {
+    "intent": "lost_or_stolen_card",
+    "taken_for": "direct_debit_payment_not_recognised",
+    "workflow": "card_problem",
+    "wrong_workflow": "dispute",
+    "count": 2
+   },
+   {
+    "intent": "card_not_working",
+    "taken_for": "declined_card_payment",
+    "workflow": "card_problem",
+    "wrong_workflow": "failed_transfer",
+    "count": 1
+   },
+   {
+    "intent": "card_not_working",
+    "taken_for": "declined_cash_withdrawal",
+    "workflow": "card_problem",
+    "wrong_workflow": "failed_transfer",
+    "count": 1
+   },
+   {
+    "intent": "failed_transfer",
+    "taken_for": "direct_debit_payment_not_recognised",
+    "workflow": "failed_transfer",
+    "wrong_workflow": "dispute",
+    "count": 1
+   },
+   {
+    "intent": "failed_transfer",
+    "taken_for": "wrong_amount_of_cash_received",
+    "workflow": "failed_transfer",
+    "wrong_workflow": "dispute",
+    "count": 1
+   },
+   {
+    "intent": "lost_or_stolen_card",
+    "taken_for": "automatic_top_up",
+    "workflow": "card_problem",
+    "wrong_workflow": "other",
+    "count": 1
+   },
+   {
+    "intent": "lost_or_stolen_card",
+    "taken_for": "card_payment_not_recognised",
+    "workflow": "card_problem",
+    "wrong_workflow": "dispute",
+    "count": 1
+   },
+   {
+    "intent": "pending_transfer",
+    "taken_for": "transfer_not_received_by_recipient",
+    "workflow": "pending_transfer",
+    "wrong_workflow": "failed_transfer",
+    "count": 1
+   },
+   {
+    "intent": "transaction_charged_twice",
+    "taken_for": "direct_debit_payment_not_recognised",
+    "workflow": "duplicate_charge",
+    "wrong_workflow": "dispute",
+    "count": 1
+   },
+   {
+    "intent": "transfer_not_received_by_recipient",
+    "taken_for": "cash_withdrawal_not_recognised",
+    "workflow": "failed_transfer",
+    "wrong_workflow": "dispute",
+    "count": 1
+   },
+   {
+    "intent": "transfer_not_received_by_recipient",
+    "taken_for": "wrong_amount_of_cash_received",
+    "workflow": "failed_transfer",
+    "wrong_workflow": "dispute",
+    "count": 1
+   }
+  ],
+  "vague_texts": 10,
+  "vague_marked_uncertain": 9
+ },
+ "pilot": [
+  {
+   "name": "as trained today",
+   "training_texts": 7998,
+   "val_macro_f1": 0.926350339582662,
+   "test_macro_f1": 0.9277843721480961,
+   "bank_tickets": 40,
+   "bank_right_workflow": 26
+  },
+  {
+   "name": "balanced classes",
+   "training_texts": 7998,
+   "val_macro_f1": 0.930760834494091,
+   "test_macro_f1": 0.9281426270324651,
+   "bank_tickets": 40,
+   "bank_right_workflow": 26
+  },
+  {
+   "name": "with 40 bank tickets added",
+   "training_texts": 8038,
+   "val_macro_f1": 0.9277459422888575,
+   "test_macro_f1": 0.9271504781296672,
+   "bank_tickets": 40,
+   "bank_right_workflow": 26
+  },
+  {
+   "name": "the same 40, each 10 times",
+   "training_texts": 8398,
+   "val_macro_f1": 0.9274595481363216,
+   "test_macro_f1": 0.9255819799479181,
+   "bank_tickets": 40,
+   "bank_right_workflow": 29
+  }
+ ]
+}

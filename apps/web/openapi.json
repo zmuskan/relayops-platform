@@ -1468,6 +1468,7 @@
           "provenance": {
             "type": "string",
             "enum": [
+              "original",
               "historical",
               "reproduced",
               "retrained"

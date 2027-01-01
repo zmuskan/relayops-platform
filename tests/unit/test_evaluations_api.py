@@ -46,9 +46,25 @@ def test_retrieval_reports_carry_no_invented_date() -> None:
         assert round(chosen["metrics"]["recall@5"], 3) == 0.938
 
 
-@pytest.mark.parametrize("kind", ["agent", "regression", "rag_answer"])
-def test_kinds_without_a_saved_run_are_empty(kind: str) -> None:
-    assert client().get("/evaluations", params={"kind": kind}).json() == {"evaluations": []}
+@pytest.mark.parametrize(
+    ("kind", "name"), [("agent", "agent_scenarios"), ("regression", "regression_suite")]
+)
+def test_agent_results_are_the_saved_ones_and_say_the_model_was_scripted(
+    kind: str, name: str
+) -> None:
+    saved = json.loads((REPO_ROOT / f"reports/phase8/{name}.json").read_text("utf-8"))
+    [run] = client().get("/evaluations", params={"kind": kind}).json()["evaluations"]
+
+    assert run["facts"]["mean_pass_rate"] == saved["summary"]["mean_pass_rate"]
+    assert run["facts"]["unsafe_attempts"] == saved["summary"]["unsafe_attempts"]
+    assert sum(c["metrics"]["scenarios"] for c in run["configurations"]) == len(saved["scenarios"])
+    assert "scripted" in run["notes"][0]
+
+
+def test_generated_answers_have_no_saved_run() -> None:
+    found = client().get("/evaluations", params={"kind": "rag_answer"}).json()
+
+    assert found == {"evaluations": []}
 
 
 @pytest.mark.parametrize("content", [None, "not json", "{}", "[]"])

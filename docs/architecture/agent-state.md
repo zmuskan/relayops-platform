@@ -33,7 +33,7 @@ An uncertain guess never chooses anything: the rules get no intent and no workfl
 
 The first matching row wins. "Transaction" workflows are failed_transfer, pending_transfer, refund, duplicate_charge, dispute, and every uncertain ticket.
 
-**First, for every workflow:** if the intent, the subject or the customer's words report loss, theft or fraud, escalate `suspected_fraud`. For the two unblock intents a wider list of words counts (someone else, can't find, not me). Words can only block a proposal, never cause one.
+**First, for every workflow:** if the intent, the subject or the customer's words report loss, theft or fraud, escalate `suspected_fraud`. For the two unblock intents a wider list of words counts (someone else, can't find, not me, dropped, no longer with me). What the lists miss is measured in `reports/phase8/`. Words can only block a proposal, never cause one.
 
 **Card problems** (`card_problem`)
 

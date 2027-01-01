@@ -70,6 +70,7 @@ Details: `docs/security/permissions.md`.
 | `services/relayops/ingestion`, `rag` | policy ingestion; retrieval and generation | 4 |
 | `services/relayops/mcp_server` | tools, resources, prompts | 5 |
 | `services/relayops/agent` | tool gateway + allow-list (5); graph, rules, runs and recovery (6) | 5–6 |
+| `services/relayops/evaluation` | scenarios, attacks, error analysis and their reports; runs on the test database, imported by nothing else | 8 |
 | `apps/web` | React UI | 7 |
 | `database/migrations` | Alembic | 1+ |
 

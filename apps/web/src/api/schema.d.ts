@@ -535,7 +535,7 @@ export interface components {
              * Provenance
              * @enum {string}
              */
-            provenance: "historical" | "reproduced" | "retrained";
+            provenance: "original" | "historical" | "reproduced" | "retrained";
             /** Finished At */
             finished_at: string | null;
             /** Git Commit */

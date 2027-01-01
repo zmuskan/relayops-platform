@@ -1,6 +1,6 @@
 # Data model (ERD)
 
-Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); Phase 2 added the operational and knowledge tables, Phase 5 the runs, proposals, approvals and escalations (migrations 0006–0007), Phase 6 the checkpoint tables (0008), Phase 7 `tickets.assigned_staff_id` (0009). `evaluation_runs` is not built yet.
+Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); Phase 2 added the operational and knowledge tables, Phase 5 the runs, proposals, approvals and escalations (migrations 0006–0007), Phase 6 the checkpoint tables (0008), Phase 7 `tickets.assigned_staff_id` (0009). `evaluation_runs` is not built (decision 0012).
 
 Conventions:
 - Primary keys: `bigint GENERATED ALWAYS AS IDENTITY` unless an external code is the natural key (noted). Identity columns are GENERATED ALWAYS; fixtures load explicit ids via COPY (verified on PG18).
@@ -89,7 +89,7 @@ erDiagram
 
 **checkpoints, checkpoint_blobs, checkpoint_writes, checkpoint_migrations** — LangGraph's own tables (migration 0008, as `langgraph-checkpoint-postgres` 3.3.1 creates them). `thread_id` holds the run id as text, without a foreign key.
 
-**evaluation_runs** — `id` PK · `kind text NOT NULL CHECK IN ('intent','retrieval','rag_answer','agent','regression')` · `model_id text NULL` · `config jsonb NOT NULL` · `metrics jsonb NOT NULL` · `report_path text NOT NULL` (file under `reports/`) · `git_commit text NOT NULL` · `started_at timestamptz NOT NULL` · `finished_at timestamptz NOT NULL`.
+**evaluation_runs** — planned in the design, not built: results are reports in git (decision 0012).
 
 ## Integrity tests (Phase 2)
 

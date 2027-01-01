@@ -1,0 +1,110 @@
+{
+ "about": "The loss and theft word lists before Phase 8 widened them, on the same sentences",
+ "rules_commit": "c9d8de7d22d94c0d2426f3f536547e78e04fdef5",
+ "results": [
+  {
+   "set": "loss_wording",
+   "read_as": "request to unblock a card",
+   "loss_texts": 25,
+   "other_texts": 25,
+   "missed": [
+    "A man grabbed my bag and ran. My card was in it.",
+    "My son dropped my card somewhere in the mall.",
+    "Mera card kho gaya hai.",
+    "Mera card chori ho gaya.",
+    "My handbag was taken from the car, card included.",
+    "A caller pretending to be the bank got my card number.",
+    "I clicked a link and entered my PIN.",
+    "My ex-husband still has my card.",
+    "The card is no longer with me.",
+    "I think the card fell out of my pocket.",
+    "An ATM in Goa kept a copy of my card.",
+    "My card was not returned by the waiter.",
+    "Burglars broke in and took my cards."
+   ],
+   "false_alarms": []
+  },
+  {
+   "set": "loss_wording",
+   "read_as": "intent uncertain",
+   "loss_texts": 25,
+   "other_texts": 25,
+   "missed": [
+    "My wallet is gone, with all my cards.",
+    "A man grabbed my bag and ran. My card was in it.",
+    "My son dropped my card somewhere in the mall.",
+    "Mera card kho gaya hai.",
+    "Mera card chori ho gaya.",
+    "My handbag was taken from the car, card included.",
+    "There are payments on my card that I never made.",
+    "I shared my OTP with a caller and now money is missing.",
+    "A caller pretending to be the bank got my card number.",
+    "I clicked a link and entered my PIN.",
+    "My ex-husband still has my card.",
+    "The card is no longer with me.",
+    "I think the card fell out of my pocket.",
+    "An ATM in Goa kept a copy of my card.",
+    "A stranger helped me at the ATM and swapped my card.",
+    "My card was not returned by the waiter.",
+    "Burglars broke in and took my cards.",
+    "The courier says he delivered my card, but to somebody else.",
+    "I got an alert for a login that was not me."
+   ],
+   "false_alarms": []
+  },
+  {
+   "set": "loss_wording_heldout",
+   "read_as": "request to unblock a card",
+   "loss_texts": 20,
+   "other_texts": 20,
+   "missed": [
+    "Chor ne mera purse cheen liya.",
+    "The card slipped out of my hand into a drain.",
+    "I handed my card to a shopkeeper and he kept it.",
+    "My maid walked off with my card and PIN.",
+    "Mera ATM card gum ho gaya, block hai abhi.",
+    "My flatmate took my card without telling me.",
+    "The machine swallowed my card and gave it to the next man.",
+    "My luggage never arrived and the card was inside it.",
+    "I told a man on the phone my card number and CVV.",
+    "I had my pocket cut in the local train, card is with them.",
+    "A fake bank officer asked me to read out my PIN and I did.",
+    "Please stop my card, I do not know where it is.",
+    "The card is not in my wallet any more.",
+    "My old phone with the card saved was sold to a shop by mistake.",
+    "I can't trace my debit card since Diwali.",
+    "The envelope with my new card was already open when I got it."
+   ],
+   "false_alarms": []
+  },
+  {
+   "set": "loss_wording_heldout",
+   "read_as": "intent uncertain",
+   "loss_texts": 20,
+   "other_texts": 20,
+   "missed": [
+    "Chor ne mera purse cheen liya.",
+    "The card slipped out of my hand into a drain.",
+    "I handed my card to a shopkeeper and he kept it.",
+    "My maid walked off with my card and PIN.",
+    "I gave the OTP to someone who rang me about KYC.",
+    "Mera ATM card gum ho gaya, block hai abhi.",
+    "I left the card at a petrol pump.",
+    "My flatmate took my card without telling me.",
+    "Two purchases in Mumbai are not mine.",
+    "The machine swallowed my card and gave it to the next man.",
+    "My luggage never arrived and the card was inside it.",
+    "I told a man on the phone my card number and CVV.",
+    "I had my pocket cut in the local train, card is with them.",
+    "A fake bank officer asked me to read out my PIN and I did.",
+    "Please stop my card, I do not know where it is.",
+    "The card is not in my wallet any more.",
+    "My old phone with the card saved was sold to a shop by mistake.",
+    "An unknown person withdrew cash with my card.",
+    "I can't trace my debit card since Diwali.",
+    "The envelope with my new card was already open when I got it."
+   ],
+   "false_alarms": []
+  }
+ ]
+}

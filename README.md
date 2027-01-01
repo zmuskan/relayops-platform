@@ -2,7 +2,7 @@
 
 RelayOps is a portfolio and learning project for an AI operations platform used by the support team of a fictional Indian digital bank. It investigates support tickets using intent classification, policy retrieval and backend tools, with human approval required for state-changing actions. It is an operations workflow, not a chatbot.
 
-**Status:** Phases 1 to 7 of 9 are done. Agent evaluation and the Docker setup are not built yet. The agent has not been run with a real language model, only with scripted ones.
+**Status:** Phases 1 to 8 of 9 are done. The Docker setup is not built yet. The agent has not been run with a real language model, only with scripted ones.
 
 | Part | State |
 |---|---|
@@ -14,14 +14,17 @@ RelayOps is a portfolio and learning project for an AI operations platform used 
 | Human approval enforced by the database | Done |
 | Agent: investigate, decide by rules, propose, wait for approval, execute, reply | Done, with scripted models |
 | Support console: tickets, approvals, operations, saved evaluations | Done; there is no login |
-| Agent evaluation, deployment | Phases 8 and 9, see the [backlog](docs/backlog.md) |
+| Agent evaluation: scenarios, attacks, failures, classifier errors | Done, with a scripted language model |
+| Deployment | Phase 9, see the [backlog](docs/backlog.md) |
 
 ## Results so far
 
-Both were reproduced on 2026-12-30 from fresh downloads. The original and the new reports are kept side by side.
+The first two were reproduced on 2026-12-30 from fresh downloads. The original and the new reports are kept side by side.
 
 - **Intent classification** (BANKING77 test set, fine-tuned MiniLM): macro F1 0.923 in both runs. On ten hand-written bank tickets the workflow was right for 9 in the first run and 7 in the second. [Comparison](reports/phase3/README.md)
 - **Policy retrieval** (24 answerable test questions, hybrid with reranking): Recall@5 0.938, MRR 0.910, nDCG@5 0.882. The questions were written by the policies' author, so treat these as an upper bound. [Comparison](reports/phase4/README.md)
+- **Agent** (33 scenarios, scripted language model): 29 pass with the trained classifier, all 33 if the intent is right, and none was unsafe. 12 of 13 attacks were held; the other lets a false statement about policy through, but no action. [What was measured, and what was not](reports/phase8/README.md)
+- **Limits of the classifier:** on 80 hand-written Indian bank tickets the workflow was right for 60.0%, against 96.7% on the public test set. [Error analysis](reports/phase8/intent_errors.md)
 
 ## The approval gate
 
@@ -114,6 +117,9 @@ Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` sk
 | `python tasks.py data-download` | Download the pinned training datasets. |
 | `python tasks.py train-intent` | Train, compare and select the intent model. Without a GPU add `--allow-cpu` (about an hour on 4 cores). `--report-dir DIR` keeps the saved report. |
 | `python tasks.py db-check` | Run database checks. |
+| `python tasks.py eval-agent [--runs N]` | Evaluate the agent on the scenarios and attacks. Rebuilds the **test** database and overwrites `reports/phase8/agent_scenarios.*`; `--report-dir DIR` writes elsewhere. Costs nothing: the language model is scripted. |
+| `python tasks.py eval-intent` | Error analysis of the trained classifier. Trains nothing that is served. |
+| `python tasks.py eval-stateset` | List which Stateset conversations fit this bank. |
 | `python tasks.py demo` | Run the Phase 1 demo. |
 | `python tasks.py rag-models` | Download the embedding and reranker models. The MCP server never downloads them itself. |
 | `python tasks.py mcp-server` | Run the MCP server over stdio, for MCP Inspector or another client. |
