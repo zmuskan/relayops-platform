@@ -56,7 +56,7 @@ Purpose: the fictional staff for the demo picker. Role: `relay_app`. Choosing on
 
 Purpose: the ticket queue. Role: `relay_app`.
 
-Query: `status`, `priority` (`high`, `medium`, `unassessed`, `normal`), `workflow`, `classification` (`classified`, `uncertain`, `unclassified`), `assigned_to` (staff id) or `unassigned=true`, `q` (up to 100 characters: ticket code, subject, customer name or code; taken literally), `sort` (`priority` by default, `newest`, `oldest`), `limit`, `offset`.
+Query: `status`, `priority` (`high`, `medium`, `unassessed`, `normal`), `workflow`, `classification` (`classified`, `uncertain`, `unclassified`), `assigned_to` (staff id) or `unassigned=true`, `q` (up to 100 characters: ticket code, subject, customer name or code; taken literally), `sort` (`newest` by default, `oldest`, `priority`; the console asks for `priority`), `limit`, `offset`.
 
 Response `200`: `tickets: list[TicketSummary]`, `total` (all matches, not only this page).
 

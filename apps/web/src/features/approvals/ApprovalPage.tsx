@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 import { ApiError, describeError } from "../../api/errors";
 import { useDecide, useProposal, useRun, useTicketsById } from "../../api/queries";
 import type { Decide, useTicket } from "../../api/queries";
-import type { ProposalDetail, WaitingRun } from "../../api/types";
+import type { ProposalDetail, TicketDetail, WaitingRun } from "../../api/types";
 import {
   CardFacts,
   Conversation,
@@ -113,6 +113,19 @@ function TicketEvidence({
   );
 }
 
+/** Changes when a ticket, a message or an escalation is added. Null while anything is missing. */
+function evidenceKey(tickets: (TicketDetail | undefined)[]): string | null {
+  const parts = tickets.map(
+    (t) =>
+      t && [
+        t.ticket.id,
+        t.messages.map((m) => m.id),
+        t.escalations.map((e) => [e.run_id, e.reason]),
+      ],
+  );
+  return parts.includes(undefined) ? null : JSON.stringify(parts);
+}
+
 function Approval({ detail, reload }: { detail: ProposalDetail; reload: () => Promise<boolean> }) {
   const { proposal, transaction, card, runs } = detail;
   const { text, tone } = PROPOSAL_STATUS[proposal.status];
@@ -178,7 +191,7 @@ function Approval({ detail, reload }: { detail: ProposalDetail; reload: () => Pr
             {pending ? (
               <DecisionForm
                 proposal={proposal}
-                evidenceShown={run.data !== undefined && tickets.every((t) => t.data !== undefined)}
+                evidence={run.data ? evidenceKey(tickets.map((t) => t.data)) : null}
                 decide={decide}
                 reload={reload}
               />

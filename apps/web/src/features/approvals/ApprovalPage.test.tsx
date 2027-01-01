@@ -319,3 +319,25 @@ it("moves the focus to the safe button when it asks about a rejection", async ()
   await user.click(await rejectButton());
   expect(screen.getByRole("button", { name: "Go back" })).toHaveFocus();
 });
+
+it("asks for a new confirmation when a message arrives after the first", async () => {
+  // The page reads the ticket again after a refused decision.
+  decisionAnswers(() => {
+    serve({
+      ticket: ticketDetail({
+        messages: [
+          ...ticketDetail().messages,
+          { id: 2, sender: "customer", body: "It was not me.", sent_at: "2026-11-20T05:00:00Z" },
+        ],
+      }),
+    });
+    return HttpResponse.json({ detail: "target_mismatch" }, { status: 409 });
+  });
+  const user = open("/approvals/5");
+  await actAs(user, "Vikram Shah (agent)");
+  await user.click(await confirmation());
+  await user.click(await approveButton());
+  expect(await screen.findByText("It was not me.")).toBeVisible();
+  expect(await confirmation()).not.toBeChecked();
+  expect(await approveButton()).toBeDisabled();
+});

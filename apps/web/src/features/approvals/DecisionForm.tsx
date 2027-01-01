@@ -19,25 +19,27 @@ type Check = "none" | "reading" | "failed" | "done";
  * Records one human decision. Everything it checks is a convenience: the server and the
  * database decide again, and accept one decision for each proposal.
  *
- * `evidenceShown`: nobody can confirm having read messages that did not load.
+ * `evidence` identifies what the page shows, and is null until all of it has loaded. Whoever
+ * ticked the box confirmed exactly that: a new message or ticket opens the question again.
  * `decide` lives in the page: if someone else was faster, this form is gone before its answer.
  * `reload` resolves to whether the proposal could be read again.
  */
 export function DecisionForm({
   proposal,
-  evidenceShown,
+  evidence,
   decide,
   reload,
 }: {
   proposal: Proposal;
-  evidenceShown: boolean;
+  evidence: string | null;
   decide: Decide;
   reload: () => Promise<boolean>;
 }) {
   const { current } = useIdentity();
   const system = useSystem();
   const sending = useRef(false); // closes the gap before React has disabled the buttons
-  const [read, setRead] = useState(false);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const read = evidence !== null && confirmed === evidence;
   const [note, setNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [check, setCheck] = useState<Check>("none");
@@ -103,10 +105,10 @@ export function DecisionForm({
         <label className="check">
           <input
             type="checkbox"
-            checked={read && evidenceShown}
-            disabled={!evidenceShown}
+            checked={read}
+            disabled={evidence === null}
             onChange={(event) => {
-              setRead(event.target.checked);
+              setConfirmed(event.target.checked ? evidence : null);
             }}
           />
           <span>
@@ -140,7 +142,7 @@ export function DecisionForm({
             <button
               type="button"
               className="primary"
-              disabled={!current || !read || !evidenceShown || supervisorMissing || overdue}
+              disabled={!current || !read || supervisorMissing || overdue}
               onClick={() => void send("approve")}
             >
               Approve: {actionText(proposal.action_type).toLowerCase()}
@@ -161,7 +163,7 @@ export function DecisionForm({
         {off && <p>The agent is switched off on this server, so no decision can be recorded.</p>}
         {decide.isPending && <p>Recording the decision…</p>}
         {decide.isSuccess && <p>The decision is recorded.</p>}
-        {!evidenceShown && <p>Approving needs the messages and the finding on this page.</p>}
+        {evidence === null && <p>Approving needs the messages and the finding on this page.</p>}
         {overdue && <p>This proposal has expired and can no longer be decided.</p>}
       </div>
       {decide.error && (

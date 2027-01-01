@@ -18,8 +18,8 @@ export type RunQuery = NonNullable<paths["/runs"]["get"]["parameters"]["query"]>
 export type ProposalQuery = NonNullable<paths["/proposals"]["get"]["parameters"]["query"]>;
 
 const WORKING_MS = 1_500;
-const DECIDED_MS = 3_000;
-const WAITING_MS = 10_000;
+// Once somebody decides, a waiting run finishes within seconds, and no page knows that first.
+const WAITING_MS = 3_000;
 const QUEUE_MS = 15_000;
 const RECOVER_MS = 5_000;
 
@@ -162,10 +162,8 @@ export function useProposal(id: number | undefined) {
     enabled: id !== undefined,
     refetchInterval: (query) => {
       const waiting = query.state.data?.runs.map((run) => run.status) ?? [];
-      if (waiting.includes("running")) return WORKING_MS;
-      if (!waiting.includes("awaiting_approval")) return false;
-      // Once decided, the run continues within seconds.
-      return query.state.data?.proposal.status === "pending_approval" ? WAITING_MS : DECIDED_MS;
+      const open = (["running", "awaiting_approval"] as const).find((s) => waiting.includes(s));
+      return pollEvery(open);
     },
   });
 }

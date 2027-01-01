@@ -180,3 +180,15 @@ it("still says that a run was started if the server is lost right after", async 
   expect(await screen.findByText("A run is already in progress.")).toBeVisible();
   expect(screen.queryByText(/Nobody has investigated this ticket/)).not.toBeInTheDocument();
 });
+
+it("shows within seconds that a run which waited for a decision has finished", async () => {
+  serve({
+    ticket: ticketDetail({ runs: [run(RUN, "awaiting_approval")] }),
+    run: runDetail(),
+    proposal: proposalDetail(),
+  });
+  open("/tickets/7");
+  await screen.findByText("This run has not sent a final reply.");
+  serve({ run: runDetail({ status: "completed", response: "Your money is back." }) });
+  expect(await screen.findByText("Your money is back.", {}, { timeout: 5_000 })).toBeVisible();
+}, 10_000);

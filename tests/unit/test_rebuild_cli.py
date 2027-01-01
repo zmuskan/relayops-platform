@@ -1,8 +1,11 @@
+from typing import cast
+
 import pytest
 from alembic.util import CommandError
 
+from relayops.core.config import Settings
 from relayops.data import rebuild
-from relayops.db import safety
+from relayops.db import migrate, safety
 from tests import conftest as root_conftest
 
 
@@ -35,3 +38,18 @@ def test_rebuild_alembic_failure_returns_1_with_hint(
     err = capsys.readouterr().err
     assert "intermediate revision" in err
     assert "test" in err
+
+
+def test_rebuild_discards_escalations_before_going_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    order: list[str] = []
+    for name in ("discard_escalations", "downgrade", "upgrade"):
+        monkeypatch.setattr(migrate, name, lambda *_, step=name: order.append(step))
+    monkeypatch.setattr(rebuild, "owner_url_for", lambda *_: "postgresql://u:p@localhost/dev")
+    monkeypatch.setattr(rebuild, "passwords_from", lambda _: {})
+    monkeypatch.setattr(rebuild, "ensure_roles", lambda *_: None)
+    monkeypatch.setattr(rebuild, "load_dataset", lambda *_: {})
+    monkeypatch.setattr(rebuild, "db_checksum", lambda _: "")
+
+    rebuild.rebuild(cast(Settings, None), "dev")
+
+    assert order == ["discard_escalations", "downgrade", "upgrade"]

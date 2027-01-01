@@ -18,7 +18,8 @@ export interface Step {
 /**
  * A step is recorded when it ends, and its calls name it as their stage. The position alone
  * would not do: calls carry the server's clock and steps the database's. Calls of a step that
- * was not recorded belong to one that is still working, or that was cut off.
+ * was not recorded belong to one that is still working, or that was cut off. If a stage ran
+ * twice and the clocks differ, a call can still land on the other of its two steps.
  */
 export function stepsOf(events: TimelineEvent[]): Step[] {
   const steps: Step[] = [];

@@ -65,10 +65,8 @@ def test_load_within_budget(session_db: SessionDatabase) -> None:
     assert session_db.load_seconds < LOAD_BUDGET_SECONDS
 
 
-def test_a_rebuild_is_not_stopped_by_an_escalation_with_a_newer_reason(
-    owner_engine: Engine, bank: Bank
-) -> None:
-    """Going back past migration 0008 refuses while one exists (found by QA in Phase 7)."""
+def test_discarding_escalations_removes_newer_reasons(owner_engine: Engine, bank: Bank) -> None:
+    """Every rebuild does this first: 0008 refuses to go back while one exists (QA, Phase 7)."""
     case = bank.case()
     with owner_engine.begin() as conn:
         conn.execute(
