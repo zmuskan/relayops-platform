@@ -341,3 +341,16 @@ it("asks for a new confirmation when a message arrives after the first", async (
   expect(await confirmation()).not.toBeChecked();
   expect(await approveButton()).toBeDisabled();
 });
+
+it("shows a refusal even while another record on the page is stuck loading", async () => {
+  decisionAnswers(() => {
+    serve({ proposal: proposalDetail({ proposal: proposal({ status: "rejected" }) }) });
+    server.use(http.get(`${API}/tickets/7`, () => delay("infinite")));
+    return HttpResponse.json({ detail: "not_pending" }, { status: 409 });
+  });
+  const user = open("/approvals/5");
+  await actAs(user, "Vikram Shah (agent)");
+  await user.click(await confirmation());
+  await user.click(await approveButton());
+  expect(await screen.findByText(/Your own decision was not recorded/)).toBeVisible();
+});

@@ -266,7 +266,10 @@ export function useDecide(proposalId: number) {
           body,
         }),
       ),
-    onSettled: refresh,
+    // Not awaited: one slow record must not hold back what became of the decision.
+    onSettled: () => {
+      void refresh();
+    },
   });
 }
 

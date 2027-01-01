@@ -129,6 +129,9 @@ jobs:
           RELAYOPS_RELAY_TOOLS_PASSWORD: ci-tools-pass
           RELAYOPS_RELAY_APPROVER_PASSWORD: ci-approver-pass
         run: python3 tasks.py web-e2e
+      - name: Show what the page said when a test failed
+        if: failure()
+        run: find apps/web/test-results -name error-context.md -exec cat {} +
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
