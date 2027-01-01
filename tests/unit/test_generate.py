@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from relayops.core.llm import FakeLLM, LLMError
+from relayops.core.llm import FakeLLM, JsonReply, LLMError
 from relayops.rag.generate import ANSWER_SCHEMA, REFUSAL, answer_question, build_prompt
 from relayops.rag.retrieve import MAX_QUERY_CHARS, RetrievalResult, RetrievedChunk
 
@@ -176,7 +176,7 @@ def test_empty_answer_is_malformed_unless_model_says_insufficient() -> None:
 
 def test_model_failure_is_not_reported_as_a_policy_gap() -> None:
     class BrokenLLM(FakeLLM):
-        def complete_json(self, *_args: Any, **_kwargs: Any) -> dict[str, Any]:
+        def complete_json(self, *_args: Any, **_kwargs: Any) -> JsonReply:
             raise LLMError("model request failed: APITimeoutError")
 
     with pytest.raises(LLMError):

@@ -1,0 +1,50 @@
+RelayOps Phase 6 demo - the flagship ticket, from message to approved reversal
+Ticket TKT-9001-3: I transferred ₹8,500 last week. The amount was deducted from my account, but the recipient hasn't received it. I've contacted support twice.
+
+1. The agent investigates and proposes
+  POST /tickets/303/runs -> 202
+  the run is now: awaiting_approval
+    step  run.started: {"model": "offline-rules", "ticket_id": 303}
+    step  node.understand: {"fields": {"amount_paise": 850000, "prior_contacts_mentioned": 2}, "duration_ms": 7}
+    step  node.classify: {"intent": "transaction_charged_twice", "workflow": "duplicate_charge", "uncertain": true, "duration_ms": 28, "intent_confidence": 0.34928646523030893}
+    step  node.retrieve: {"sufficient": true, "duration_ms": 2179}
+    tool  investigate: get_customer_profile -> ok, 121 ms
+    tool  investigate: get_transaction_history -> ok, 17 ms
+    tool  investigate: get_transfer_details -> ok, 17 ms
+    tool  investigate: get_ticket_history -> ok, 18 ms
+    step  node.investigate: {"matches": [8844], "tool_calls": 4, "duration_ms": 244}
+    step  node.validate: {"rule": "reversal_due", "outcome": "propose", "action_type": "reversal", "duration_ms": 6, "target_card_id": null, "escalation_reasons": ["repeat_contact", "low_confidence"], "missing_information": [], "target_transaction_id": 8844}
+    tool  escalate: create_escalation -> ok, 17 ms
+    tool  escalate: create_escalation -> ok, 11 ms
+    step  node.escalate: {"duration_ms": 36, "escalations": ["repeat_contact", "low_confidence"]}
+    tool  propose: propose_refund -> ok, 26 ms
+    step  node.propose: {"duration_ms": 37, "proposal_id": 1, "proposal_refusal": null}
+  POST /runs/d4bf8fd2-19f0-4332-b72f-5c7fb93de6cf/resume -> 409
+  nothing runs without a decision
+
+2. The API is stopped and started again; the run still waits
+  the run is now: awaiting_approval
+  GET /proposals -> 200
+  waiting: reversal of ₹8,500
+
+3. A person approves; the agent executes and replies
+  POST /proposals/1/decision -> 200
+  the run is now: completed
+    staff decision: approve
+    step  node.wait_for_approval: {"approval": "approved", "duration_ms": 1}
+    tool  execute: execute_approved_action -> ok, 107 ms
+    step  node.execute: {"reason": "ok", "status": "executed", "duration_ms": 115}
+    step  node.respond: {"duration_ms": 0, "response_source": "template"}
+    step  node.save: {"duration_ms": 11}
+  POST /proposals/1/decision -> 409
+  POST /runs/d4bf8fd2-19f0-4332-b72f-5c7fb93de6cf/resume -> 409
+
+Reply to the customer (ticket now: escalated):
+
+We found your UPI transfer of ₹8,500 on 12 November 2026. It failed after the money left your account, and it was not reversed automatically. The amount has been returned, after approval by a colleague. A member of our team will also review your case.
+
+Policy: POL-FAILED-TRANSFER v1, Manual reversal proposal; POL-ESCALATION v1, Amount and contact history; POL-ESCALATION v1, Evidence and confidence.
+
+Model: offline-rules, cost 0 micro-USD
+
+All expectations held.

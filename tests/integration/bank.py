@@ -19,6 +19,7 @@ from relayops.db.tables import (
     audit_events,
     cards,
     customers,
+    disputes,
     escalations,
     staff,
     ticket_messages,
@@ -40,6 +41,16 @@ class Case:
     card_id: int
     ticket_id: int
     run_id: UUID
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """A copied fixture customer. Ids are in the order of the fixture's own."""
+
+    customer_id: int
+    ticket_id: int  # the open one
+    transaction_ids: list[int]
+    card_ids: list[int]
 
 
 class Bank:
@@ -98,6 +109,85 @@ class Bank:
         return Case(
             customer_id, account_id, transaction_id, card_id, ticket_id, self.run(ticket_id)
         )
+
+    def scenario(self, customer_code: str) -> "Scenario":
+        """A committed copy of a fixture customer, so a test may change it."""
+        tag = secrets.token_hex(6)
+        with self.owner.begin() as conn:
+            original = conn.execute(
+                select(customers).where(customers.c.customer_code == customer_code)
+            ).one()
+
+            def copy(table: Any, condition: Any, **replacements: Any) -> dict[int, int]:
+                ids: dict[int, int] = {}
+                rows = conn.execute(select(table).where(condition).order_by(table.c.id))
+                for row in rows.mappings().all():
+                    values = {k: v for k, v in row.items() if k != "id"}
+                    for name, new in replacements.items():
+                        values[name] = new(row) if callable(new) else new
+                    ids[row["id"]] = conn.execute(
+                        insert(table).values(**values).returning(table.c.id)
+                    ).scalar_one()
+                return ids
+
+            customer_id = copy(
+                customers,
+                customers.c.id == original.id,
+                customer_code=f"CUST-T{tag}",
+                email=f"{tag}@example.test",
+            )[original.id]
+            self._customers.append(customer_id)
+            account_ids = copy(
+                accounts,
+                accounts.c.customer_id == original.id,
+                customer_id=customer_id,
+                account_number=lambda r: f"T{tag}{r['id']}",
+            )
+            card_ids = copy(
+                cards,
+                cards.c.account_id.in_(account_ids),
+                account_id=lambda r: account_ids[r["account_id"]],
+            )
+            transaction_ids = copy(
+                transactions,
+                transactions.c.account_id.in_(account_ids),
+                account_id=lambda r: account_ids[r["account_id"]],
+                reference=lambda r: f"T{tag}{r['id']}",
+            )
+            copy(
+                disputes,
+                disputes.c.transaction_id.in_(transaction_ids),
+                transaction_id=lambda r: transaction_ids[r["transaction_id"]],
+            )
+            ticket_ids = copy(
+                tickets,
+                tickets.c.customer_id == original.id,
+                customer_id=customer_id,
+                ticket_code=lambda r: f"T{tag}-{r['id']}",
+                transaction_id=lambda r: transaction_ids.get(r["transaction_id"]),
+            )
+            copy(
+                ticket_messages,
+                ticket_messages.c.ticket_id.in_(ticket_ids),
+                ticket_id=lambda r: ticket_ids[r["ticket_id"]],
+            )
+            open_ticket = conn.execute(
+                select(tickets.c.id).where(
+                    tickets.c.customer_id == customer_id, tickets.c.status == "open"
+                )
+            ).scalar_one()
+        return Scenario(
+            customer_id, open_ticket, list(transaction_ids.values()), list(card_ids.values())
+        )
+
+    def say(self, ticket_id: int, body: str) -> None:
+        """Replace what the customer wrote."""
+        with self.owner.begin() as conn:
+            conn.execute(
+                update(ticket_messages)
+                .where(ticket_messages.c.ticket_id == ticket_id)
+                .values(body=body)
+            )
 
     def transaction(self, account_id: int, **overrides: Any) -> int:
         posted = overrides.pop("posted", True)
@@ -188,7 +278,16 @@ class Bank:
                 .where(agent_runs.c.ticket_id.in_(own_tickets))
                 .values(awaiting_proposal_id=None)
             )
+            run_ids = [str(i) for i in conn.execute(own_runs).scalars()]
+            for name in ("checkpoint_writes", "checkpoint_blobs", "checkpoints"):
+                conn.execute(
+                    text(f"DELETE FROM {name} WHERE thread_id = ANY(:runs)"), {"runs": run_ids}
+                )
+            own_transactions = select(transactions.c.id).where(
+                transactions.c.account_id.in_(own_accounts)
+            )
             for table, condition in (
+                (disputes, disputes.c.transaction_id.in_(own_transactions)),
                 (approvals, approvals.c.proposal_id.in_(own_proposals)),
                 (action_proposals, action_proposals.c.ticket_id.in_(own_tickets)),
                 (escalations, escalations.c.ticket_id.in_(own_tickets)),

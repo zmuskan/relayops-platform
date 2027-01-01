@@ -2,7 +2,7 @@
 
 RelayOps is a portfolio and learning project for an AI operations platform used by the support team of a fictional Indian digital bank. It investigates support tickets using intent classification, policy retrieval and backend tools, with human approval required for state-changing actions. It is an operations workflow, not a chatbot.
 
-**Status:** Phases 1 to 5 of 9 are done. The agent, web UI, agent evaluation and Docker setup are not built yet.
+**Status:** Phases 1 to 6 of 9 are done. The web UI, agent evaluation and Docker setup are not built yet. The agent has not been run with a real language model, only with scripted ones.
 
 | Part | State |
 |---|---|
@@ -11,8 +11,9 @@ RelayOps is a portfolio and learning project for an AI operations platform used 
 | Intent classifier, `POST /classify` | Done |
 | Policy retrieval with refusal and checked citations | Done; answers from a real model are not evaluated yet |
 | MCP server with customer-scoped tools, audit of every call | Done |
-| Human approval enforced by the database | Done; decisions are recorded through a function until the API and UI exist |
-| Agent, UI, evaluation, deployment | Phases 6 to 9, see the [backlog](docs/backlog.md) |
+| Human approval enforced by the database | Done; decisions are made through the API |
+| Agent: investigate, decide by rules, propose, wait for approval, execute, reply | Done, with scripted models |
+| UI, evaluation, deployment | Phases 7 to 9, see the [backlog](docs/backlog.md) |
 
 ## Results so far
 
@@ -31,6 +32,20 @@ To see it, after the quick start:
 python tasks.py rag-models
 python tasks.py demo-approval
 ```
+
+## The agent
+
+A ticket goes through fixed steps. A model reads the details and picks read-only lookups, at most six. Tested rules in code then decide: answer, ask, escalate, or propose an action that a person must approve. The run is saved after every step, so it survives a restart while it waits. Words in a ticket can stop an action but never cause one. [How it works](docs/architecture/agent-state.md).
+
+To see the example ticket go from message to approved reversal, with a restart in between (needs the trained intent model and `rag-models`):
+
+```text
+python tasks.py demo-agent
+```
+
+It uses an offline stand-in for the language model, so it costs nothing. [Saved run and what it shows](reports/phase6/README.md).
+
+To work through the API instead, run `python tasks.py api` and open `/docs`. `RELAYOPS_LLM_PROVIDER=offline` is the setting in `.env.example`; `openai` uses a paid model. There is no login: anyone who can reach the API can approve, so keep it on your machine.
 
 ## Prerequisites
 
@@ -84,6 +99,7 @@ Integration tests need `RELAYOPS_TEST_OWNER_DATABASE_URL`; without it `check` sk
 | `python tasks.py rag-models` | Download the embedding and reranker models. The MCP server never downloads them itself. |
 | `python tasks.py mcp-server` | Run the MCP server over stdio, for MCP Inspector or another client. |
 | `python tasks.py demo-approval` | Propose, approve and execute one reversal on the development database. Runs once per `rebuild-db`. |
+| `python tasks.py demo-agent` | Run the example ticket through the agent on the development database. Runs once per `rebuild-db`. `--report FILE` saves the output. |
 | `python tasks.py api` | Run the API with uvicorn. |
 
 ## Run the API

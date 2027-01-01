@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import pytest
 from sqlalchemy import Engine, text
 
+from relayops.agent.checkpoints import ThreadedPostgresSaver, checkpoint_pool
 from relayops.core.config import Settings, load_settings, role_url
 from relayops.data.fixtures import build_population
 from relayops.data.load import load_dataset
@@ -21,6 +22,10 @@ from relayops.db import migrate
 from relayops.db.engine import create_engine_for, psycopg_url
 from relayops.db.roles import ensure_roles, passwords_from
 from relayops.db.safety import unsafe_test_database_reason
+from relayops.ingestion.documents import load_documents
+from relayops.ingestion.embedder import FakeEmbedder
+from relayops.ingestion.ingest import CORPUS_DIR, ingest
+from tests.integration.agent_world import World
 from tests.integration.bank import Bank
 
 
@@ -111,3 +116,22 @@ def bank(owner_engine: Engine) -> Iterator[Bank]:
         yield made
     finally:
         made.remove_everything()
+
+
+@pytest.fixture(scope="session")
+def saver(settings: Settings, test_owner_url: str) -> Iterator[ThreadedPostgresSaver]:
+    url = role_url(test_owner_url, "relay_app", passwords_from(settings)["relay_app"])
+    pool, checkpointer = checkpoint_pool(url)
+    with pool:
+        yield checkpointer
+
+
+@pytest.fixture
+def world(
+    role_engine: Callable[[str], Engine],
+    owner_engine: Engine,
+    bank: Bank,
+    saver: ThreadedPostgresSaver,
+) -> World:
+    ingest(owner_engine, load_documents(CORPUS_DIR), FakeEmbedder())
+    return World(role_engine, bank, saver)

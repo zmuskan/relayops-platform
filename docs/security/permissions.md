@@ -1,6 +1,6 @@
 # Permissions, approvals and threat model
 
-Source of truth: design §6. Implemented up to Phase 5; `evaluation_runs` and the LangGraph checkpointer tables arrive with later phases.
+Source of truth: design §6. Implemented up to Phase 6; `evaluation_runs` arrives with Phase 8.
 
 ## Roles and who connects as what
 
@@ -32,7 +32,9 @@ S = SELECT, I = INSERT, U = UPDATE, X = EXECUTE, — = nothing.
 | escalations | S | — | S, I(run_id, ticket_id, reason) | — | — |
 | knowledge_documents, knowledge_chunks | S | S | S | — | — |
 | agent_runs | S, I, U(every progress column; **not** `ticket_id`) | — | S | — | — |
-| LangGraph checkpointer tables (Phase 6) | S, I, U | — | — | — | — |
+| checkpoints, checkpoint_writes | S, I, U | — | — | — | — |
+| checkpoint_blobs | S, I | — | — | — | — |
+| checkpoint_migrations | — | — | — | — | — |
 | tool_invocations | S, I | — | S | — | — |
 | action_proposals | S | — | S, I(run_id, ticket_id, action_type, transaction_id, card_id) | S | S, U(status, executed_at, execution_result) |
 | approvals | S | — | S | S | S, I (via `record_decision`) |
@@ -42,7 +44,7 @@ S = SELECT, I = INSERT, U = UPDATE, X = EXECUTE, — = nothing.
 | `record_decision(bigint, bigint, text, text)` | — | — | — | X | owner |
 | `expire_proposals()` | X | — | — | — | owner |
 
-**Implemented and tested:** `audit_events` (Phase 1, migrations 0001–0002) and all Phase 2 tables (migration 0003), and the Phase 5 tables and functions (migrations 0006–0007). `tests/integration/test_grants.py` compares the exact matrix, columns included.
+**Implemented and tested:** `audit_events` (Phase 1, migrations 0001–0002) and all Phase 2 tables (migration 0003), and the Phase 5 tables and functions (migrations 0006–0007), and the checkpoint tables (migration 0008). `tests/integration/test_grants.py` compares the exact matrix, columns included.
 
 `relay_approver` has no direct INSERT on `approvals`: the only write path is `record_decision`. `relay_tools` has no INSERT on `tool_invocations`: the MCP client wrapper (running as `relay_app`) writes every row, including refused calls.
 
@@ -141,3 +143,12 @@ The functions read the database clock with `clock_timestamp()`, an accepted exce
 - **Staff identity is picked in the UI** from the fictional `staff` table. There is no authentication, so anyone using the demo can act as a supervisor. Real deployments need an identity provider; out of scope (design §2 non-goals).
 - The MCP stdio server has no authentication: anyone who launches it locally can read any customer's resources. Accepted for a local demo.
 - All customer data is fictional and generated.
+
+## Agent safeguards (Phase 6)
+
+- The customer comes from the ticket row. Details the customer gives only narrow a search among that customer's own debits.
+- The model can call read-only tools only, through the gateway. Proposals, escalations and execution are called by code, from a decision made by pure rules.
+- Ticket text and policy text are fenced as untrusted data in every prompt. What limits an injection is that text cannot choose an action: an amount comes from the bank record, and a person approves it.
+- Any sign of loss or theft stops a card unblock, in the ticket, in another unresolved ticket of the customer, and again just before execution. It is a list of words, so the approver must still read the ticket. An approved unblock that was held back stays approved until it expires (24 hours after it was proposed).
+- Logs hold error types and fixed codes, not exception text, except for unexpected internal errors, whose traceback is logged.
+- There is no login. Anyone who can reach the API can read tickets and record decisions as any staff member (demo shortcut).

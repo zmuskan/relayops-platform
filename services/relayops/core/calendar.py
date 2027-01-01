@@ -9,7 +9,20 @@ from zoneinfo import ZoneInfo
 IST = ZoneInfo("Asia/Kolkata")
 
 BANK_HOLIDAYS: frozenset[date] = frozenset(
-    {date(2026, 10, 2), date(2026, 10, 20), date(2026, 11, 5)}
+    {
+        date(2026, 10, 2),
+        date(2026, 10, 20),
+        date(2026, 11, 5),
+        date(2026, 12, 25),
+        date(2027, 1, 26),
+        date(2027, 3, 22),
+        date(2027, 5, 3),
+        date(2027, 8, 16),
+        date(2027, 10, 4),
+        date(2027, 10, 29),
+        date(2027, 11, 15),
+        date(2027, 12, 24),
+    }
 )
 
 _SATURDAY = 5

@@ -43,6 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         commands.add_parser(name)
 
+    agent_parser = commands.add_parser("demo-agent")
+    agent_parser.add_argument("--report")
+
     test_parser = commands.add_parser("test")
     test_flags = test_parser.add_mutually_exclusive_group()
     test_flags.add_argument("--unit", action="store_true")
@@ -144,6 +147,9 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
         return [["uv", "run", "python", "-m", "relayops.mcp_server.launch"]]
     if command == "demo-approval":
         return [["uv", "run", "python", "-m", "relayops.demo.phase5"]]
+    if command == "demo-agent":
+        report = ["--report", args.report] if args.report else []
+        return [["uv", "run", "python", "-m", "relayops.demo.phase6", *report]]
     raise ValueError(f"Unsupported command: {command}")
 
 

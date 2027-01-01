@@ -1,8 +1,9 @@
 """The one Settings object. Values come from RELAYOPS_* env vars or a .env file."""
 
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import AwareDatetime, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
     relay_approver_password: SecretStr
     log_level: str = "INFO"
     data_dir: Path = DEFAULT_DATA_DIR
+    # Policy rules read this instead of the real time: the fixture data ends on a fixed day.
+    demo_now: AwareDatetime | None = None
 
 
 class DataSettings(BaseSettings):
@@ -61,6 +64,11 @@ class LLMSettings(BaseSettings):
     # Read without the RELAYOPS_ prefix: OPENAI_API_KEY is the variable everyone expects.
     openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
     llm_model: str | None = None  # RELAYOPS_LLM_MODEL, chosen from the key's model list
+    llm_provider: Literal["openai", "offline"] = "openai"  # offline: fixed rules, no model
+    llm_temperature: float | None = None  # sent only if set: some models reject it
+    # Prices in USD per million tokens. Without both, a run's cost is recorded as unknown.
+    llm_input_usd_per_million: float | None = Field(default=None, ge=0)
+    llm_output_usd_per_million: float | None = Field(default=None, ge=0)
 
 
 def load_llm_settings(env_file: str | None = ".env") -> LLMSettings:

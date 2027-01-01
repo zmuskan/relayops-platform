@@ -9,7 +9,18 @@ import openai
 import pytest
 
 from relayops.core.config import LLMSettings, load_llm_settings
-from relayops.core.llm import FakeLLM, LLMError, LLMUnavailable, OpenAIClient, llm_from_settings
+from relayops.core.llm import (
+    FakeLLM,
+    LLMError,
+    LLMOutputError,
+    LLMUnavailable,
+    OpenAIClient,
+    ToolCall,
+    ToolExchange,
+    ToolSpec,
+    Usage,
+    llm_from_settings,
+)
 
 SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"]}
 
@@ -27,7 +38,7 @@ def test_fake_llm_returns_scripted_and_records() -> None:
     first = llm.complete_json("sys", "user 1", SCHEMA, max_tokens=50)
     second = llm.complete_json("sys", "user 2", SCHEMA, max_tokens=50)
 
-    assert (first, second) == ({"answer": "one"}, {"answer": "two"})
+    assert (first.data, second.data) == ({"answer": "one"}, {"answer": "two"})
     assert [c.user for c in llm.calls] == ["user 1", "user 2"]
     assert llm.model_id == "fake-llm"
 
@@ -91,7 +102,7 @@ def _response(content: str | None, finish: str = "stop", refusal: str | None = N
 def test_openai_client_returns_the_parsed_object() -> None:
     client = _client_returning(_response('{"answer": "ok"}'))
 
-    assert client.complete_json("s", "u", SCHEMA, max_tokens=10) == {"answer": "ok"}
+    assert client.complete_json("s", "u", SCHEMA, max_tokens=10).data == {"answer": "ok"}
 
 
 @pytest.mark.parametrize(
@@ -112,3 +123,80 @@ def test_openai_client_failures_are_typed_and_leak_nothing(outcome: Any) -> None
         _client_returning(outcome).complete_json("s", "u", SCHEMA, max_tokens=10)
 
     assert "PRIVATE" not in str(exc.value)
+
+
+TOOLS = [ToolSpec("get_ticket_history", "Other tickets.", {"type": "object", "properties": {}})]
+REPORTED = SimpleNamespace(prompt_tokens=120, completion_tokens=7)
+
+
+def _tool_response(arguments: str, finish: str = "tool_calls") -> Any:
+    call = SimpleNamespace(
+        id="c2", type="function", function=SimpleNamespace(name="lookup", arguments=arguments)
+    )
+    message = SimpleNamespace(content=None, refusal=None, tool_calls=[call])
+    choice = SimpleNamespace(message=message, finish_reason=finish)
+    return SimpleNamespace(choices=[choice], usage=REPORTED)
+
+
+def _recording_client(response: Any, temperature: float | None = None) -> tuple[Any, list[Any]]:
+    client, requests = OpenAIClient(api_key="sk-x", model="m", temperature=temperature), []
+
+    def create(**kwargs: Any) -> Any:
+        requests.append(kwargs)
+        return response
+
+    client._client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    return client, requests
+
+
+def test_choose_tools_returns_calls_and_usage() -> None:
+    client, requests = _recording_client(_tool_response('{"transaction_id": 5}'))
+    done = ToolExchange(ToolCall("c1", "get_ticket_history", {}), '{"tickets": []}')
+
+    turn = client.choose_tools("s", "u", TOOLS, [done], max_tokens=10)
+
+    assert turn.calls == [ToolCall("c2", "lookup", {"transaction_id": 5})]
+    assert turn.usage == Usage(120, 7)
+    [request] = requests
+    assert [m["role"] for m in request["messages"]] == ["system", "user", "assistant", "tool"]
+    assert request["messages"][2]["tool_calls"][0]["id"] == request["messages"][3]["tool_call_id"]
+    assert request["tools"][0]["function"]["name"] == "get_ticket_history"
+    assert "temperature" not in request
+
+
+def test_choose_tools_without_calls_means_finished() -> None:
+    response = _response("I have enough.")
+    response.choices[0].message.tool_calls = None
+    client, _ = _recording_client(response)
+
+    assert client.choose_tools("s", "u", TOOLS, [], max_tokens=10).calls == []
+
+
+@pytest.mark.parametrize(
+    "response", [_tool_response('{"PRIVATE'), _tool_response("{}", finish="length")]
+)
+def test_unusable_tool_calls_are_typed_and_keep_their_cost(response: Any) -> None:
+    client, _ = _recording_client(response)
+
+    with pytest.raises(LLMOutputError) as exc:
+        client.choose_tools("s", "u", TOOLS, [], max_tokens=10)
+
+    assert "PRIVATE" not in str(exc.value)
+    assert exc.value.usage == Usage(120, 7)
+
+
+def test_an_outage_is_not_an_output_error() -> None:
+    with pytest.raises(LLMError) as exc:
+        _client_returning(openai.OpenAIError("down")).complete_json("s", "u", {}, max_tokens=1)
+
+    assert not isinstance(exc.value, LLMOutputError)
+
+
+def test_temperature_is_sent_only_when_configured() -> None:
+    client, requests = _recording_client(_response('{"a": 1}'), temperature=0.0)
+
+    client.complete_json("s", "u", SCHEMA, max_tokens=10)
+
+    assert requests[0]["temperature"] == 0.0
