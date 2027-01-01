@@ -43,7 +43,7 @@ To see the example ticket go from message to approved reversal, with a restart i
 python tasks.py demo-agent
 ```
 
-It uses an offline stand-in for the language model, so it costs nothing. [Saved output](reports/phase6/flagship_ticket.txt).
+It uses an offline stand-in for the language model, so it costs nothing. [Saved run and what it shows](reports/phase6/README.md).
 
 To work through the API instead, run `python tasks.py api` and open `/docs`. `RELAYOPS_LLM_PROVIDER=offline` is the setting in `.env.example`; `openai` uses a paid model. There is no login: anyone who can reach the API can approve, so keep it on your machine.
 

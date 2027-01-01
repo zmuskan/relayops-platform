@@ -1,0 +1,78 @@
+Run
+  status   | failure_reason |   model_id    | tokens |          intent           |     confidence      | uncertain | investigation_calls 
+-----------+----------------+---------------+--------+---------------------------+---------------------+-----------+---------------------
+ completed |                | offline-rules |      0 | transaction_charged_twice | 0.34928646523030893 | true      | 4
+
+Ticket: a guess is not stored as the intent
+  status   | intent_id | confidence | transaction_id 
+-----------+-----------+------------+----------------
+ escalated |           |     0.3493 |           8844
+
+Proposal and approval
+ action_type | amount_paise |  status  | decision | role  | hash_matches | approved_first 
+-------------+--------------+----------+----------+-------+--------------+----------------
+ reversal    |       850000 | executed | approve  | agent | t            | t
+
+The transfer and the credits that reverse it
+  id  |  status  | amount_paise | credits | credited_paise 
+------+----------+--------------+---------+----------------
+ 8844 | reversed |       850000 |       1 |         850000
+
+Escalations
+     reason     
+----------------
+ repeat_contact
+ low_confidence
+
+Tool calls
+    stage    |          tool           | allowed | error 
+-------------+-------------------------+---------+-------
+ investigate | get_customer_profile    | t       | 
+ investigate | get_transaction_history | t       | 
+ investigate | get_transfer_details    | t       | 
+ investigate | get_ticket_history      | t       | 
+ escalate    | create_escalation       | t       | 
+ escalate    | create_escalation       | t       | 
+ propose     | propose_refund          | t       | 
+ execute     | execute_approved_action | t       | 
+
+Audit events of the run
+   actor    |        event_type         
+------------+---------------------------
+ agent      | run.started
+ agent      | node.understand
+ agent      | node.classify
+ agent      | node.retrieve
+ agent      | node.investigate
+ agent      | node.validate
+ mcp_server | mcp.tool_call
+ mcp_server | mcp.tool_call
+ agent      | node.escalate
+ mcp_server | mcp.tool_call
+ agent      | node.propose
+ staff      | proposal.approved
+ agent      | node.wait_for_approval
+ database   | proposal.executed
+ mcp_server | mcp.tool_call
+ agent      | node.execute
+ agent      | node.respond
+ agent      | node.save
+ staff      | proposal.decision_refused
+
+Saved progress
+ checkpoints 
+-------------
+          13
+
+Every citation is a current policy section
+       source        | version |          section           | current 
+---------------------+---------+----------------------------+---------
+ POL-FAILED-TRANSFER | 1       | Manual reversal proposal   | t
+ POL-ESCALATION      | 1       | Amount and contact history | t
+ POL-ESCALATION      | 1       | Evidence and confidence    | t
+
+Messages sent by the agent
+ count 
+-------
+     2
+

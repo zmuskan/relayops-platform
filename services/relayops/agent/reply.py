@@ -72,8 +72,8 @@ FINDINGS: dict[Rule, str] = {
     "expectation, not a guaranteed date.",
     "reversal_overdue": "We found {payment}. It failed after the money left your account, and the "
     "5 business days in which an automatic reversal is expected have passed.",
-    "reversal_due": "We found {payment}. It failed after the money left your account, and no "
-    "reversal has been posted.",
+    "reversal_due": "We found {payment}. It failed after the money left your account, and it "
+    "was not reversed automatically.",
     "refund_due": "We found two identical charges within 10 minutes. The later one is {payment}.",
     "unblock_due": "Your card ending {card} is blocked because of wrong PIN attempts.",
     "pending_wait": "We found {payment}. It is still being processed and is within the normal "
