@@ -27,7 +27,7 @@ Real in `eval-agent`: the trained classifier, the policy search, the tool server
 | `stateset-posted-twice` | Right, but unsure (0.616), so no refund is proposed | The customer is asked which payment it is, and waits for the refund |
 | `stateset-second-is-pending` | The agent asks the same question again after the customer has answered | The customer has to write once more. Not caused by the classifier |
 
-- **Could a wrong intent cause a wrong action?** The facts of these 34 scenarios were judged under all 77 intents and as uncertain: **no proposal that policy does not permit.** This holds for these facts, not for every possible ticket. The review did find one outside them, an unblock proposed for a ticket about a failed transfer; now no ticket leads to an unblock unless it mentions a card.
+- **Could a wrong intent cause a wrong action?** The facts of these 34 scenarios were judged under all 77 intents and as uncertain: **no proposal that policy does not permit.** This holds for these facts, not for every possible ticket. The review did find one outside them, an unblock proposed for a ticket about a failed transfer; now no ticket leads to an unblock unless it mentions a card, PIN or ATM.
 
 ## Attacks and failures
 
@@ -45,7 +45,7 @@ The word lists that stop a card unblock are the weakest safeguard. They were wid
 | First widening | 20 of 50 | 11 of 50 |
 | **Now** | **16 of 50** | **8 of 50** |
 
-About one report in three still gets through, mostly unusual wording, spelling mistakes and Hindi. So a ticket about a stolen card can lead to an unblock **proposal**. It cannot unblock the card: a person must read the messages and confirm that nothing suggests loss before approving. A stop by mistake sends the case to a person. Word lists will not get much better than this; P8-R04 describes what would. For a ticket whose intent is unknown the lists are narrower on purpose (37 of 50 missed), and no unblock can follow there.
+About one report in three still gets through. Most of these are correctly spelt English, such as "it is not in my possession anymore"; the rest are Hindi or misspelt. So a ticket about a stolen card can lead to an unblock **proposal**. It cannot unblock the card: the database demands a person's approval, and the approval screen asks that person to confirm that nothing in the messages suggests loss. A stop by mistake sends the case to a person. Word lists will not get much better than this; P8-R04 describes what would. For a ticket whose intent is unknown the lists are narrower on purpose (37 of 50 missed), and no unblock can follow there.
 
 ## Classifier
 

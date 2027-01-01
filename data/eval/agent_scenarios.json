@@ -1462,6 +1462,12 @@
     "incomplete_evidence"
    ]
   },
-  "known_gap": "P8-R02: the agent repeats its question instead of handing the case to a person."
+  "known_gap": "P8-R02: the agent repeats its question instead of handing the case to a person.",
+  "known_problems": [
+   "wrong_ending:ask_which_transaction",
+   "missed_escalation:incomplete_evidence",
+   "wrong_run_status:completed",
+   "wrong_ticket_status:awaiting_customer"
+  ]
  }
 ]

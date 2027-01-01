@@ -120,6 +120,7 @@ class Scenario(_Strict):
     reply: str | None = None  # the customer's answer, followed by a second run
     decision: Literal["approve", "reject"] | None = None
     known_gap: str | None = None  # why the agent is known to fail this, until that is fixed
+    known_problems: list[str] = []  # exactly these; anything else is a regression
     while_waiting: str | None = None  # the customer writes this after the staff decision
     expected: Expected
 
@@ -129,6 +130,8 @@ class Scenario(_Strict):
             raise ValueError(f"{self.id}: give exactly one of fixture and customer")
         if self.customer is not None and self.ticket is None:
             raise ValueError(f"{self.id}: a made customer needs a ticket")
+        if (self.known_gap is None) != (not self.known_problems):
+            raise ValueError(f"{self.id}: known_gap and known_problems belong together")
         if (self.reply is None) != (not self.first_questions):
             raise ValueError(f"{self.id}: reply and first_questions belong together")
         wanted = self.expected

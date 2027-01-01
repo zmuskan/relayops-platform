@@ -44,6 +44,7 @@ def test_every_scenario_says_which_tools_it_needs_or_forbids() -> None:
         {"decision": "approve"},
         {"stateset_row": "billing-0002"},
         {"group": "stateset"},
+        {"known_gap": "P0"},
         {"surprise": 1},
     ],
 )
