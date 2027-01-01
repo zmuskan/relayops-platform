@@ -47,11 +47,25 @@ LOSS_INTENTS = frozenset({"lost_or_stolen_card", "compromised_card", "lost_or_st
 UNBLOCK_INTENTS = frozenset({"pin_blocked", "card_not_working"})
 POLICY_ONLY_WORKFLOWS = frozenset({"verification", "other"})
 
+_THING = r"(card|phone|wallet|purse)(?!\W+(payment|transaction|charge|refund|transfer))"
 _LOSS = re.compile(
-    r"\b(stolen|stole|theft|thief|robbed|fraud\w*|scam\w*|hacked|compromised|skimm\w+"
-    r"|(lost|missing|misplaced)\W+(\w+\W+){0,2}(card|phone|wallet|purse)"
-    r"|(card|phone|wallet|purse)\W+(\w+\W+){0,3}(lost|missing|misplaced)"
-    r"|(someone|somebody)\W+(\w+\W+){0,3}(used|using|tried|trying|has|took))\b",
+    r"\b(stolen|stole|theft|thief|robbed|robbery|snatched|pickpocket\w*|mugged|fraud\w*|scam\w*"
+    r"|hacked|compromised|cloned|skimm\w+|unauthori[sz]ed"
+    rf"|(lost|lose|missing|misplaced)\W+(\w+\W+){{0,4}}{_THING}"
+    rf"|{_THING}\W+(\w+\W+){{0,3}}(lost|missing|misplaced)"
+    r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|tried|trying|took|has|knows|entered)"
+    r"\W+(\w+\W+){0,3}(card|pin|otp|password|account|phone))\b",
+    re.IGNORECASE,
+)
+# An unblock hands a working card to whoever holds it, so any doubt about that is enough.
+_UNBLOCK_DOUBT = re.compile(
+    r"\b(someone|somebody|stranger|anyone|another person|other person|unknown|suspicious"
+    r"|lost|lose|losing|missing|gone|misplaced|left|found|recogni[sz]e\w*"
+    r"|(can't|cannot|can not|couldn't|could not|unable to)\W+(\w+\W+){0,2}(find|locate)"
+    r"|(not|never|wasn't|isn't|nobody|no one)\W+(\w+\W+){0,2}(me|mine|made|make|did|enter\w*"
+    r"|authori\w*|have my card|had my card)"
+    r"|(didn't|don't|haven't|hadn't)\W+(\w+\W+){0,2}(make|made|do|enter\w*|authori\w*|have|had"
+    r"|recogni\w*))\b",
     re.IGNORECASE,
 )
 
@@ -63,16 +77,21 @@ class Case:
     intent: str | None
     workflow: Workflow | None
     fields: ExtractedFields
+    subject: str
     messages: Sequence[TicketMessage]
     evidence: Sequence[Evidence]
     facts: Facts
     policy_sufficient: bool
 
 
-def reports_loss(intent: str | None, messages: Sequence[TicketMessage]) -> bool:
-    return intent in LOSS_INTENTS or any(
-        _LOSS.search(m.body) for m in messages if m.sender == "customer"
-    )
+def reports_loss(intent: str | None, subject: str, messages: Sequence[TicketMessage]) -> bool:
+    """Loss, theft or misuse, in the customer's own words or by a certain intent."""
+    if intent in LOSS_INTENTS:
+        return True
+    texts = [subject, *(m.body for m in messages if m.sender == "customer")]
+    texts = [t.replace("’", "'") for t in texts]
+    patterns = (_LOSS, _UNBLOCK_DOUBT) if intent in UNBLOCK_INTENTS else (_LOSS,)
+    return any(p.search(t) for p in patterns for t in texts)
 
 
 def names_a_transaction(fields: ExtractedFields) -> bool:
@@ -87,7 +106,7 @@ def names_a_transaction(fields: ExtractedFields) -> bool:
 
 def validate(case: Case, now: datetime) -> Decision:
     """Decide. The first matching rule wins; escalation triggers are added afterwards."""
-    if reports_loss(case.intent, case.messages):
+    if reports_loss(case.intent, case.subject, case.messages):
         decision, target = _decide("suspected_fraud", "escalate_only", "suspected_fraud"), None
     elif case.workflow == "card_problem":
         decision, target = _card_problem(case), None
@@ -219,6 +238,8 @@ def _card_problem(case: Case) -> Decision:
         return _decide("suspected_fraud", "escalate_only", "suspected_fraud")
     if case.intent not in UNBLOCK_INTENTS or not blocked:
         return _policy_answer(case)
+    if case.facts.loss_reported:
+        return _decide("suspected_fraud", "escalate_only", "suspected_fraud")
     if any(c.blocked_reason != "wrong_pin_attempts" for c in blocked):
         return _evidence_gap()
     if len(blocked) > 1:
@@ -243,7 +264,12 @@ def _transaction(case: Case, now: datetime) -> tuple[Decision, TransactionFact |
     if not names_a_transaction(fields) and (case.workflow is None or fields.transfer_date is None):
         return _decide("ask_details", "ask_customer", missing="transaction_details"), None
     if case.workflow == "duplicate_charge":
-        groups = duplicate_groups(matches)
+        named = {t.transaction_id for t in matches}
+        groups = [
+            g
+            for g in duplicate_groups([*matches, *case.facts.identical])
+            if named & {t.transaction_id for t in g}
+        ]
         if len(groups) == 1:
             return _duplicate(case, groups[0])
     if not matches:

@@ -6,8 +6,9 @@ search among that customer's own debits; they can never reach another customer's
 
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import Connection, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Connection, and_, func, or_, select, update
 
+from relayops.agent.rules import LOSS_INTENTS, reports_loss
 from relayops.agent.state import (
     CardFact,
     ClosedProposal,
@@ -24,12 +25,14 @@ from relayops.db.tables import (
     cards,
     customers,
     disputes,
+    intents,
     ticket_messages,
     tickets,
     transactions,
 )
 
 MAX_MATCHES = 50  # more than one already means "ask the customer"
+IDENTICAL_WITHIN = timedelta(hours=1)  # wide enough to see a third charge; the rule is stricter
 
 
 def ticket_messages_of(conn: Connection, ticket_id: int) -> list[TicketMessage]:
@@ -45,7 +48,6 @@ def find_matches(
     conn: Connection, customer_id: int, fields: ExtractedFields
 ) -> list[TransactionFact]:
     """The customer's debits, in any of their accounts, that fit every detail given."""
-    credit = transactions.alias("credit")
     conditions = [accounts.c.customer_id == customer_id, transactions.c.direction == "debit"]
     if fields.amount_paise is not None:
         conditions.append(transactions.c.amount_paise == fields.amount_paise)
@@ -63,6 +65,29 @@ def find_matches(
                 transactions.c.created_at < day + timedelta(days=1),
             )
         )
+    return _debits(conn, conditions)
+
+
+def find_identical(conn: Connection, match: TransactionFact) -> list[TransactionFact]:
+    """Other charges of the same amount at the same shop, close in time."""
+    return _debits(
+        conn,
+        [
+            accounts.c.id == match.account_id,
+            transactions.c.id != match.transaction_id,
+            transactions.c.direction == "debit",
+            transactions.c.rail == match.rail,
+            transactions.c.merchant == match.merchant,
+            transactions.c.amount_paise == match.amount_paise,
+            transactions.c.created_at.between(
+                match.created_at - IDENTICAL_WITHIN, match.created_at + IDENTICAL_WITHIN
+            ),
+        ],
+    )
+
+
+def _debits(conn: Connection, conditions: list[ColumnElement[bool]]) -> list[TransactionFact]:
+    credit = transactions.alias("credit")
     rows = conn.execute(
         select(transactions, credit.c.id.label("credited_by"))
         .join(accounts, transactions.c.account_id == accounts.c.id)
@@ -106,10 +131,30 @@ def _contact(conn: Connection, ticket_id: int, opened_at: datetime, transaction_
     )
 
 
+def loss_reported_elsewhere(conn: Connection, ticket_id: int) -> bool:
+    """Did this customer report loss or theft in another ticket that is not resolved yet?"""
+    other = tickets.alias("other")
+    rows = conn.execute(
+        select(other.c.id, other.c.subject, intents.c.label)
+        .join(tickets, tickets.c.customer_id == other.c.customer_id)
+        .outerjoin(intents, intents.c.id == other.c.intent_id)
+        .where(tickets.c.id == ticket_id, other.c.id != ticket_id, other.c.status != "resolved")
+    ).all()
+    return any(
+        # Only a loss intent counts here: the stricter unblock check is about its own ticket.
+        reports_loss(
+            r.label if r.label in LOSS_INTENTS else None, r.subject, ticket_messages_of(conn, r.id)
+        )
+        for r in rows
+    )
+
+
 def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> Facts:
     """Everything the rules need to know that is not in the evidence."""
     ticket = conn.execute(select(tickets).where(tickets.c.id == ticket_id)).one()
     matches = find_matches(conn, ticket.customer_id, fields)
+    identical = find_identical(conn, matches[0]) if len(matches) == 1 else []
+    debits = [*matches, *identical]
     card_rows = conn.execute(
         select(cards)
         .join(accounts, cards.c.account_id == accounts.c.id)
@@ -120,7 +165,7 @@ def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> F
         select(action_proposals).where(
             action_proposals.c.status.in_(("rejected", "expired")),
             or_(
-                action_proposals.c.transaction_id.in_([m.transaction_id for m in matches]),
+                action_proposals.c.transaction_id.in_([m.transaction_id for m in debits]),
                 action_proposals.c.card_id.in_([c.id for c in card_rows]),
             ),
         )
@@ -130,7 +175,8 @@ def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> F
             select(customers.c.kyc_status).where(customers.c.id == ticket.customer_id)
         ).scalar_one(),
         matches=matches,
-        contacts=[_contact(conn, ticket_id, ticket.opened_at, m.transaction_id) for m in matches],
+        identical=identical,
+        contacts=[_contact(conn, ticket_id, ticket.opened_at, m.transaction_id) for m in debits],
         cards=[
             CardFact(card_id=c.id, last4=c.last4, status=c.status, blocked_reason=c.blocked_reason)
             for c in card_rows
@@ -144,6 +190,7 @@ def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> F
             )
             for p in closed
         ],
+        loss_reported=loss_reported_elsewhere(conn, ticket_id),
     )
 
 

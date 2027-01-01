@@ -33,7 +33,10 @@ def decision(outcome: str = "propose", rule: str = "reversal_due", **more: Any) 
 def test_uncertain_tickets_are_investigated_only_if_there_is_something_to_look_up(
     fields: ExtractedFields, uncertain: bool, expected: str
 ) -> None:
-    assert graph.after_classify(state(fields=fields, uncertain=uncertain, messages=[])) == expected
+    assert (
+        graph.after_classify(state(fields=fields, uncertain=uncertain, subject="Help", messages=[]))
+        == expected
+    )
 
 
 def test_escalation_comes_before_a_proposal_and_ends_the_run_after_one() -> None:

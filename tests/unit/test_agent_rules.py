@@ -60,7 +60,7 @@ def seen(t: TransactionFact, **changes: Any) -> Evidence:
         "reversed_by_transaction_id": 99 if t.credited else None,
     }
     result = {"found": True, "transfer": transfer | changes}
-    return Evidence(tool="get_transfer_details", arguments={}, result=result, error=None)
+    return Evidence(tool="get_transfer_details", result=result, error=None)
 
 
 def profile(kyc: str, cards: list[CardFact]) -> Evidence:
@@ -68,7 +68,7 @@ def profile(kyc: str, cards: list[CardFact]) -> Evidence:
         "found": True,
         "profile": {"kyc_status": kyc, "cards": [c.model_dump() for c in cards]},
     }
-    return Evidence(tool="get_customer_profile", arguments={}, result=result, error=None)
+    return Evidence(tool="get_customer_profile", result=result, error=None)
 
 
 def card(number: int = 7, reason: str | None = "wrong_pin_attempts") -> CardFact:
@@ -82,6 +82,9 @@ def decide(
     intent: str | None = "failed_transfer",
     fields: ExtractedFields = AMOUNT,
     text: str = "please help",
+    subject: str = "Help",
+    loss_reported: bool = False,
+    identical: tuple[TransactionFact, ...] = (),
     kyc: str = "verified",
     cards: tuple[CardFact, ...] = (),
     closed: tuple[ClosedProposal, ...] = (),
@@ -101,8 +104,10 @@ def decide(
                 first_contact_at=first_contact or days_ago(7),
                 dispute_raised_at=dispute_raised,
             )
-            for t in matches
+            for t in (*matches, *identical)
         ],
+        identical=list(identical),
+        loss_reported=loss_reported,
         cards=list(cards),
         closed_proposals=list(closed),
     )
@@ -111,7 +116,7 @@ def decide(
     messages = [TicketMessage(sender="customer", body=text, sent_at=NOW)]
     if workflow is None:
         intent = None
-    return validate(Case(intent, workflow, fields, messages, evidence, facts, policy), NOW)
+    return validate(Case(intent, workflow, fields, subject, messages, evidence, facts, policy), NOW)
 
 
 def summary(d: Decision) -> tuple[str, str, list[str]]:
@@ -260,7 +265,7 @@ def test_no_proposal_without_confirmed_evidence(evidence: list[Evidence]) -> Non
 
 
 def test_a_failed_call_does_not_matter_once_the_fact_was_obtained() -> None:
-    failed = Evidence(tool="get_transfer_details", arguments={}, result=None, error="timeout")
+    failed = Evidence(tool="get_transfer_details", result=None, error="timeout")
 
     evidence = [failed, profile("verified", []), seen(txn()), failed]
 
@@ -371,7 +376,9 @@ def test_words_about_loss_or_fraud_stop_every_proposal(text: str) -> None:
 
 def test_ordinary_words_do_not_count_as_loss() -> None:
     for text in ("I lost my money in a failed transfer", "the transfer is missing"):
-        assert not reports_loss(None, [TicketMessage(sender="customer", body=text, sent_at=NOW)])
+        assert not reports_loss(
+            None, "", [TicketMessage(sender="customer", body=text, sent_at=NOW)]
+        )
 
 
 def test_card_rows() -> None:
@@ -432,3 +439,53 @@ def test_triggers_escalate_whatever_else_is_decided(
 def test_every_uncertain_decision_escalates() -> None:
     for matches in ((), (txn(),), (txn(1), txn(2)), (txn(status="completed"),)):
         assert "low_confidence" in decide(*matches, workflow=None).escalation_reasons
+
+
+UNBLOCK: dict[str, Any] = {
+    "workflow": "card_problem",
+    "intent": "card_not_working",
+    "cards": (card(),),
+}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My card was snatched on the bus, please unblock it",
+        "I was pickpocketed and my card is gone",
+        "I lost both my cards",
+        "I lost my new platinum debit card",
+        "My card has been cloned",
+        "I can't find my card anywhere",
+        "I can’t find my card",
+        "I did not enter any wrong PIN, that was not me",
+        "I left my card in a taxi",
+        "There are card transactions I never made",
+        "I have not had my card since the robbery",
+        "Someone entered the wrong PIN on my card, please unblock it",
+        "Somebody knows my PIN, and the card is blocked",
+        "unauthorised transactions; my PIN is blocked",
+    ],
+)
+def test_any_doubt_about_who_holds_the_card_stops_an_unblock(text: str) -> None:
+    assert decide(**UNBLOCK, text=text).rule == "suspected_fraud"
+    assert decide(**UNBLOCK, subject=text).rule == "suspected_fraud"
+
+
+def test_a_loss_reported_in_another_ticket_stops_an_unblock() -> None:
+    assert decide(**UNBLOCK, loss_reported=True).rule == "suspected_fraud"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Can someone check why my payment has failed?",
+        "Can someone check if this has been refunded?",
+        "Could someone see why it has not arrived?",
+        "I sent money to someone but it has not arrived",
+        "My UPI transfer to someone I know has failed",
+        "My card payment is missing",
+    ],
+)
+def test_ordinary_requests_about_a_transfer_are_not_fraud_reports(text: str) -> None:
+    assert decide(txn(), text=text).rule == "reversal_due"

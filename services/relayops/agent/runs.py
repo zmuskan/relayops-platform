@@ -26,6 +26,7 @@ from relayops.db.tables import (
 )
 
 ACTIVE = ("running", "awaiting_approval")
+UNPRICED = "usage.unpriced"  # audit event: tokens were used and no price was configured
 ONE_ACTIVE_RUN = "agent_runs_one_active_per_ticket"
 RESTARTED = "process_restart"
 
@@ -96,21 +97,27 @@ def start(app: Engine, ticket_id: int, model_id: str) -> UUID:
     raise RunActive(f"ticket {ticket_id} already has an active run")
 
 
-def add_usage(app: Engine, run_id: UUID, usage: Usage, cost_usd_micros: int) -> None:
+def add_usage(app: Engine, run_id: UUID, usage: Usage, cost_usd_micros: int | None) -> None:
+    """Add one model call. Without a price (None) the run is marked: its cost is not known."""
     with app.begin() as conn:
+        if cost_usd_micros is None and usage.input_tokens + usage.output_tokens:
+            record_event(conn, run_id, UNPRICED, {})
         conn.execute(
             update(agent_runs)
             .where(agent_runs.c.id == run_id)
             .values(
                 input_tokens=agent_runs.c.input_tokens + usage.input_tokens,
                 output_tokens=agent_runs.c.output_tokens + usage.output_tokens,
-                cost_usd_micros=agent_runs.c.cost_usd_micros + cost_usd_micros,
+                cost_usd_micros=agent_runs.c.cost_usd_micros + (cost_usd_micros or 0),
             )
         )
 
 
-def attach_proposal(app: Engine, run_id: UUID, proposal_id: int, interim: str) -> None:
-    """Remember the proposal this run waits on and, the first time, tell the customer."""
+def attach_proposal(app: Engine, run_id: UUID, proposal_id: int, interim: str | None) -> None:
+    """Remember the proposal this run waits on and, the first time, tell the customer.
+
+    `interim` is None if the proposal was decided before.
+    """
     with app.begin() as conn:
         attached = conn.execute(
             update(agent_runs)
@@ -118,7 +125,7 @@ def attach_proposal(app: Engine, run_id: UUID, proposal_id: int, interim: str) -
             .values(awaiting_proposal_id=proposal_id)
             .returning(agent_runs.c.ticket_id)
         ).scalar_one_or_none()
-        if attached is not None:
+        if attached is not None and interim is not None:
             _send(conn, attached, interim)
 
 

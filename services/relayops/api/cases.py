@@ -77,7 +77,7 @@ class CitationOut(BaseModel):
 
 
 class RunDetail(BaseModel):
-    """`cost_known` is false when no prices are configured: then the cost is not zero."""
+    """`cost_known` is false if tokens were used while no price was configured."""
 
     run_id: UUID
     ticket_id: int
@@ -160,7 +160,7 @@ def timeline(
     return sorted(items, key=lambda item: item.at)
 
 
-def _run_detail(app: Engine, run_id: UUID, cost_known: bool) -> RunDetail:
+def _run_detail(app: Engine, run_id: UUID) -> RunDetail:
     found = _rows(app, select(agent_runs).where(agent_runs.c.id == run_id))
     if not found:
         raise HTTPException(404, "run not found")
@@ -185,7 +185,7 @@ def _run_detail(app: Engine, run_id: UUID, cost_known: bool) -> RunDetail:
         run_id=run.id,
         ticket_id=run.ticket_id,
         status=run.status,
-        timeline=timeline(events, calls, decided),
+        timeline=timeline([e for e in events if e.event_type != runs.UNPRICED], calls, decided),
         response=final.get("response"),
         proposal_id=run.awaiting_proposal_id,
         citations=final.get("citations", []),
@@ -196,7 +196,7 @@ def _run_detail(app: Engine, run_id: UUID, cost_known: bool) -> RunDetail:
         input_tokens=run.input_tokens,
         output_tokens=run.output_tokens,
         cost_usd_micros=run.cost_usd_micros,
-        cost_known=cost_known or run.input_tokens + run.output_tokens == 0,
+        cost_known=not any(e.event_type == runs.UNPRICED for e in events),
     )
 
 
@@ -260,7 +260,7 @@ def case_routes(app: Engine, approver: Engine, agent: AgentService | None) -> AP
 
     @router.get("/runs/{run_id}")
     def get_run(run_id: UUID) -> RunDetail:
-        return _run_detail(app, run_id, agent is not None and agent.prices is not None)
+        return _run_detail(app, run_id)
 
     @router.post("/runs/{run_id}/resume", status_code=202)
     def resume_run(run_id: UUID, background: BackgroundTasks) -> RunSummary:

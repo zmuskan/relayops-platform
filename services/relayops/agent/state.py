@@ -68,10 +68,9 @@ class ExtractedFields(BaseModel):
 
 
 class Evidence(BaseModel):
-    """One investigation call. `arguments` are the model's own, without the injected scope."""
+    """What one investigation call returned. `tool_invocations` also has its arguments."""
 
     tool: str
-    arguments: dict[str, Any]
     result: dict[str, Any] | None
     error: str | None
 
@@ -118,9 +117,12 @@ class Facts(BaseModel):
 
     kyc_status: str
     matches: list[TransactionFact]  # the customer's debits that fit the details given
+    # Charges like the only match, close to it: one reference names one of two equal charges.
+    identical: list[TransactionFact] = []
     contacts: list[Contact]  # one per match
     cards: list[CardFact]
     closed_proposals: list[ClosedProposal]
+    loss_reported: bool = False  # in another unresolved ticket of this customer
 
 
 class Decision(BaseModel):

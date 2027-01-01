@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictStr
 
@@ -24,12 +25,20 @@ def _decision_refused(_: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _invalid_request(_: Request, exc: Exception) -> JSONResponse:
+    """FastAPI's answer without the input, which may be impossible to send back as JSON."""
+    assert isinstance(exc, RequestValidationError)
+    errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
+
+
 def create_app(
     db_ping: Callable[[], None],
     classifier: IntentClassifier | None = None,
     cases: APIRouter | None = None,
 ) -> FastAPI:
     app = FastAPI(title="RelayOps")
+    app.add_exception_handler(RequestValidationError, _invalid_request)
     if cases is not None:
         app.include_router(cases)
         app.add_exception_handler(DecisionRefused, _decision_refused)

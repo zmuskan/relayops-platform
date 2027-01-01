@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 
 STOP_ATTEMPTS = 3
 STOP_RETRY_SECONDS = 1.0
+MCP_TIMEOUT_SECONDS = 60.0  # for connecting and listing; the gateway sets one for each call
 
 
 class NoCheckpoint(Exception):
@@ -93,7 +94,11 @@ class AgentService:
 
     async def resume(self, run_id: UUID) -> bool:
         """Continue a waiting run if its proposal was decided. False if there is nothing to do."""
-        approval = await anyio.to_thread.run_sync(runs.claim, self.app, run_id)
+        try:
+            approval = await anyio.to_thread.run_sync(runs.claim, self.app, run_id)
+        except SQLAlchemyError as exc:  # the run still waits, so it can be resumed later
+            logger.error("run %s: cannot resume (%s)", run_id, type(exc).__name__)
+            return False
         if approval is None:
             return False
         await self._guarded(run_id, approval)
@@ -112,15 +117,23 @@ class AgentService:
         runs.stop_orphans(self.app)
 
     async def resume_ready(self) -> None:
-        """Continue every waiting run whose proposal was decided or has expired."""
-        for run_id in await anyio.to_thread.run_sync(runs.ready_to_resume, self.app):
+        """Continue every waiting run whose proposal was decided or has expired.
+
+        Must not raise: it runs next to the API, and an error would take the API down.
+        """
+        try:
+            ready = await anyio.to_thread.run_sync(runs.ready_to_resume, self.app)
+        except SQLAlchemyError as exc:
+            logger.error("cannot look for runs to resume (%s)", type(exc).__name__)
+            return
+        for run_id in ready:
             await self.resume(run_id)
 
     async def _guarded(self, run_id: UUID, approval: Approval | None) -> None:
         failure: Exception | None = None
         connected = False
         try:
-            async with Client(self.server) as client:
+            async with Client(self.server, read_timeout_seconds=MCP_TIMEOUT_SECONDS) as client:
                 connected = True
                 try:
                     await self._work(client, run_id, approval)
@@ -183,7 +196,7 @@ class AgentService:
             step = Command(resume=decided)
 
     def _count(self, run_id: UUID, usage: Usage) -> None:
-        cost = self.prices.cost_usd_micros(usage) if self.prices else 0
+        cost = self.prices.cost_usd_micros(usage) if self.prices else None
         runs.add_usage(self.app, run_id, usage, cost)
 
     def _initial_state(self, run_id: UUID) -> RunState:

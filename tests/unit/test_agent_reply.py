@@ -88,7 +88,7 @@ def test_every_rule_has_a_reply_and_a_policy() -> None:
 
 
 def test_a_grounded_paragraph_may_be_added() -> None:
-    explanation = "The policy allows a proposal 2 business days after your first contact."
+    explanation = "The policy allows a proposal 2 business days after the first contact."
 
     assert explanation_problem(explanation, CITED, "reply", [CHUNK]) is None
 
@@ -104,7 +104,11 @@ def test_a_grounded_paragraph_may_be_added() -> None:
         ("Write to help@bank", "link_or_contact"),
         ("Please reply with your card number and PIN.", "credential_request"),
         ("The money arrives tomorrow.", "promised_time"),
-        ("You get it within two days.", "promised_time"),
+        ("You get it within two days.", "unsupported_number"),
+        ("It happens within a week.", "promised_time"),
+        ("Your account is in order.", "not_impersonal"),
+        ("Type the code.", "not_impersonal"),
+        ("The m\u043eney is safe.", "unsupported_characters"),
         ("Your request will be approved.", "predicted_decision"),
         ("The money has already been refunded.", "claims_completion"),
         ("Your card is now active.", "claims_completion"),

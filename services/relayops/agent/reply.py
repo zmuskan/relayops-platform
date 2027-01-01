@@ -1,7 +1,8 @@
 """The reply to the customer: outcome sentences written by code, explanation by the model.
 
-What happened to the customer's money is never left to a model. Its paragraph is added only
-if it passes `explanation_problem`; otherwise the reply stands without it.
+What happened to the customer's money is never left to a model. Its paragraph may only
+describe the policy, in the third person, and is added only if it passes
+`explanation_problem`; otherwise the reply stands without it.
 """
 
 import re
@@ -113,13 +114,21 @@ def _day(moment: datetime) -> str:
 
 
 def _payment(t: TransactionFact) -> str:
-    kind = f"card payment at {t.merchant}" if t.merchant else f"{t.rail} transfer"
+    if t.rail == "CARD":
+        kind = f"card payment at {t.merchant}" if t.merchant else "card payment"
+    else:
+        kind = f"{t.rail} payment to {t.merchant}" if t.merchant else f"{t.rail} transfer"
     return f"your {kind} of {rupees(t.amount_paise)} on {_day(t.created_at)}"
 
 
 def _finding(decision: Decision, facts: Facts) -> str:
     target = next(
-        (t for t in facts.matches if t.transaction_id == decision.target_transaction_id), None
+        (
+            t
+            for t in [*facts.matches, *facts.identical]
+            if t.transaction_id == decision.target_transaction_id
+        ),
+        None,
     )
     card = next((c.last4 for c in facts.cards if c.card_id == decision.target_card_id), "")
     return FINDINGS[decision.rule].format(payment=_payment(target) if target else "", card=card)
@@ -162,9 +171,17 @@ def with_sources(text: str, citations: Sequence[Citation]) -> str:
 
 # --- checks on the model's paragraph ---------------------------------------------------
 
+# Anything else could hide a word from the patterns below, or be impossible to store.
+_PLAIN_TEXT = re.compile(r"[\n\x20-\x7e₹‘’“”–—…]*")
+_NUMBER_WORD = re.compile(
+    r"\b(two|three|four|five|six|seven|eight|nine|zero|ten|eleven|twelve|\w+teen|twenty|thirty"
+    r"|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|crore|dozen|few|couple"
+    r"|several)\b",
+    re.I,
+)
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _FORBIDDEN = {
-    "link_or_contact": re.compile(r"https?:|www\.|\S@\S|\b\w+\.(com|in|net|org|io)\b", re.I),
+    "link_or_contact": re.compile(r"https?:|www\.|\S@\S|\w\.[a-z]|\[\.\]|\bdot\b", re.I),
     "credential_request": re.compile(
         r"\b(send|share|tell|give|provide|reply with|confirm|enter|submit)\b.{0,60}"
         r"\b(pin|otp|cvv|password|passcode|card number|account number|code)\b",
@@ -178,20 +195,34 @@ _FORBIDDEN = {
     ),
     "predicted_decision": re.compile(
         r"\b(will|shall|is going to|sure to|certain to)\W+(\w+\W+){0,3}"
-        r"(approved?|refund\w*|revers\w*|credit\w*|returned?|unblock\w*)\b",
+        r"(approved?|refund\w*|revers\w*|credit\w*|returned?|unblock\w*|receive|get|arrive|pay)\b",
+        re.I,
+    ),
+    "claims_completion": re.compile(
+        r"\b(has|have|had|was|were|is|are|been|now|already|successfully)\W+(\w+\W+){0,3}"
+        r"(refunded|reversed|credited|returned|unblocked|paid|approved|executed|active|processed"
+        r"|sent|through|back|working)\b"
+        r"|\b(refund|money|amount|reversal|card|payment)\W+(\w+\W+){0,2}"
+        r"(works|processed|complete|sent|arrived|back|done)\b"
+        r"|\bwe('ve| have)?\W+(\w+\W+){0,2}"
+        r"(refunded|reversed|credited|returned|unblocked|approved)\b",
+        re.I,
+    ),
+    # The general rule behind the others: a paragraph about policy speaks to nobody, asks
+    # nothing and tells nobody to do anything.
+    "not_impersonal": re.compile(
+        r"\b(you|your|yours|we|us|our|ours|i|me|my)\b|\?"
+        r"|(^|[.!:;\n])\W*(please\W+)?(call|visit|open|click|type|message|text|read|send|share"
+        r"|tell|reply|dial|scan|install|download|enter|submit|provide|go|log|contact|write|use"
+        r"|see)\b",
         re.I,
     ),
 }
-_COMPLETED = re.compile(
-    r"\b(has|have|had|was|were|is|are|been|now|already|successfully)\W+(\w+\W+){0,3}"
-    r"(refunded|reversed|credited|returned|unblocked|paid|approved|executed|active)\b"
-    r"|\bwe('ve| have)?\W+(\w+\W+){0,2}(refunded|reversed|credited|returned|unblocked|approved)\b",
-    re.I,
-)
 
 
 def _numbers(text: str) -> set[str]:
-    return {n.replace(",", "") for n in _NUMBER.findall(text)}
+    words = {word.lower() for word in _NUMBER_WORD.findall(text)}
+    return words | {n.replace(",", "") for n in _NUMBER.findall(text)}
 
 
 def explanation_problem(
@@ -211,10 +242,13 @@ def explanation_problem(
     offered = {(c.source_id, c.version, c.section) for c in chunks}
     if not citations or any((c.source_id, c.version, c.section) not in offered for c in citations):
         return "invalid_citation"
-    supplied = _numbers(reply + " " + " ".join(f"{c.version} {c.content}" for c in chunks))
-    if _numbers(explanation) - supplied:
+    if not _PLAIN_TEXT.fullmatch(explanation):
+        return "unsupported_characters"
+    explanation = explanation.replace("’", "'")
+    source = reply + " " + " ".join(f"{c.version} {c.content}" for c in chunks)
+    if _numbers(explanation) - _numbers(source):
         return "unsupported_number"
     for problem, pattern in _FORBIDDEN.items():
         if pattern.search(explanation):
             return problem
-    return "claims_completion" if _COMPLETED.search(explanation) else None
+    return None

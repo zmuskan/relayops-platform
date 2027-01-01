@@ -41,6 +41,7 @@ from relayops.rag.retrieve import RetrievalResult
 UNDERSTAND_ATTEMPTS = 3
 MAX_TOKENS = 1000
 MAX_QUERY_CHARS = 500
+LOSS_REPORTED = "loss_reported"  # ours, not one of the database's answers
 MAX_CLASSIFY_CHARS = 2000
 # A refusal with one of these reasons is a past decision by people, not a problem to look into.
 CLOSED_PROPOSALS: dict[str, EscalationReason] = {
@@ -183,6 +184,7 @@ class Nodes:
                 intent=None if uncertain else state["intent"],
                 workflow=None if uncertain else state["workflow"],
                 fields=state["fields"] or ExtractedFields(),
+                subject=state["subject"],
                 messages=state["messages"],
                 evidence=state["evidence"],
                 facts=state["facts"],
@@ -211,7 +213,9 @@ class Nodes:
         if result["status"] == "refused":
             return {"proposal_id": None, "proposal_refusal": result["reason"]}
         proposal_id = int(result["proposal_id"])
-        interim = reply.interim_reply(decision, state["facts"])
+        # Another run may have made this proposal, and a person may have decided it already.
+        pending = result["status"] == "pending_approval"
+        interim = reply.interim_reply(decision, state["facts"]) if pending else None
         await anyio.to_thread.run_sync(
             runs.attach_proposal, self._deps.app, state["run_id"], proposal_id, interim
         )
@@ -230,8 +234,28 @@ class Nodes:
         return {"approval": approval}
 
     async def execute(self, state: RunState) -> RunState:
-        """The database decides whether the approval is good. This only asks."""
+        """The database decides whether the approval is good. This only asks.
+
+        A card is not unblocked if the customer reported it lost after the proposal was made.
+        """
         proposal_id = state["proposal_id"]
+
+        def stored_status() -> str | None:
+            with self._deps.app.connect() as conn:
+                return conn.execute(
+                    select(action_proposals.c.status).where(action_proposals.c.id == proposal_id)
+                ).scalar_one_or_none()
+
+        def unsafe_now() -> bool:
+            with self._deps.app.connect() as conn:
+                return facts.loss_reported_elsewhere(conn, state["ticket_id"])
+
+        if (
+            state["decision"].action_type == "card_unblock"
+            and await anyio.to_thread.run_sync(stored_status) == "approved"
+            and await anyio.to_thread.run_sync(unsafe_now)
+        ):
+            return {"execution": ExecutionOutcome(status="approved", reason=LOSS_REPORTED)}
         outcome = await self._deps.gateway.call(
             "execute", "execute_approved_action", {"proposal_id": proposal_id}
         )
@@ -240,12 +264,6 @@ class Nodes:
                 status=outcome.result["status"], reason=outcome.result["reason"]
             )
             return {"execution": result}
-
-        def stored_status() -> str | None:
-            with self._deps.app.connect() as conn:
-                return conn.execute(
-                    select(action_proposals.c.status).where(action_proposals.c.id == proposal_id)
-                ).scalar_one_or_none()
 
         # No answer does not mean no effect: the record says what happened.
         status = await anyio.to_thread.run_sync(stored_status)
@@ -333,6 +351,8 @@ def escalation_reasons(state: RunState) -> list[EscalationReason]:
         return [CLOSED_PROPOSALS.get(refusal, "action_refused")]
     execution = state.get("execution")
     if execution is not None:
+        if execution.reason == LOSS_REPORTED:
+            return ["suspected_fraud"]
         expired = execution.status == "expired" or execution.reason == "proposal_expired"
         return ["expired_proposal" if expired else "action_refused"]
     approval = state.get("approval")
@@ -358,6 +378,8 @@ def ending_of(state: RunState) -> tuple[runs.RunEnding, runs.TicketEnding]:
         return "completed", "awaiting_customer"
     if decision.rule in ("reversal_wait", "pending_wait"):
         return "completed", "open"  # the money is still out: never "resolved"
+    if decision.rule == "policy_answer" and state["response_source"] == "template":
+        return "completed", "open"  # the reply names the policy but does not explain it
     return "completed", "resolved"
 
 
@@ -399,7 +421,7 @@ def after_classify(state: RunState) -> str:
     """An uncertain guess picks nothing. Without a record to look up, ask instead."""
     fields = state["fields"] or ExtractedFields()
     nothing_to_check = not rules.names_a_transaction(fields) and not rules.reports_loss(
-        None, state["messages"]
+        None, state["subject"], state["messages"]
     )
     return "clarify" if state["uncertain"] and nothing_to_check else "retrieve"
 

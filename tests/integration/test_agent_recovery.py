@@ -8,14 +8,17 @@ from uuid import UUID
 import anyio
 import pytest
 from mcp.client.stdio import StdioServerParameters
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 
 from relayops.agent import runs
 from relayops.agent.graph import Nodes
 from relayops.agent.service import AgentService
+from relayops.core.config import Settings
 from relayops.core.llm import FakeLLM, LLMError, LLMOutputError
 from relayops.data.scenarios import SCENARIOS
 from relayops.db.tables import knowledge_documents
+from relayops.mcp_server.launch import server_parameters
 from relayops.rag.retrieve import RetrievalError
 from tests.integration.agent_world import World
 from tests.integration.bank import Scenario
@@ -377,3 +380,30 @@ def test_a_run_without_a_checkpoint_says_so(world: World) -> None:
 
     row = world.row(run_id)
     assert (row.status, row.failure_reason) == ("awaiting_approval", "checkpoint_missing")
+
+
+def test_a_lost_database_while_looking_for_runs_does_not_stop_the_api(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    _, run_id = waiting(world)
+    world.use(app=create_engine("postgresql+psycopg://someone:hunter2@127.0.0.1:1/none"))
+
+    anyio.run(world.service.resume_ready)
+
+    assert world.resume(run_id) is False
+    assert "cannot look for runs" in caplog.text
+    assert "hunter2" not in caplog.text
+
+
+def test_flagship_with_the_real_server_process(
+    world: World, settings: Settings, test_owner_url: str
+) -> None:
+    on_test = settings.model_copy(update={"owner_database_url": SecretStr(test_owner_url)})
+    world.use(server=server_parameters(on_test, "unused"))
+    case, run_id = waiting(world)
+    world.decide(run_id, "approve")
+
+    assert world.resume(run_id)
+
+    assert world.row(run_id).status == "completed"
+    assert credits(world, case) == 1
