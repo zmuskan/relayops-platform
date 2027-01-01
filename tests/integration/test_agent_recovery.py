@@ -19,17 +19,17 @@ from relayops.core.config import Settings
 from relayops.core.llm import FakeLLM, LLMError, LLMOutputError
 from relayops.data.scenarios import SCENARIOS
 from relayops.db.tables import knowledge_documents
+from relayops.evaluation.customers import EvalCustomer
 from relayops.mcp_server.launch import server_parameters
 from relayops.rag.retrieve import RetrievalError
 from tests.integration.agent_world import World
-from tests.integration.bank import Scenario
 
 pytestmark = pytest.mark.integration
 
 Patch = pytest.MonkeyPatch
 
 
-def waiting(world: World) -> tuple[Scenario, UUID]:
+def waiting(world: World) -> tuple[EvalCustomer, UUID]:
     """The flagship ticket, paused for approval."""
     case = world.bank.scenario(SCENARIOS["example_failed_with_debit"])
     run_id = world.run(case.ticket_id, "transaction_charged_twice", uncertain=True)
@@ -53,7 +53,7 @@ def break_once(patch: Patch, node: str, *, after: bool) -> None:
     patch.setattr(Nodes, node, faulty)
 
 
-def credits(world: World, case: Scenario) -> int:
+def credits(world: World, case: EvalCustomer) -> int:
     return len(world.bank.credits_for(case.transaction_ids[0]))
 
 

@@ -69,9 +69,10 @@ class World:
     def __init__(self, roles: RoleEngine, bank: Bank, saver: ThreadedPostgresSaver) -> None:
         self.bank = bank
         self.app, self.approver = roles("relay_app"), roles("relay_approver")
+        self.tools = roles("relay_tools")
         self.service = AgentService(
             app=self.app,
-            server=build_server(roles("relay_tools"), policies),
+            server=build_server(self.tools, policies),
             checkpointer=saver,
             llm=OfflineModel(),
             prices=None,

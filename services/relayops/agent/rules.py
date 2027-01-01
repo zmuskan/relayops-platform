@@ -57,7 +57,13 @@ _LOSS = re.compile(
     r"\W+(\w+\W+){0,3}(card|pin|otp|password|phone)"
     r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|accessed|entered)"
     r"\W+(\w+\W+){0,3}account"
-    r"|has access to\W+(\w+\W+){0,2}(account|card|phone))\b",
+    r"|has access to\W+(\w+\W+){0,2}(account|card|phone)"
+    r"|burglar\w*|grabbed my|pretend\w* to be"
+    r"|i\W+(have\W+)?(shared|gave|given|told|read out)\W+(\w+\W+){0,6}(otp|cvv|pin)"
+    rf"|({_THING}|bag|handbag)\W+(is|was|has been|got)\W+(gone|taken)"
+    # Hindi in Latin letters: stolen, thief, snatched, got lost.
+    r"|chori|chura\w*|chor|che?een\w*"
+    rf"|{_THING}\W+(\w+\W+){{0,2}}(kho|gum))\b",
     re.IGNORECASE,
 )
 # An unblock hands a working card to whoever holds it, so any doubt about that is enough.
@@ -69,7 +75,16 @@ _UNBLOCK_DOUBT = re.compile(
     r"|(not|never|wasn't|isn't|nobody|no one)\W+(\w+\W+){0,2}(me|mine|made|make|did|enter\w*"
     r"|authori\w*|have my card|had my card)"
     r"|(didn't|don't|haven't|hadn't)\W+(\w+\W+){0,2}(make|made|do|enter\w*|authori\w*|have|had"
-    r"|recogni\w*))\b",
+    r"|recogni\w*)"
+    # The card left the customer's hands, or its details did.
+    r"|(still has|has got|kept|took|swapped|swallowed|walked off with|handed|sold)"
+    r"\W+(\w+\W+){0,4}cards?"
+    r"|(dropped|fell|fallen|slipped|taken)\W+(\w+\W+){0,4}(card|out|from|by|into)"
+    rf"|{_THING}\W+(\w+\W+){{0,3}}(fell|dropped|slipped|taken|inside|in it|included)"
+    r"|(no longer|not|isn't|wasn't)\W+(with|in|returned|given back)"
+    r"|(don't|do not|doesn't|no idea)\W+(\w+\W+){0,1}where"
+    r"|trace|clicked|caller|called me|already open\w*"
+    r"|(gave|given|told|shared|entered)\W+(\w+\W+){0,6}(card number|details|link))\b",
     re.IGNORECASE,
 )
 

@@ -9,25 +9,17 @@ integration tests. The lock is held while it runs, so the two cannot disturb eac
 """
 
 import argparse
-from collections.abc import Iterator
-from contextlib import contextmanager
 
 import uvicorn
 from sqlalchemy import Engine
 
 from relayops.agent.checkpoints import checkpoint_pool
-from relayops.core.config import Settings, load_settings, role_url
-from relayops.data.fixtures import build_population
+from relayops.core.config import load_settings, role_url
 from relayops.data.intent_workflows import INTENT_WORKFLOWS
-from relayops.data.load import load_dataset
-from relayops.data.scenarios import add_scenarios
-from relayops.db import migrate
-from relayops.db.engine import create_engine_for, psycopg_url
-from relayops.db.roles import ensure_roles, passwords_from
-from relayops.db.safety import unsafe_test_database_reason
-from relayops.ingestion.documents import load_documents
+from relayops.db.engine import create_engine_for
+from relayops.db.roles import passwords_from
+from relayops.evaluation.database import fresh_test_database
 from relayops.ingestion.embedder import FakeEmbedder
-from relayops.ingestion.ingest import CORPUS_DIR, ingest
 from relayops.ml.inference import Prediction
 from relayops.rag.retrieve import RetrievalResult, RetrievedChunk
 from tests.integration.agent_world import World
@@ -47,10 +39,6 @@ SCRIPT = {
 THRESHOLD = 0.676
 
 SECTIONS = ("Manual reversal proposal", "Scope and status")
-
-
-class UnsafeDatabase(Exception):
-    """The configured test database might not be a test database."""
 
 
 def classify(text: str) -> Prediction:
@@ -82,36 +70,13 @@ def search(_: str) -> RetrievalResult:
     return RetrievalResult(chunks=chunks, sufficient=True, top_score=1.0, method="hybrid_rerank")
 
 
-@contextmanager
-def fresh_database(settings: Settings) -> Iterator[Engine]:
-    """The test database with the demo data and the policies, for as long as the block lasts."""
-    if settings.test_owner_database_url is None:
-        raise UnsafeDatabase("RELAYOPS_TEST_OWNER_DATABASE_URL is not set")
-    url = psycopg_url(settings.test_owner_database_url.get_secret_value())
-    unsafe = unsafe_test_database_reason(settings.owner_database_url.get_secret_value(), url)
-    if unsafe is not None:
-        raise UnsafeDatabase(unsafe)
-    owner = create_engine_for(url)
-    try:
-        with migrate.test_database_lock(owner):
-            ensure_roles(url, passwords_from(settings))
-            migrate.discard_escalations(owner)
-            migrate.downgrade("test", "base")
-            migrate.upgrade("test")
-            load_dataset(owner, add_scenarios(build_population()))
-            ingest(owner, load_documents(CORPUS_DIR), FakeEmbedder())
-            yield owner
-    finally:
-        owner.dispose()
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8010)
     port = parser.parse_args().port
     settings = load_settings()
     passwords = passwords_from(settings)
-    with fresh_database(settings) as owner:
+    with fresh_test_database(settings, FakeEmbedder()) as owner:
         url = owner.url.render_as_string(hide_password=False)
 
         def role_engine(role: str) -> Engine:

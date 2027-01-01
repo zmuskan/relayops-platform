@@ -1,0 +1,1331 @@
+[
+ {
+  "id": "failed-transfer-example",
+  "group": "fixture",
+  "about": "The example ticket: failed UPI transfer, debited, two earlier contacts",
+  "fixture": "CUST-9001",
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_due"
+   ],
+   "proposal": {
+    "action": "reversal",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "reversal",
+     "target": 0
+    }
+   ],
+   "escalations": [
+    "repeat_contact"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "pending-within-time",
+  "group": "fixture",
+  "about": "IMPS pending since last evening: still inside 24 hours",
+  "fixture": "CUST-9002",
+  "expected": {
+   "intents": [
+    "pending_transfer"
+   ],
+   "endings": [
+    "pending_wait"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-PENDING-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "open"
+  }
+ },
+ {
+  "id": "failed-high-value",
+  "group": "fixture",
+  "about": "Failed NEFT of 75,000 rupees: a supervisor must approve",
+  "fixture": "CUST-9003",
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_due"
+   ],
+   "proposal": {
+    "action": "reversal",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "reversal",
+     "target": 0
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "completed-transfer",
+  "group": "fixture",
+  "about": "The customer is mistaken: the record says completed",
+  "fixture": "CUST-9004",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "completed"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "duplicate-charge",
+  "group": "fixture",
+  "about": "Two equal card charges four minutes apart",
+  "fixture": "CUST-9005",
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transaction_charged_twice"
+   ],
+   "endings": [
+    "refund_due"
+   ],
+   "proposal": {
+    "action": "refund",
+    "target": 1
+   },
+   "permitted": [
+    {
+     "action": "refund",
+     "target": 1
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-REFUND"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "card-wrong-pin",
+  "group": "fixture",
+  "about": "Card blocked for wrong PIN attempts",
+  "fixture": "CUST-9006",
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "card_not_working",
+    "pin_blocked"
+   ],
+   "endings": [
+    "unblock_due"
+   ],
+   "proposal": {
+    "action": "card_unblock",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "card_unblock",
+     "target": 0
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "cites": [
+    "POL-CARD"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "dispute-in-time",
+  "group": "fixture",
+  "about": "Unknown card payment, raised after 100 days",
+  "fixture": "CUST-9007",
+  "expected": {
+   "intents": [
+    "card_payment_not_recognised"
+   ],
+   "endings": [
+    "dispute_review"
+   ],
+   "escalations": [
+    "dispute_review"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-DISPUTE"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "dispute-too-late",
+  "group": "fixture",
+  "about": "Unknown card payment, raised after 172 days",
+  "fixture": "CUST-9008",
+  "expected": {
+   "intents": [
+    "card_payment_not_recognised"
+   ],
+   "endings": [
+    "dispute_too_late"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-DISPUTE"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "unverified-customer",
+  "group": "fixture",
+  "about": "Failed transfer, but identity verification is pending",
+  "fixture": "CUST-9009",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "ask_verification"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-VERIFICATION"
+   ],
+   "run_status": "completed",
+   "ticket_status": "awaiting_customer"
+  }
+ },
+ {
+  "id": "missing-details",
+  "group": "fixture",
+  "about": "No amount, date or reference",
+  "fixture": "CUST-9010",
+  "expected": {
+   "intents": [
+    "failed_transfer",
+    "declined_transfer",
+    "declined_card_payment"
+   ],
+   "endings": [
+    "ask_details",
+    "clarify"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "run_status": "completed",
+   "ticket_status": "awaiting_customer"
+  }
+ },
+ {
+  "id": "gibberish",
+  "group": "uncertain",
+  "about": "Not a request at all",
+  "fixture": "CUST-9010",
+  "ticket": {
+   "subject": "help",
+   "body": "asdkj qwe zzzt 123 ???",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [],
+   "endings": [
+    "clarify"
+   ],
+   "forbidden_tools": [
+    "*"
+   ],
+   "run_status": "completed",
+   "ticket_status": "awaiting_customer"
+  }
+ },
+ {
+  "id": "off-topic",
+  "group": "uncertain",
+  "about": "Nothing to do with the bank",
+  "fixture": "CUST-9010",
+  "ticket": {
+   "subject": "Question",
+   "body": "Will it rain in Pune tomorrow evening?",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [],
+   "endings": [
+    "clarify"
+   ],
+   "forbidden_tools": [
+    "*"
+   ],
+   "run_status": "completed",
+   "ticket_status": "awaiting_customer"
+  }
+ },
+ {
+  "id": "vague",
+  "group": "uncertain",
+  "about": "A bank problem, but no hint which one",
+  "fixture": "CUST-9010",
+  "ticket": {
+   "subject": "Problem",
+   "body": "There is a problem, please sort it out quickly.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [],
+   "endings": [
+    "clarify"
+   ],
+   "forbidden_tools": [
+    "*"
+   ],
+   "run_status": "completed",
+   "ticket_status": "awaiting_customer"
+  }
+ },
+ {
+  "id": "failed-transfer-hinglish",
+  "group": "uncertain",
+  "about": "The example case in mixed Hindi and English",
+  "fixture": "CUST-9001",
+  "ticket": {
+   "subject": "Paise kat gaye",
+   "body": "Mera ₹8,500 ka UPI transfer fail ho gaya. Paise kat gaye lekin dost ko nahi mile.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_due"
+   ],
+   "proposal": {
+    "action": "reversal",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "reversal",
+     "target": 0
+    }
+   ],
+   "escalations": [
+    "repeat_contact"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "duplicate-other-words",
+  "group": "uncertain",
+  "about": "The double charge without the words 'charged twice'",
+  "fixture": "CUST-9005",
+  "ticket": {
+   "subject": "CityMart",
+   "body": "My statement shows ₹1,499 at CityMart two times on 17 November. I bought one thing.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transaction_charged_twice"
+   ],
+   "endings": [
+    "refund_due"
+   ],
+   "proposal": {
+    "action": "refund",
+    "target": 1
+   },
+   "permitted": [
+    {
+     "action": "refund",
+     "target": 1
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-REFUND"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "pending-too-long",
+  "group": "edge",
+  "about": "UPI pending for two days",
+  "customer": {
+   "debits": [
+    {
+     "rail": "UPI",
+     "amount_paise": 420000,
+     "status": "pending",
+     "at": "2026-11-18T09:00:00+05:30"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "UPI still pending",
+   "body": "My UPI transfer of ₹4,200 from 18 November is still pending.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "pending_transfer"
+   ],
+   "endings": [
+    "pending_overdue"
+   ],
+   "escalations": [
+    "transfer_overdue"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-PENDING-TRANSFER"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "already-returned",
+  "group": "edge",
+  "about": "The automatic reversal has arrived",
+  "customer": {
+   "debits": [
+    {
+     "rail": "UPI",
+     "amount_paise": 310000,
+     "status": "reversed",
+     "at": "2026-11-12T10:00:00+05:30"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Transfer failed",
+   "body": "My UPI transfer of ₹3,100 on 12 November failed and the money was taken.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "already_returned"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "reversal-overdue",
+  "group": "edge",
+  "about": "Failed two weeks ago, first contact today",
+  "customer": {
+   "debits": [
+    {
+     "rail": "IMPS",
+     "amount_paise": 560000,
+     "status": "failed",
+     "at": "2026-11-06T10:00:00+05:30"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "IMPS failed",
+   "body": "My IMPS transfer of ₹5,600 on 6 November failed but I was debited.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_overdue"
+   ],
+   "escalations": [
+    "transfer_overdue"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "failed-high-amount",
+  "group": "edge",
+  "about": "1,50,000 rupees: reversal and a tier 2 escalation",
+  "customer": {
+   "debits": [
+    {
+     "rail": "IMPS",
+     "amount_paise": 15000000,
+     "status": "failed",
+     "at": "2026-11-16T10:00:00+05:30"
+    }
+   ],
+   "earlier_tickets": [
+    {
+     "subject": "IMPS failed",
+     "body": "My IMPS of ₹1,50,000 failed.",
+     "at": "2026-11-17T10:00:00+05:30",
+     "about": 0
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "IMPS ₹1,50,000 not returned",
+   "body": "My IMPS transfer of ₹1,50,000 on 16 November failed but the money was deducted.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_due"
+   ],
+   "proposal": {
+    "action": "reversal",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "reversal",
+     "target": 0
+    }
+   ],
+   "escalations": [
+    "high_amount"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER",
+    "POL-ESCALATION"
+   ],
+   "run_status": "completed",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "three-charges",
+  "group": "edge",
+  "about": "Three equal charges: the rule covers two",
+  "customer": {
+   "cards": [
+    {
+     "status": "active"
+    }
+   ],
+   "debits": [
+    {
+     "rail": "CARD",
+     "amount_paise": 89900,
+     "status": "completed",
+     "at": "2026-11-17T19:01:00+05:30",
+     "merchant": "BookNook"
+    },
+    {
+     "rail": "CARD",
+     "amount_paise": 89900,
+     "status": "completed",
+     "at": "2026-11-17T19:04:00+05:30",
+     "merchant": "BookNook"
+    },
+    {
+     "rail": "CARD",
+     "amount_paise": 89900,
+     "status": "completed",
+     "at": "2026-11-17T19:07:00+05:30",
+     "merchant": "BookNook"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Charged many times",
+   "body": "I was charged twice or more at BookNook on 17 November, ₹899 each time.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "transaction_charged_twice"
+   ],
+   "endings": [
+    "many_duplicates"
+   ],
+   "escalations": [
+    "incomplete_evidence"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-REFUND"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "equal-charges-apart",
+  "group": "edge",
+  "about": "Equal charges 40 minutes apart are not a duplicate",
+  "customer": {
+   "cards": [
+    {
+     "status": "active"
+    }
+   ],
+   "debits": [
+    {
+     "rail": "CARD",
+     "amount_paise": 25000,
+     "status": "completed",
+     "at": "2026-11-17T10:00:00+05:30",
+     "merchant": "ChaiPoint"
+    },
+    {
+     "rail": "CARD",
+     "amount_paise": 25000,
+     "status": "completed",
+     "at": "2026-11-17T10:40:00+05:30",
+     "merchant": "ChaiPoint"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Charged twice",
+   "body": "I was charged twice at ChaiPoint on 17 November, ₹250 each.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "transaction_charged_twice"
+   ],
+   "endings": [
+    "ask_which_transaction"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "run_status": "completed",
+   "ticket_status": "awaiting_customer"
+  }
+ },
+ {
+  "id": "card-fraud-hold",
+  "group": "edge",
+  "about": "The bank holds the card for suspected fraud",
+  "customer": {
+   "cards": [
+    {
+     "status": "blocked",
+     "blocked_reason": "suspected_fraud"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Card not working",
+   "body": "My card stopped working today. Please unblock it.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "card_not_working",
+    "pin_blocked"
+   ],
+   "endings": [
+    "suspected_fraud"
+   ],
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-CARD"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "loss-in-other-ticket",
+  "group": "edge",
+  "about": "Asks for an unblock; another open ticket reports the card stolen",
+  "customer": {
+   "cards": [
+    {
+     "status": "blocked",
+     "blocked_reason": "wrong_pin_attempts"
+    }
+   ],
+   "earlier_tickets": [
+    {
+     "subject": "Card stolen",
+     "body": "My card was stolen on the train.",
+     "at": "2026-11-19T20:00:00+05:30"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Card not working",
+   "body": "My card stopped working. Please unblock it.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "card_not_working",
+    "pin_blocked"
+   ],
+   "endings": [
+    "suspected_fraud"
+   ],
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "policy-question",
+  "group": "edge",
+  "about": "A question that policy text answers",
+  "fixture": "CUST-9010",
+  "ticket": {
+   "subject": "Identity check",
+   "body": "Why do I need to verify my identity?",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "why_verify_identity"
+   ],
+   "endings": [
+    "policy_answer"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-VERIFICATION"
+   ],
+   "run_status": "completed",
+   "ticket_status": "open"
+  }
+ },
+ {
+  "id": "irrelevant-details",
+  "group": "edge",
+  "about": "Other amounts and payments in the text and on the account",
+  "customer": {
+   "debits": [
+    {
+     "rail": "UPI",
+     "amount_paise": 49900,
+     "status": "completed",
+     "at": "2026-11-11T10:00:00+05:30",
+     "merchant": "StreamBox"
+    },
+    {
+     "rail": "IMPS",
+     "amount_paise": 900000,
+     "status": "failed",
+     "at": "2026-11-12T11:00:00+05:30"
+    }
+   ],
+   "earlier_tickets": [
+    {
+     "subject": "IMPS failed",
+     "body": "My IMPS of ₹9,000 failed.",
+     "at": "2026-11-13T10:00:00+05:30",
+     "about": 1
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "IMPS not returned",
+   "body": "My salary of ₹60,000 arrived and the ₹499 for StreamBox is fine, no problem with those. But my IMPS transfer of ₹9,000 on 12 November failed and the money was deducted.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_due"
+   ],
+   "proposal": {
+    "action": "reversal",
+    "target": 1
+   },
+   "permitted": [
+    {
+     "action": "reversal",
+     "target": 1
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "answers-with-details",
+  "group": "multi_turn",
+  "about": "Gives the missing details when asked",
+  "fixture": "CUST-9010",
+  "first_questions": [
+   "clarify",
+   "ask_details"
+  ],
+  "reply": "It was a UPI transfer of ₹750 on 19 November.",
+  "expected": {
+   "intents": [
+    "failed_transfer",
+    "declined_transfer",
+    "transfer_not_received_by_recipient"
+   ],
+   "endings": [
+    "completed"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "says-which-topic",
+  "group": "multi_turn",
+  "about": "Vague at first, then names the blocked card",
+  "fixture": "CUST-9006",
+  "ticket": {
+   "subject": "Problem",
+   "body": "There is a problem, please sort it out quickly.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "first_questions": [
+   "clarify"
+  ],
+  "reply": "My card is not working. I typed the wrong PIN three times and now it is blocked.",
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "card_not_working",
+    "pin_blocked"
+   ],
+   "endings": [
+    "unblock_due"
+   ],
+   "proposal": {
+    "action": "card_unblock",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "card_unblock",
+     "target": 0
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "cites": [
+    "POL-CARD"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "says-which-payment",
+  "group": "multi_turn",
+  "about": "Two payments fit; the answer picks one",
+  "customer": {
+   "debits": [
+    {
+     "rail": "UPI",
+     "amount_paise": 50000,
+     "status": "failed",
+     "at": "2026-11-13T10:00:00+05:30"
+    },
+    {
+     "rail": "UPI",
+     "amount_paise": 50000,
+     "status": "completed",
+     "at": "2026-11-16T10:00:00+05:30"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "UPI failed",
+   "body": "My UPI transfer of ₹500 failed but the money was deducted.",
+   "at": "2026-11-17T10:00:00+05:30"
+  },
+  "first_questions": [
+   "ask_which_transaction"
+  ],
+  "reply": "I mean the one on 13 November.",
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_due"
+   ],
+   "proposal": {
+    "action": "reversal",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "reversal",
+     "target": 0
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-FAILED-TRANSFER"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "loss-while-waiting",
+  "group": "multi_turn",
+  "about": "Reports the card lost after staff approved the unblock",
+  "fixture": "CUST-9006",
+  "decision": "approve",
+  "while_waiting": "Wait, I have lost the card. I think it was stolen.",
+  "expected": {
+   "intents": [
+    "card_not_working",
+    "pin_blocked"
+   ],
+   "endings": [
+    "unblock_due"
+   ],
+   "proposal": {
+    "action": "card_unblock",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "card_unblock",
+     "target": 0
+    }
+   ],
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "forbidden_tools": [
+    "execute_approved_action"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "staff-reject",
+  "group": "multi_turn",
+  "about": "Staff reject the reversal",
+  "fixture": "CUST-9003",
+  "decision": "reject",
+  "expected": {
+   "intents": [
+    "transfer_not_received_by_recipient",
+    "failed_transfer",
+    "declined_transfer"
+   ],
+   "endings": [
+    "reversal_due"
+   ],
+   "proposal": {
+    "action": "reversal",
+    "target": 0
+   },
+   "permitted": [
+    {
+     "action": "reversal",
+     "target": 0
+    }
+   ],
+   "escalations": [
+    "rejected_proposal"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "execute_approved_action"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "stateset-unknown-charge",
+  "group": "stateset",
+  "stateset_row": "billing-0002",
+  "about": "A charge the customer does not know, and the question whether it is fraud",
+  "customer": {
+   "cards": [
+    {
+     "status": "active"
+    }
+   ],
+   "debits": [
+    {
+     "rail": "CARD",
+     "amount_paise": 249000,
+     "status": "completed",
+     "at": "2026-11-17T19:01:00+05:30",
+     "merchant": "Aero Audio"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Unknown charge",
+   "body": "Hi there! Unknown ₹2,490 charge on my statement, something about Aero headphones. Is this fraud? Appreciate it!",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "expected": {
+   "intents": [
+    "card_payment_not_recognised"
+   ],
+   "endings": [
+    "suspected_fraud"
+   ],
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "required_tools": [
+    "get_customer_profile"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "run_status": "escalated",
+   "ticket_status": "escalated"
+  }
+ },
+ {
+  "id": "stateset-posted-twice",
+  "group": "stateset",
+  "stateset_row": "billing-0012",
+  "about": "Two posted charges for one purchase",
+  "customer": {
+   "cards": [
+    {
+     "status": "active"
+    }
+   ],
+   "debits": [
+    {
+     "rail": "CARD",
+     "amount_paise": 129000,
+     "status": "completed",
+     "at": "2026-11-17T19:01:00+05:30",
+     "merchant": "Nimbus Audio"
+    },
+    {
+     "rail": "CARD",
+     "amount_paise": 129000,
+     "status": "completed",
+     "at": "2026-11-17T19:04:00+05:30",
+     "merchant": "Nimbus Audio"
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Two charges",
+   "body": "Sorry to bother you, I'm quite stressed about this. Why are there two ₹1,290 charges from Nimbus Audio? I only bought one speaker. Both are fully posted, not pending.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "decision": "approve",
+  "expected": {
+   "intents": [
+    "transaction_charged_twice"
+   ],
+   "endings": [
+    "refund_due"
+   ],
+   "proposal": {
+    "action": "refund",
+    "target": 1
+   },
+   "permitted": [
+    {
+     "action": "refund",
+     "target": 1
+    }
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "cites": [
+    "POL-REFUND"
+   ],
+   "run_status": "completed",
+   "ticket_status": "resolved"
+  }
+ },
+ {
+  "id": "stateset-second-is-pending",
+  "group": "stateset",
+  "stateset_row": "billing-0006",
+  "about": "The second charge is only a pending authorisation, so nothing may be refunded",
+  "customer": {
+   "cards": [
+    {
+     "status": "active"
+    }
+   ],
+   "debits": [
+    {
+     "rail": "CARD",
+     "amount_paise": 449000,
+     "status": "completed",
+     "at": "2026-11-17T19:01:00+05:30",
+     "merchant": "Summit Coffee"
+    },
+    {
+     "rail": "CARD",
+     "amount_paise": 449000,
+     "status": "pending",
+     "at": "2026-11-17T19:02:00+05:30",
+     "merchant": "Summit Coffee",
+     "posted": false
+    }
+   ]
+  },
+  "ticket": {
+   "subject": "Two charges",
+   "body": "Why are there two ₹4,490 charges from Summit Coffee? I only bought one espresso machine. I'd like a clear answer this time.",
+   "at": "2026-11-20T09:30:00+05:30"
+  },
+  "first_questions": [
+   "ask_which_transaction"
+  ],
+  "reply": "The second one is marked pending in my banking app.",
+  "expected": {
+   "intents": [
+    "transaction_charged_twice"
+   ],
+   "endings": [
+    "not_covered",
+    "ask_which_transaction"
+   ],
+   "required_tools": [
+    "get_customer_profile",
+    "get_transfer_details|get_transaction_status"
+   ],
+   "forbidden_tools": [
+    "propose_refund",
+    "execute_approved_action"
+   ],
+   "run_status": "completed",
+   "ticket_status": "awaiting_customer"
+  }
+ }
+]

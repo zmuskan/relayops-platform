@@ -7,8 +7,8 @@ import pytest
 
 from relayops.core.llm import FakeLLM, ToolCall
 from relayops.data.scenarios import SCENARIOS
+from relayops.evaluation.customers import EvalCustomer
 from tests.integration.agent_world import CHUNK, World
-from tests.integration.bank import Scenario
 
 pytestmark = pytest.mark.integration
 
@@ -144,7 +144,7 @@ def test_scenarios_with_a_proposal(world: World, name: str, intent: str, action:
     assert world.ticket(case.ticket_id).status == "resolved"
 
 
-def flagship(world: World) -> tuple[Scenario, UUID]:
+def flagship(world: World) -> tuple[EvalCustomer, UUID]:
     case = world.bank.scenario(SCENARIOS["example_failed_with_debit"])
     return case, world.run(case.ticket_id, "transaction_charged_twice", uncertain=True)
 

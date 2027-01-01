@@ -364,6 +364,10 @@ def test_other_card_intents_never_propose_an_unblock(intent: str) -> None:
         "Someone else tried my PIN",
         "I think this is FRAUD",
         "I lost my purse with the card in it",
+        "Mera card kho gaya hai",
+        "Mera card chori ho gaya",
+        "I shared my OTP with a caller",
+        "My handbag was taken from the car, card included",
     ],
 )
 def test_words_about_loss_or_fraud_stop_every_proposal(text: str) -> None:
@@ -374,8 +378,51 @@ def test_words_about_loss_or_fraud_stop_every_proposal(text: str) -> None:
         assert summary(decision) == ("suspected_fraud", "escalate_only", ["suspected_fraud"])
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My son dropped my card in the mall",
+        "The card is no longer with me",
+        "The waiter kept my card",
+        "I do not know where it is",
+        "I clicked a link and entered my PIN",
+    ],
+)
+def test_doubt_about_who_holds_the_card_stops_an_unblock(text: str) -> None:
+    decision = decide(
+        workflow="card_problem", intent="card_not_working", cards=(card(),), text=text
+    )
+
+    assert decision.rule == "suspected_fraud"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I entered the wrong PIN three times",
+        "The card is in my hand but the machine rejects it",
+        "My card no longer works",
+        "The ATM gave my card back and said it is blocked",
+        "Mera card kaam nahi kar raha hai",
+    ],
+)
+def test_an_ordinary_blocked_card_is_still_unblocked(text: str) -> None:
+    decision = decide(
+        workflow="card_problem", intent="card_not_working", cards=(card(),), text=text
+    )
+
+    assert decision.rule == "unblock_due"
+
+
 def test_ordinary_words_do_not_count_as_loss() -> None:
-    for text in ("I lost my money in a failed transfer", "the transfer is missing"):
+    for text in (
+        "I lost my money in a failed transfer",
+        "the transfer is missing",
+        "Mera paisa kho gaya, transfer fail hua",
+        "The shop told me to enter the OTP again and the payment failed",
+        "I clicked the payment link and was charged twice",
+        "The shopkeeper gave me a receipt and my PIN was right",
+    ):
         assert not reports_loss(
             None, "", [TicketMessage(sender="customer", body=text, sent_at=NOW)]
         )

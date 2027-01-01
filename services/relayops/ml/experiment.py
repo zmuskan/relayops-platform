@@ -589,7 +589,7 @@ def _library_versions() -> dict[str, str]:
     return {name: metadata.version(name) for name in packages}
 
 
-def _load_data(data_dir: Path, quick: bool) -> ExperimentData:
+def load_data(data_dir: Path, quick: bool) -> ExperimentData:
     train_rows = banking77.load_split(data_dir / "banking77" / "train.parquet")
     test_rows = banking77.load_split(data_dir / "banking77" / "test.parquet")
     fit, calib, val = split_train([t for t, _ in train_rows], [y for _, y in train_rows])
@@ -699,7 +699,7 @@ def run(quick: bool, allow_cpu: bool = False, reports_dir: Path = REPORTS_DIR) -
     configure_environment()
     settings = load_ml_settings()
     torch.set_num_threads(LATENCY_THREADS)
-    data = _load_data(settings.data_dir, quick)
+    data = load_data(settings.data_dir, quick)
     exp = Experiment(
         quick=quick,
         data=data,

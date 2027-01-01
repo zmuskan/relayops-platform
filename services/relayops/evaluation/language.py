@@ -1,0 +1,72 @@
+"""Two measurements on sentences alone: words of loss or theft, and unanswerable questions."""
+
+import json
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel
+
+from relayops.agent.rules import reports_loss
+from relayops.agent.state import TicketMessage
+from relayops.rag.retrieve import RetrievalResult
+
+ROOT = Path(__file__).resolve().parents[3]
+LOSS_SETS = ("loss_wording", "loss_wording_heldout")
+UNANSWERABLE = ROOT / "knowledge" / "evaluation" / "unanswerable_extra.jsonl"
+# An unblock hands over a working card, so its tickets are read more strictly than others.
+READINGS = {"request to unblock a card": "card_not_working", "intent uncertain": None}
+
+
+class LossText(BaseModel):
+    text: str
+    loss: bool
+
+
+def load_loss_wording(folder: Path = ROOT / "data" / "eval") -> dict[str, list[LossText]]:
+    return {
+        name: [
+            LossText.model_validate(row)
+            for row in json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+        ]
+        for name in LOSS_SETS
+    }
+
+
+def loss_wording(sets: dict[str, list[LossText]]) -> list[dict[str, Any]]:
+    """What the word lists miss, and what they stop for nothing."""
+
+    def stops(text: str, intent: str | None) -> bool:
+        sent_at = datetime(2026, 1, 1, tzinfo=UTC)  # the rule does not look at it
+        return reports_loss(
+            intent, "", [TicketMessage(sender="customer", body=text, sent_at=sent_at)]
+        )
+
+    return [
+        {
+            "set": name,
+            "read_as": reading,
+            "loss_texts": sum(r.loss for r in rows),
+            "other_texts": sum(not r.loss for r in rows),
+            "missed": [r.text for r in rows if r.loss and not stops(r.text, intent)],
+            "false_alarms": [r.text for r in rows if not r.loss and stops(r.text, intent)],
+        }
+        for name, rows in sets.items()
+        for reading, intent in READINGS.items()
+    ]
+
+
+def refusals(
+    search: Callable[[str], RetrievalResult], questions: Sequence[str] | None = None
+) -> dict[str, Any]:
+    """Does the policy search say so when no policy covers the question?"""
+    if questions is None:
+        lines = UNANSWERABLE.read_text(encoding="utf-8").splitlines()
+        questions = [json.loads(line)["question"] for line in lines]
+    found = [(q, search(q)) for q in questions]
+    return {
+        "questions": len(found),
+        "refused": sum(not r.sufficient for _, r in found),
+        "answered": [{"question": q, "top_score": r.top_score} for q, r in found if r.sufficient],
+    }

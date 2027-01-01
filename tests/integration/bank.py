@@ -27,6 +27,7 @@ from relayops.db.tables import (
     tool_invocations,
     transactions,
 )
+from relayops.evaluation.customers import EvalCustomer, copy_fixture
 
 NOW = text("now()")
 
@@ -41,16 +42,6 @@ class Case:
     card_id: int
     ticket_id: int
     run_id: UUID
-
-
-@dataclass(frozen=True)
-class Scenario:
-    """A copied fixture customer. Ids are in the order of the fixture's own."""
-
-    customer_id: int
-    ticket_id: int  # the open one
-    transaction_ids: list[int]
-    card_ids: list[int]
 
 
 class Bank:
@@ -110,75 +101,14 @@ class Bank:
             customer_id, account_id, transaction_id, card_id, ticket_id, self.run(ticket_id)
         )
 
-    def scenario(self, customer_code: str) -> "Scenario":
+    def scenario(self, customer_code: str) -> EvalCustomer:
         """A committed copy of a fixture customer, so a test may change it."""
-        tag = secrets.token_hex(6)
-        with self.owner.begin() as conn:
-            original = conn.execute(
-                select(customers).where(customers.c.customer_code == customer_code)
-            ).one()
+        return self.adopt(copy_fixture(self.owner, customer_code))
 
-            def copy(table: Any, condition: Any, **replacements: Any) -> dict[int, int]:
-                ids: dict[int, int] = {}
-                rows = conn.execute(select(table).where(condition).order_by(table.c.id))
-                for row in rows.mappings().all():
-                    values = {k: v for k, v in row.items() if k != "id"}
-                    for name, new in replacements.items():
-                        values[name] = new(row) if callable(new) else new
-                    ids[row["id"]] = conn.execute(
-                        insert(table).values(**values).returning(table.c.id)
-                    ).scalar_one()
-                return ids
-
-            customer_id = copy(
-                customers,
-                customers.c.id == original.id,
-                customer_code=f"CUST-T{tag}",
-                email=f"{tag}@example.test",
-            )[original.id]
-            self._customers.append(customer_id)
-            account_ids = copy(
-                accounts,
-                accounts.c.customer_id == original.id,
-                customer_id=customer_id,
-                account_number=lambda r: f"T{tag}{r['id']}",
-            )
-            card_ids = copy(
-                cards,
-                cards.c.account_id.in_(account_ids),
-                account_id=lambda r: account_ids[r["account_id"]],
-            )
-            transaction_ids = copy(
-                transactions,
-                transactions.c.account_id.in_(account_ids),
-                account_id=lambda r: account_ids[r["account_id"]],
-                reference=lambda r: f"T{tag}{r['id']}",
-            )
-            copy(
-                disputes,
-                disputes.c.transaction_id.in_(transaction_ids),
-                transaction_id=lambda r: transaction_ids[r["transaction_id"]],
-            )
-            ticket_ids = copy(
-                tickets,
-                tickets.c.customer_id == original.id,
-                customer_id=customer_id,
-                ticket_code=lambda r: f"T{tag}-{r['id']}",
-                transaction_id=lambda r: transaction_ids.get(r["transaction_id"]),
-            )
-            copy(
-                ticket_messages,
-                ticket_messages.c.ticket_id.in_(ticket_ids),
-                ticket_id=lambda r: ticket_ids[r["ticket_id"]],
-            )
-            open_ticket = conn.execute(
-                select(tickets.c.id).where(
-                    tickets.c.customer_id == customer_id, tickets.c.status == "open"
-                )
-            ).scalar_one()
-        return Scenario(
-            customer_id, open_ticket, list(transaction_ids.values()), list(card_ids.values())
-        )
+    def adopt(self, made: EvalCustomer) -> EvalCustomer:
+        """Remove this customer too when the test ends."""
+        self._customers.append(made.customer_id)
+        return made
 
     def say(self, ticket_id: int, body: str) -> None:
         """Replace what the customer wrote."""

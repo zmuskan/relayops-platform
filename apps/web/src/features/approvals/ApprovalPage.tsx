@@ -113,8 +113,14 @@ function TicketEvidence({
   );
 }
 
-/** Changes when a ticket, a message or an escalation is added. Null while anything is missing. */
-function evidenceKey(tickets: (TicketDetail | undefined)[]): string | null {
+/**
+ * Changes when a ticket, a message or an escalation is added, or when the record's state does.
+ * Null while anything is missing.
+ */
+function evidenceKey(
+  { kyc_status, transaction, card }: ProposalDetail,
+  tickets: (TicketDetail | undefined)[],
+): string | null {
   const parts = tickets.map(
     (t) =>
       t && [
@@ -123,7 +129,8 @@ function evidenceKey(tickets: (TicketDetail | undefined)[]): string | null {
         t.escalations.map((e) => [e.run_id, e.reason]),
       ],
   );
-  return parts.includes(undefined) ? null : JSON.stringify(parts);
+  if (parts.includes(undefined)) return null;
+  return JSON.stringify([kyc_status, transaction?.status, card?.status, parts]);
 }
 
 function Approval({ detail, reload }: { detail: ProposalDetail; reload: () => Promise<boolean> }) {
@@ -191,7 +198,14 @@ function Approval({ detail, reload }: { detail: ProposalDetail; reload: () => Pr
             {pending ? (
               <DecisionForm
                 proposal={proposal}
-                evidence={run.data ? evidenceKey(tickets.map((t) => t.data)) : null}
+                evidence={
+                  run.data
+                    ? evidenceKey(
+                        detail,
+                        tickets.map((t) => t.data),
+                      )
+                    : null
+                }
                 decide={decide}
                 reload={reload}
               />

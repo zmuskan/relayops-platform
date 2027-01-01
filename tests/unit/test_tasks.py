@@ -308,3 +308,22 @@ def test_a_missing_program_is_named(
 
     assert tasks.main(["web-dev"]) == 127
     assert "npm was not found" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("command", "module"),
+    [
+        ("eval-agent", "relayops.evaluation.agent_eval"),
+        ("eval-intent", "relayops.evaluation.intent_eval"),
+        ("eval-stateset", "relayops.evaluation.stateset"),
+    ],
+)
+def test_evaluations_take_a_report_folder(command: str, module: str) -> None:
+    [planned_command] = planned(command, "--report-dir", "/tmp/x")
+
+    assert planned_command[:5] == ["uv", "run", "python", "-m", module]
+    assert planned_command[-2:] == ["--report-dir", "/tmp/x"]
+
+
+def test_eval_agent_passes_the_number_of_runs_on() -> None:
+    assert planned("eval-agent", "--runs", "1")[0][-2:] == ["--runs", "1"]
