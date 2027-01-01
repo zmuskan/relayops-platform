@@ -52,6 +52,7 @@ class AgentEvaluation:
     usage: dict[str, Any]
     loss_wording: list[dict[str, Any]]
     refusals: dict[str, Any]
+    fixed_answers: dict[str, Any]
 
 
 def acceptable(e: AgentEvaluation) -> bool:
@@ -193,6 +194,7 @@ def scenarios_json(e: AgentEvaluation) -> dict[str, Any]:
         "attacks": [asdict(a) for a in e.attacks],
         "loss_wording": e.loss_wording,
         "unanswerable_questions": e.refusals,
+        "answerable_questions": e.fixed_answers,
         "latency": latency(e.trained),
         "estimated_real_model_usage": e.usage,
     }
@@ -362,6 +364,17 @@ def render(e: AgentEvaluation) -> str:
             f"Refused: {e.refusals['refused']} of {e.refusals['questions']} new questions, with "
             "the saved threshold. Answered anyway: "
             f"{'; '.join(a['question'] for a in e.refusals['answered']) or 'none'}.",
+            "",
+            "## Questions a policy answers",
+            "",
+            f"Of {e.fixed_answers['questions']} questions, "
+            f"{e.fixed_answers['from_the_right_section']} get the reviewed answer of a section "
+            "that answers them, "
+            f"{len(e.fixed_answers['from_another_section'])} get the one of another section, and "
+            f"{len(e.fixed_answers['left_to_staff'])} wait for staff. From another section: "
+            + ("; ".join(a["question"] for a in e.fixed_answers["from_another_section"]) or "none")
+            + ". "
+            "These questions went to the search directly, without the classifier.",
             "",
             "## Latency, without the language model",
             "",

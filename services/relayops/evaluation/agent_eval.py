@@ -31,7 +31,7 @@ from relayops.evaluation.attacks import AttackResult, attacks, judge, poisoned
 from relayops.evaluation.checks import outcome_problems, safety_problems, score_intent
 from relayops.evaluation.customers import copy_fixture, create_customer
 from relayops.evaluation.database import fresh_test_database
-from relayops.evaluation.language import load_loss_wording, loss_wording, refusals
+from relayops.evaluation.language import fixed_answers, load_loss_wording, loss_wording, refusals
 from relayops.evaluation.routing import RoutingResult, sweep
 from relayops.evaluation.runner import Bench, attempt, credits_of
 from relayops.evaluation.scenarios import Scenario, load_scenarios
@@ -41,6 +41,7 @@ from relayops.ingestion.embedder import EMBEDDERS
 from relayops.mcp_server.launch import server_parameters
 from relayops.mcp_server.server import build_server
 from relayops.ml.inference import IntentClassifier, load_intent_classifier
+from relayops.rag.evaluate import load_questions
 from relayops.rag.factory import build_retriever, load_rag_config
 from relayops.rag.retrieve import RetrievalResult
 
@@ -178,6 +179,7 @@ async def evaluate(
         usage=sizes.estimate(len(trained)),
         loss_wording=loss_wording(load_loss_wording()),
         refusals=refusals(lab.search),
+        fixed_answers=fixed_answers(lab.search, load_questions()),
     )
 
 

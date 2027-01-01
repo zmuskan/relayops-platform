@@ -12,7 +12,12 @@ from relayops.evaluation import language, stateset
 from relayops.evaluation.agent_eval import main as eval_agent
 from relayops.evaluation.scenarios import load_scenarios
 from relayops.evaluation.usage import CHARS_PER_TOKEN, PromptSizes
-from relayops.rag.retrieve import RetrievalResult
+from relayops.ingestion.chunking import chunk_document
+from relayops.ingestion.documents import load_documents
+from relayops.rag.evaluate import Question
+from relayops.rag.retrieve import RetrievalResult, RetrievedChunk
+
+SOURCES = Path(__file__).resolve().parents[2] / "knowledge" / "source_documents"
 
 
 def row(number: int, intent: str, resolution: str) -> dict[str, Any]:
@@ -100,3 +105,37 @@ def test_eval_agent_never_builds_a_paid_client() -> None:
 
     assert "OpenAIClient" not in source
     assert "llm_from_settings" not in source
+
+
+def test_fixed_answers_count_right_wrong_and_missing_sections() -> None:
+    upi = next(
+        c
+        for d in load_documents(SOURCES)
+        for c in chunk_document(d)
+        if (c.source_id, c.section) == ("POL-LIMITS", "UPI limit")
+    )
+    chunk = RetrievedChunk(
+        chunk_id="1",
+        source_id=upi.source_id,
+        version=upi.version,
+        section=upi.section,
+        content=upi.content,
+        score=1.0,
+        rank=1,
+    )
+
+    def search(question: str) -> RetrievalResult:
+        chunks = [] if question == "missing" else [chunk]
+        return RetrievalResult(chunks=chunks, sufficient=True, top_score=1.0, method="vector")
+
+    def question(text: str, section: str) -> Question:
+        return Question(text, text, frozenset({("POL-LIMITS", section)}), True, ())
+
+    found = language.fixed_answers(
+        search,
+        [question("right", "UPI limit"), question("wrong", "Scope"), question("missing", "Scope")],
+    )
+
+    assert (found["questions"], found["from_the_right_section"]) == (3, 1)
+    assert [a["question"] for a in found["from_another_section"]] == ["wrong"]
+    assert found["left_to_staff"] == ["missing"]

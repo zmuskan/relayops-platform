@@ -1,15 +1,18 @@
-"""Two measurements on sentences alone: words of loss or theft, and unanswerable questions."""
+"""Measurements on sentences alone: words of loss or theft, and questions about policy."""
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
+from relayops.agent.policy_answers import answer_for
 from relayops.agent.rules import reports_loss
 from relayops.agent.state import TicketMessage
+from relayops.rag.evaluate import Question
 from relayops.rag.retrieve import RetrievalResult
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -81,4 +84,28 @@ def refusals(
         "questions": len(found),
         "refused": sum(not r.sufficient for _, r in found),
         "answered": [{"question": q, "top_score": r.top_score} for q, r in found if r.sufficient],
+    }
+
+
+def fixed_answers(
+    search: Callable[[str], RetrievalResult], questions: Sequence[Question]
+) -> dict[str, Any]:
+    """Which questions that a policy answers get a reviewed answer, and from the right section?
+
+    The right section is not proof that the fixed sentences answer the question.
+    """
+    other, waiting = [], []
+    asked = [q for q in questions if q.answerable]
+    for q in asked:
+        found = search(q.question)
+        answer = answer_for(found.chunks) if found.sufficient else None
+        if answer is None:
+            waiting.append(q.question)
+        elif (answer[0].source_id, answer[0].section) not in q.relevant:
+            other.append({"question": q.question, "answered_from": asdict(answer[0])})
+    return {
+        "questions": len(asked),
+        "from_the_right_section": len(asked) - len(other) - len(waiting),
+        "from_another_section": other,
+        "left_to_staff": waiting,
     }
