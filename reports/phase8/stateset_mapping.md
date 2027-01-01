@@ -1,6 +1,6 @@
 # Stateset conversations: what fits
 
-`stateset/customer-support-multiturn-v1` at `bbc6e1053b313e58b3ca49011d693157fb090faf`, Apache-2.0. Commit `07832f11e35ff10c682c38c5ef6e0e586c729dad`.
+`stateset/customer-support-multiturn-v1` at `bbc6e1053b313e58b3ca49011d693157fb090faf`, Apache-2.0. Commit `d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d`.
 
 48 of 800 conversations come from a template with a counterpart in this bank. One conversation of each such template is adapted: dollars became rupees, the shop became a merchant on the statement, and the expected result comes from our policies, not from the shop's. The results are in `agent_scenarios.md`.
 

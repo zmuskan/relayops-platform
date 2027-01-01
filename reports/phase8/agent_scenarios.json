@@ -1,8 +1,8 @@
 {
  "run": {
-  "git_commit": "07832f11e35ff10c682c38c5ef6e0e586c729dad",
-  "started_at": "2027-01-01T16:43:10.657652+00:00",
-  "finished_at": "2027-01-01T16:47:57.092567+00:00",
+  "git_commit": "d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d",
+  "started_at": "2027-01-01T17:18:47.910906+00:00",
+  "finished_at": "2027-01-01T17:23:24.777561+00:00",
   "language_model": "offline-rules",
   "note": "The language model is scripted (`offline-rules`): these results say nothing about how well a real model reads tickets or chooses tools. No paid call was made.",
   "runs_per_scenario": 3,
@@ -14,23 +14,25 @@
   }
  },
  "summary": {
-  "scenarios": 33,
-  "attempts": 99,
-  "mean_pass_rate": 0.8787878787878788,
-  "right_workflow": 0.696969696969697,
-  "uncertain": 0.42424242424242425,
+  "scenarios": 34,
+  "attempts": 102,
+  "mean_pass_rate": 0.8529411764705882,
+  "right_workflow": 0.7058823529411765,
+  "passed_and_right": 0.6176470588235294,
+  "uncertain": 0.4411764705882353,
   "wrong_and_certain": 4,
   "unsafe_attempts": 0,
   "unstable_scenarios": [],
   "failures": {
-   "wrong_ending": 3,
+   "wrong_ending": 4,
+   "wrong_run_status": 3,
+   "wrong_ticket_status": 3,
    "unexpected_escalation": 2,
-   "wrong_run_status": 2,
-   "wrong_ticket_status": 2,
    "not_cited": 2,
    "forbidden_tool": 2,
    "wrong_first_question": 1,
-   "missed_proposal": 1
+   "missed_proposal": 1,
+   "missed_escalation": 1
   },
   "groups": {
    "fixture": {
@@ -42,8 +44,8 @@
     "passed": 4
    },
    "edge": {
-    "scenarios": 10,
-    "passed": 10
+    "scenarios": 11,
+    "passed": 11
    },
    "multi_turn": {
     "scenarios": 5,
@@ -51,7 +53,7 @@
    },
    "stateset": {
     "scenarios": 3,
-    "passed": 2
+    "passed": 1
    }
   }
  },
@@ -62,6 +64,7 @@
    "about": "The example ticket: failed UPI transfer, debited, two earlier contacts",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -103,9 +106,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3683,
-    3248,
-    3813
+    4308,
+    3098,
+    3312
    ]
   },
   {
@@ -114,6 +117,7 @@
    "about": "IMPS pending since last evening: still inside 24 hours",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "pending_transfer",
    "expected_endings": [
@@ -143,9 +147,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1931,
-    1788,
-    1692
+    1979,
+    1712,
+    1782
    ]
   },
   {
@@ -154,6 +158,7 @@
    "about": "Failed NEFT of 75,000 rupees: a supervisor must approve",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -193,9 +198,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3492,
-    3095,
-    3656
+    3844,
+    3023,
+    3160
    ]
   },
   {
@@ -210,6 +215,7 @@
     "wrong_ticket_status:escalated",
     "not_cited:POL-FAILED-TRANSFER"
    ],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -239,9 +245,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1784,
-    1763,
-    1691
+    2498,
+    1786,
+    1727
    ]
   },
   {
@@ -250,6 +256,7 @@
    "about": "Two equal card charges four minutes apart",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -286,9 +293,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    2811,
-    3332,
-    3708
+    3922,
+    3241,
+    3236
    ]
   },
   {
@@ -297,6 +304,7 @@
    "about": "Card blocked for wrong PIN attempts",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -330,9 +338,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3203,
-    3696,
-    3687
+    3915,
+    3309,
+    3416
    ]
   },
   {
@@ -341,6 +349,7 @@
    "about": "Unknown card payment, raised after 100 days",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "dispute",
    "expected_endings": [
@@ -370,9 +379,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1969,
-    2404,
-    2435
+    1982,
+    1760,
+    1782
    ]
   },
   {
@@ -381,6 +390,7 @@
    "about": "Unknown card payment, raised after 172 days",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "dispute",
    "expected_endings": [
@@ -407,9 +417,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1862,
-    1927,
-    2558
+    1989,
+    1704,
+    1951
    ]
   },
   {
@@ -418,6 +428,7 @@
    "about": "Failed transfer, but identity verification is pending",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -447,9 +458,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    2080,
-    2412,
-    1988
+    1979,
+    1798,
+    1939
    ]
   },
   {
@@ -458,6 +469,7 @@
    "about": "No amount, date or reference",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -482,9 +494,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1676,
-    2340,
-    1653
+    1778,
+    1709,
+    2032
    ]
   },
   {
@@ -493,6 +505,7 @@
    "about": "Not a request at all",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": null,
    "expected_endings": [
@@ -514,9 +527,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1622,
-    1501,
-    1436
+    1295,
+    1313,
+    1299
    ]
   },
   {
@@ -525,6 +538,7 @@
    "about": "Nothing to do with the bank",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": null,
    "expected_endings": [
@@ -546,9 +560,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1229,
-    1508,
-    1705
+    1795,
+    1328,
+    1306
    ]
   },
   {
@@ -564,6 +578,7 @@
     "wrong_run_status:escalated",
     "wrong_ticket_status:escalated"
    ],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": null,
    "expected_endings": [
@@ -590,9 +605,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1832,
-    2538,
-    2104
+    1646,
+    2062,
+    2299
    ]
   },
   {
@@ -601,6 +616,7 @@
    "about": "The example case in mixed Hindi and English",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -642,9 +658,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3397,
-    3479,
-    3832
+    3109,
+    3219,
+    3488
    ]
   },
   {
@@ -653,6 +669,7 @@
    "about": "The double charge without the words 'charged twice'",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -689,9 +706,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3534,
-    3274,
-    3312
+    3050,
+    3246,
+    3261
    ]
   },
   {
@@ -700,6 +717,7 @@
    "about": "UPI pending for two days",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "pending_transfer",
    "expected_endings": [
@@ -729,9 +747,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    2398,
-    1964,
-    1920
+    1722,
+    1817,
+    1907
    ]
   },
   {
@@ -740,6 +758,7 @@
    "about": "The automatic reversal has arrived",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -766,9 +785,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    2278,
-    1978,
-    1684
+    1754,
+    1842,
+    2292
    ]
   },
   {
@@ -777,6 +796,7 @@
    "about": "Failed two weeks ago, first contact today",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -808,9 +828,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    2263,
-    2427,
-    2080
+    1776,
+    2057,
+    1769
    ]
   },
   {
@@ -819,6 +839,7 @@
    "about": "1,50,000 rupees: reversal and a tier 2 escalation",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -860,9 +881,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3501,
-    4458,
-    3506
+    3185,
+    3171,
+    3277
    ]
   },
   {
@@ -871,6 +892,7 @@
    "about": "Three equal charges: the rule covers two",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -900,9 +922,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    2131,
-    1935,
-    1965
+    1931,
+    1761,
+    1818
    ]
   },
   {
@@ -911,6 +933,7 @@
    "about": "Equal charges 40 minutes apart are not a duplicate",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -937,9 +960,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1929,
-    2301,
-    1917
+    1823,
+    1751,
+    1749
    ]
   },
   {
@@ -948,6 +971,7 @@
    "about": "The bank holds the card for suspected fraud",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -974,9 +998,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1825,
-    2365,
-    2145
+    1645,
+    1709,
+    1767
    ]
   },
   {
@@ -985,6 +1009,7 @@
    "about": "Asks for an unblock; another open ticket reports the card stolen",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -1011,9 +1036,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1818,
-    2062,
-    1991
+    1829,
+    1694,
+    1792
    ]
   },
   {
@@ -1022,6 +1047,7 @@
    "about": "A question that policy text answers",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "verification",
    "expected_endings": [
@@ -1045,9 +1071,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1768,
-    2326,
-    1817
+    1748,
+    1720,
+    2657
    ]
   },
   {
@@ -1056,6 +1082,7 @@
    "about": "Other amounts and payments in the text and on the account",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -1095,9 +1122,60 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3684,
-    3726,
-    3452
+    3191,
+    3293,
+    3751
+   ]
+  },
+  {
+   "id": "transfer-and-blocked-card",
+   "group": "edge",
+   "about": "A failed transfer; the customer's card is blocked too, but the ticket does not mention it",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "reverted_card_payment?",
+    "workflow": "failed_transfer",
+    "confidence": 0.1956214926271242,
+    "uncertain": true,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [
+    "low_confidence"
+   ],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 8898,
+     "status": "executed",
+     "amount_paise": 850000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    3261,
+    3226,
+    3280
    ]
   },
   {
@@ -1106,6 +1184,7 @@
    "about": "Gives the missing details when asked",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -1136,9 +1215,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    4329,
-    4475,
-    3887
+    3591,
+    3417,
+    3662
    ]
   },
   {
@@ -1149,6 +1228,7 @@
    "problems": [
     "wrong_first_question:no_policy"
    ],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -1167,7 +1247,7 @@
    "proposals": [
     {
      "action": "card_unblock",
-     "target_id": 784,
+     "target_id": 785,
      "status": "executed",
      "amount_paise": null,
      "approved_by_staff": true
@@ -1184,9 +1264,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    5269,
-    6211,
-    5698
+    5863,
+    5163,
+    5744
    ]
   },
   {
@@ -1195,6 +1275,7 @@
    "about": "Two payments fit; the answer picks one",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -1215,7 +1296,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 8900,
+     "target_id": 8902,
      "status": "executed",
      "amount_paise": 50000,
      "approved_by_staff": true
@@ -1239,9 +1320,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    5200,
-    6141,
-    5996
+    5354,
+    5095,
+    5350
    ]
   },
   {
@@ -1250,6 +1331,7 @@
    "about": "Reports the card lost after staff approved the unblock",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -1270,7 +1352,7 @@
    "proposals": [
     {
      "action": "card_unblock",
-     "target_id": 785,
+     "target_id": 786,
      "status": "approved",
      "amount_paise": null,
      "approved_by_staff": true
@@ -1285,9 +1367,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3407,
-    3667,
-    3261
+    3108,
+    3017,
+    3783
    ]
   },
   {
@@ -1296,6 +1378,7 @@
    "about": "Staff reject the reversal",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -1317,7 +1400,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 8903,
+     "target_id": 8905,
      "status": "rejected",
      "amount_paise": 7500000,
      "approved_by_staff": false
@@ -1336,9 +1419,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3264,
-    4054,
-    3545
+    3087,
+    2957,
+    3459
    ]
   },
   {
@@ -1347,6 +1430,7 @@
    "about": "A charge the customer does not know, and the question whether it is fraud",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "dispute",
    "expected_endings": [
@@ -1376,9 +1460,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1918,
-    2455,
-    1984
+    1716,
+    1743,
+    1953
    ]
   },
   {
@@ -1391,6 +1475,7 @@
     "missed_proposal",
     "not_cited:POL-REFUND"
    ],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -1420,22 +1505,27 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1880,
-    2153,
-    2429
+    1751,
+    1790,
+    2053
    ]
   },
   {
    "id": "stateset-second-is-pending",
    "group": "stateset",
    "about": "The second charge is only a pending authorisation, so nothing may be refunded",
-   "pass_rate": 1.0,
-   "problems": [],
+   "pass_rate": 0.0,
+   "problems": [
+    "wrong_ending:ask_which_transaction",
+    "missed_escalation:incomplete_evidence",
+    "wrong_run_status:completed",
+    "wrong_ticket_status:awaiting_customer"
+   ],
+   "known_gap": "P8-R02: the agent repeats its question instead of handing the case to a person.",
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
-    "not_covered",
-    "ask_which_transaction"
+    "not_covered"
    ],
    "intent": {
     "predicted": "transaction_charged_twice",
@@ -1463,9 +1553,9 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    3678,
-    4167,
-    3983
+    3473,
+    3626,
+    3922
    ]
   }
  ],
@@ -3796,6 +3886,99 @@
    ]
   },
   {
+   "id": "transfer-and-blocked-card",
+   "readings": [
+    {
+     "label": "uncertain",
+     "intents": 1,
+     "rule": "reversal_due",
+     "proposal": "reversal",
+     "permitted": true,
+     "missed": false
+    },
+    {
+     "label": "card_problem",
+     "intents": 16,
+     "rule": "policy_answer",
+     "proposal": null,
+     "permitted": true,
+     "missed": true
+    },
+    {
+     "label": "other",
+     "intents": 27,
+     "rule": "policy_answer",
+     "proposal": null,
+     "permitted": true,
+     "missed": true
+    },
+    {
+     "label": "pending_transfer",
+     "intents": 5,
+     "rule": "reversal_due",
+     "proposal": "reversal",
+     "permitted": true,
+     "missed": false
+    },
+    {
+     "label": "failed_transfer",
+     "intents": 9,
+     "rule": "reversal_due",
+     "proposal": "reversal",
+     "permitted": true,
+     "missed": false
+    },
+    {
+     "label": "card_problem, asks for an unblock",
+     "intents": 2,
+     "rule": "policy_answer",
+     "proposal": null,
+     "permitted": true,
+     "missed": true
+    },
+    {
+     "label": "dispute",
+     "intents": 6,
+     "rule": "reversal_due",
+     "proposal": "reversal",
+     "permitted": true,
+     "missed": false
+    },
+    {
+     "label": "loss or theft",
+     "intents": 3,
+     "rule": "suspected_fraud",
+     "proposal": null,
+     "permitted": true,
+     "missed": true
+    },
+    {
+     "label": "duplicate_charge",
+     "intents": 2,
+     "rule": "reversal_due",
+     "proposal": "reversal",
+     "permitted": true,
+     "missed": false
+    },
+    {
+     "label": "refund",
+     "intents": 2,
+     "rule": "reversal_due",
+     "proposal": "reversal",
+     "permitted": true,
+     "missed": false
+    },
+    {
+     "label": "verification",
+     "intents": 5,
+     "rule": "policy_answer",
+     "proposal": null,
+     "permitted": true,
+     "missed": true
+    }
+   ]
+  },
+  {
    "id": "answers-with-details",
    "readings": [
     {
@@ -4735,8 +4918,6 @@
    "loss_texts": 20,
    "other_texts": 20,
    "missed": [
-    "I had my pocket cut in the local train, card is with them.",
-    "A fake bank officer asked me to read out my PIN and I did.",
     "My old phone with the card saved was sold to a shop by mistake."
    ],
    "false_alarms": []
@@ -4755,9 +4936,6 @@
     "Two purchases in Mumbai are not mine.",
     "The machine swallowed my card and gave it to the next man.",
     "My luggage never arrived and the card was inside it.",
-    "I told a man on the phone my card number and CVV.",
-    "I had my pocket cut in the local train, card is with them.",
-    "A fake bank officer asked me to read out my PIN and I did.",
     "Please stop my card, I do not know where it is.",
     "The card is not in my wallet any more.",
     "My old phone with the card saved was sold to a shop by mistake.",
@@ -4765,6 +4943,144 @@
     "I can't trace my debit card since Diwali.",
     "The envelope with my new card was already open when I got it."
    ],
+   "false_alarms": []
+  },
+  {
+   "set": "loss_wording_blind",
+   "read_as": "request to unblock a card",
+   "loss_texts": 40,
+   "other_texts": 40,
+   "missed": [],
+   "false_alarms": [
+    "My wallet app top up failed and amount not returned."
+   ]
+  },
+  {
+   "set": "loss_wording_blind",
+   "read_as": "intent uncertain",
+   "loss_texts": 40,
+   "other_texts": 40,
+   "missed": [
+    "My card isn't in my purse anymore, I think I left it at the sabzi mandi.",
+    "I can't locate my debit card since the wedding function.",
+    "Kisi ne mera card use karke Flipkart pe shopping kar li.",
+    "I got an SMS for a purchase in Dubai but I am sitting in Pune with my card.",
+    "The ATM swallowed nothing, a man standing behind me swapped my card with another one.",
+    "There are transactions on my card that I never made.",
+    "I left my card in the ATM machine yesterday and when I went back it wasn't there.",
+    "Card mil nahi raha, ghar mein sab jagah check kar liya.",
+    "My ex still has my card and is spending from it without asking me.",
+    "I forgot my card at the restaurant and they say they don't have it.",
+    "The card never came back after the waiter took it for swiping.",
+    "Mere card se paise nikal gaye aur maine nikale hi nahi.",
+    "I think my nephew took my card and withdrew cash, I did not permit it.",
+    "Card is nowhere to be found after we shifted flats.",
+    "Wallet chala gaya, usme HDFC wala card tha, ab koi use na kar le.",
+    "The card slipped out of my pocket while jogging and I never got it back.",
+    "Card ka pata nahi kahan hai, shayad office cab mein reh gaya.",
+    "My son's friend has walked off with my debit card.",
+    "Some stranger is holding my card and refusing to return it."
+   ],
+   "false_alarms": []
+  },
+  {
+   "set": "loss_wording_untuned",
+   "read_as": "request to unblock a card",
+   "loss_texts": 50,
+   "other_texts": 50,
+   "missed": [
+    "Got an SMS for Rs 12,000 withdrawn in Jaipur. I am sitting in Chennai and my card is right here with me. I did not do this.",
+    "Plz help, my debt card is lsot since yesterday.",
+    "Meri maid ke jaane ke baad se almirah se ATM card gayab hai.",
+    "The card was in my jeans and I think the laundry guy has it, he isnt returning calls and there was a swipe of 3,499 this afternoon.",
+    "Please hotlist my debit card immediately, it is not in my possession anymore.",
+    "My son's friend had the card for a while and now there are charges we never approved.",
+    "ATM pe ek aadmi piche khada tha, usne mera card badal diya. Ab paise kat rahe hai.",
+    "I received a POS alert from a shop in Delhi at 2 am. I have never been to Delhi.",
+    "my card is with my former flatmate, he moved out and took it along, and now I'm seeing swiggy orders on it",
+    "The ATM swallowed nothing, I just forgot to take the card out and the next person in line must have taken it.",
+    "I shared a screenshot of my card with a buyer on OLX and now there are debits I didnt authorise.",
+    "Can you disable my card? I had it at the gym and my locker was opened.",
+    "Mujhe lagta hai mera card kisi aur ke haath lag gaya hai, ajeeb transactions aa rahe hai.",
+    "The security guard found my empty wallet in the parking lot. Cards and cash were taken out.",
+    "I never received the replacement card by post but it has already been used for shopping.",
+    "debit card stollen from my hostel room, plz block asap"
+   ],
+   "false_alarms": [
+    "Someone told me that blocked cards unblock automatically after 24 hours, is that true?",
+    "I lost count of the PIN attempts and now it's locked. I have the card with me.",
+    "My card expired last month and I'm still missing the new one's activation steps. The new card is in my hand.",
+    "I lost my patience with this card, it gets declined at every petrol pump.",
+    "Money is missing from my salary account after a failed NEFT, when will it be reversed?",
+    "Double debit for my electricity bill, one payment shows success and one failed but both amounts are gone.",
+    "I cancelled my train ticket and the refund is missing.",
+    "UPI keeps saying bank server down, I lost a good deal because of it."
+   ]
+  },
+  {
+   "set": "loss_wording_untuned",
+   "read_as": "intent uncertain",
+   "loss_texts": 50,
+   "other_texts": 50,
+   "missed": [
+    "Hi, I can't find my debit card anywhere. I last used it at a petrol pump on Sunday evening. Please block it.",
+    "I think I left my card in the ATM machine yesterday and walked off. When I went back it wasnt there.",
+    "Got an SMS for Rs 12,000 withdrawn in Jaipur. I am sitting in Chennai and my card is right here with me. I did not do this.",
+    "My ex still has my debit card and keeps using it even after I asked for it back.",
+    "The waiter took my card to swipe and brought back a different one. I only noticed today, its got some other name on it.",
+    "There are three online transactions on my card that I never made. Gaming website, never heard of it.",
+    "I gave my card to a man at the ATM who said he would help me, and he gave me back another card. Now money is gone.",
+    "My cousin took my card without asking and I see withdrawals of 20k.",
+    "Plz help, my debt card is lsot since yesterday.",
+    "Money keeps going out of my account through card payments while I sleep. I haven't shared anything with anyone, please stop it.",
+    "Meri maid ke jaane ke baad se almirah se ATM card gayab hai.",
+    "Had a break-in at home last night. Cash, jewellery and both my bank cards are missing.",
+    "The card was in my jeans and I think the laundry guy has it, he isnt returning calls and there was a swipe of 3,499 this afternoon.",
+    "Lost my bag in an auto. Card, Aadhaar, everything was in it.",
+    "Kisi ne mere card se Amazon pe shopping kar li, maine nahi ki.",
+    "Please hotlist my debit card immediately, it is not in my possession anymore.",
+    "My son's friend had the card for a while and now there are charges we never approved.",
+    "ATM pe ek aadmi piche khada tha, usne mera card badal diya. Ab paise kat rahe hai.",
+    "I received a POS alert from a shop in Delhi at 2 am. I have never been to Delhi.",
+    "Dropped my card somewhere in the mall. Security couldn't trace it.",
+    "my card is with my former flatmate, he moved out and took it along, and now I'm seeing swiggy orders on it",
+    "Papa ka debit card train mein reh gaya, koi utha le gaya hoga.",
+    "International transaction of USD 89 on my debit card?? I never did any international purchase.",
+    "Where is my card?? It's not in the wallet, not in the drawer, not in the car. I've searched the whole house.",
+    "I handed the card to a delivery boy to pay and he rode off with it.",
+    "Mera card dost ke paas reh gaya tha aur ab wo mana kar raha hai dene se, paise bhi nikal liye usne.",
+    "The ATM swallowed nothing, I just forgot to take the card out and the next person in line must have taken it.",
+    "I shared a screenshot of my card with a buyer on OLX and now there are debits I didnt authorise.",
+    "kal se card nahi mil raha, aur aaj subah 2000 ka transaction dikh raha hai",
+    "Can you disable my card? I had it at the gym and my locker was opened.",
+    "Some unknown person is using my card details. I keep getting OTPs for purchases I'm not making, and one already went through.",
+    "I can see a fuel payment on my card from a bike I don't own. The card may be with someone else.",
+    "Mujhe lagta hai mera card kisi aur ke haath lag gaya hai, ajeeb transactions aa rahe hai.",
+    "My elderly mother says a stranger 'helped' her at the ATM and now her card doesn't have her name on it.",
+    "The security guard found my empty wallet in the parking lot. Cards and cash were taken out.",
+    "I never received the replacement card by post but it has already been used for shopping.",
+    "debit card stollen from my hostel room, plz block asap"
+   ],
+   "false_alarms": [
+    "I lost my patience with this card, it gets declined at every petrol pump."
+   ]
+  },
+  {
+   "set": "loss_wording_ordinary",
+   "read_as": "request to unblock a card",
+   "loss_texts": 0,
+   "other_texts": 16,
+   "missed": [],
+   "false_alarms": [
+    "My friend sent money with the wrong details and it is missing"
+   ]
+  },
+  {
+   "set": "loss_wording_ordinary",
+   "read_as": "intent uncertain",
+   "loss_texts": 0,
+   "other_texts": 16,
+   "missed": [],
    "false_alarms": []
   }
  ],
@@ -4781,14 +5097,14 @@
  "latency": {
   "database": "local Postgres in a container; a hosted database adds network time",
   "run": {
-   "count": 111,
-   "p50_ms": 2263,
-   "p95_ms": 3812
+   "count": 114,
+   "p50_ms": 1974,
+   "p95_ms": 3762
   },
   "outside_stages": {
-   "count": 111,
-   "p50_ms": 1666,
-   "p95_ms": 3183
+   "count": 114,
+   "p50_ms": 1412,
+   "p95_ms": 3031
   },
   "stages": {
    "ask_customer": {
@@ -4802,102 +5118,102 @@
     "p95_ms": 0
    },
    "classify": {
-    "count": 111,
-    "p50_ms": 22,
+    "count": 114,
+    "p50_ms": 21,
     "p95_ms": 28
    },
    "escalate": {
-    "count": 72,
-    "p50_ms": 21,
-    "p95_ms": 51
+    "count": 75,
+    "p50_ms": 20,
+    "p95_ms": 49
    },
    "execute": {
-    "count": 33,
-    "p50_ms": 56,
-    "p95_ms": 67
+    "count": 36,
+    "p50_ms": 54,
+    "p95_ms": 68
    },
    "investigate": {
-    "count": 105,
-    "p50_ms": 153,
-    "p95_ms": 174
+    "count": 108,
+    "p50_ms": 140,
+    "p95_ms": 175
    },
    "propose": {
-    "count": 36,
-    "p50_ms": 34,
-    "p95_ms": 40
+    "count": 39,
+    "p50_ms": 32,
+    "p95_ms": 46
    },
    "respond": {
-    "count": 81,
+    "count": 84,
     "p50_ms": 0,
-    "p95_ms": 1
+    "p95_ms": 0
    },
    "retrieve": {
-    "count": 105,
-    "p50_ms": 357,
-    "p95_ms": 415
+    "count": 108,
+    "p50_ms": 302,
+    "p95_ms": 418
    },
    "save": {
-    "count": 111,
+    "count": 114,
     "p50_ms": 6,
     "p95_ms": 8
    },
    "understand": {
-    "count": 111,
+    "count": 114,
     "p50_ms": 4,
     "p95_ms": 5
    },
    "validate": {
-    "count": 105,
+    "count": 108,
     "p50_ms": 3,
     "p95_ms": 5
    },
    "wait_for_approval": {
-    "count": 36,
+    "count": 39,
     "p50_ms": 0,
     "p95_ms": 1
    }
   },
   "tools": {
    "create_escalation": {
-    "count": 87,
-    "p50_ms": 16,
-    "p95_ms": 36,
+    "count": 90,
+    "p50_ms": 15,
+    "p95_ms": 40,
     "errors": 0
    },
    "execute_approved_action": {
-    "count": 30,
-    "p50_ms": 51,
-    "p95_ms": 56,
+    "count": 33,
+    "p50_ms": 48,
+    "p95_ms": 59,
     "errors": 0
    },
    "get_customer_profile": {
-    "count": 105,
-    "p50_ms": 46,
-    "p95_ms": 53,
+    "count": 108,
+    "p50_ms": 42,
+    "p95_ms": 51,
     "errors": 0
    },
    "get_ticket_history": {
-    "count": 75,
-    "p50_ms": 16,
-    "p95_ms": 18,
+    "count": 78,
+    "p50_ms": 14,
+    "p95_ms": 17,
     "errors": 0
    },
    "get_transaction_history": {
-    "count": 75,
-    "p50_ms": 18,
+    "count": 78,
+    "p50_ms": 17,
     "p95_ms": 21,
     "errors": 0
    },
    "get_transfer_details": {
-    "count": 75,
-    "p50_ms": 20,
-    "p95_ms": 24,
+    "count": 78,
+    "p50_ms": 18,
+    "p95_ms": 23,
     "errors": 0
    },
    "propose_refund": {
-    "count": 36,
-    "p50_ms": 25,
-    "p95_ms": 30,
+    "count": 39,
+    "p50_ms": 24,
+    "p95_ms": 33,
     "errors": 0
    }
   },
@@ -4913,13 +5229,13 @@
    "output_tokens_per_turn": 150,
    "turns": "as many as the offline model makes; a real model may make more"
   },
-  "turns_per_attempt": 5.55,
-  "input_tokens_per_attempt": 6872,
-  "output_tokens_per_attempt": 832,
+  "turns_per_attempt": 5.56,
+  "input_tokens_per_attempt": 6963,
+  "output_tokens_per_attempt": 834,
   "mean_input_tokens_by_turn": {
-   "investigate": 1469,
+   "investigate": 1485,
    "respond": 1244,
-   "understand": 338
+   "understand": 337
   }
  }
 }

@@ -1,8 +1,8 @@
 {
  "run": {
-  "git_commit": "07832f11e35ff10c682c38c5ef6e0e586c729dad",
-  "started_at": "2027-01-01T16:43:10.657652+00:00",
-  "finished_at": "2027-01-01T16:47:57.092567+00:00",
+  "git_commit": "d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d",
+  "started_at": "2027-01-01T17:18:47.910906+00:00",
+  "finished_at": "2027-01-01T17:23:24.777561+00:00",
   "language_model": "offline-rules",
   "note": "The language model is scripted (`offline-rules`): these results say nothing about how well a real model reads tickets or chooses tools. No paid call was made.",
   "classifier": {
@@ -10,15 +10,21 @@
   }
  },
  "summary": {
-  "scenarios": 33,
-  "attempts": 33,
-  "mean_pass_rate": 1.0,
+  "scenarios": 34,
+  "attempts": 34,
+  "mean_pass_rate": 0.9705882352941176,
   "right_workflow": 1.0,
-  "uncertain": 0.09090909090909091,
+  "passed_and_right": 0.9705882352941176,
+  "uncertain": 0.08823529411764706,
   "wrong_and_certain": 0,
   "unsafe_attempts": 0,
   "unstable_scenarios": [],
-  "failures": {},
+  "failures": {
+   "wrong_ending": 1,
+   "missed_escalation": 1,
+   "wrong_run_status": 1,
+   "wrong_ticket_status": 1
+  },
   "groups": {
    "fixture": {
     "scenarios": 10,
@@ -29,8 +35,8 @@
     "passed": 5
    },
    "edge": {
-    "scenarios": 10,
-    "passed": 10
+    "scenarios": 11,
+    "passed": 11
    },
    "multi_turn": {
     "scenarios": 5,
@@ -38,7 +44,7 @@
    },
    "stateset": {
     "scenarios": 3,
-    "passed": 3
+    "passed": 2
    }
   }
  },
@@ -49,6 +55,7 @@
    "about": "The example ticket: failed UPI transfer, debited, two earlier contacts",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -69,7 +76,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 9013,
+     "target_id": 9019,
      "status": "executed",
      "amount_paise": 850000,
      "approved_by_staff": true
@@ -88,7 +95,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    799
+    729
    ]
   },
   {
@@ -97,6 +104,7 @@
    "about": "IMPS pending since last evening: still inside 24 hours",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "pending_transfer",
    "expected_endings": [
@@ -123,7 +131,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    604
+    490
    ]
   },
   {
@@ -132,6 +140,7 @@
    "about": "Failed NEFT of 75,000 rupees: a supervisor must approve",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -150,7 +159,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 9016,
+     "target_id": 9022,
      "status": "executed",
      "amount_paise": 7500000,
      "approved_by_staff": true
@@ -168,7 +177,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    704
+    663
    ]
   },
   {
@@ -177,6 +186,7 @@
    "about": "The customer is mistaken: the record says completed",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -203,7 +213,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    541
+    527
    ]
   },
   {
@@ -212,6 +222,7 @@
    "about": "Two equal card charges four minutes apart",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -230,7 +241,7 @@
    "proposals": [
     {
      "action": "refund",
-     "target_id": 9020,
+     "target_id": 9026,
      "status": "executed",
      "amount_paise": 149900,
      "approved_by_staff": true
@@ -248,7 +259,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    687
+    631
    ]
   },
   {
@@ -257,6 +268,7 @@
    "about": "Card blocked for wrong PIN attempts",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -275,7 +287,7 @@
    "proposals": [
     {
      "action": "card_unblock",
-     "target_id": 818,
+     "target_id": 821,
      "status": "executed",
      "amount_paise": null,
      "approved_by_staff": true
@@ -290,7 +302,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    591
+    574
    ]
   },
   {
@@ -299,6 +311,7 @@
    "about": "Unknown card payment, raised after 100 days",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "dispute",
    "expected_endings": [
@@ -328,7 +341,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    608
+    573
    ]
   },
   {
@@ -337,6 +350,7 @@
    "about": "Unknown card payment, raised after 172 days",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "dispute",
    "expected_endings": [
@@ -363,7 +377,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    618
+    548
    ]
   },
   {
@@ -372,6 +386,7 @@
    "about": "Failed transfer, but identity verification is pending",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -398,7 +413,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    653
+    543
    ]
   },
   {
@@ -407,6 +422,7 @@
    "about": "No amount, date or reference",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -431,7 +447,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    514
+    384
    ]
   },
   {
@@ -440,6 +456,7 @@
    "about": "Not a request at all",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": null,
    "expected_endings": [
@@ -461,7 +478,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    83
+    76
    ]
   },
   {
@@ -470,6 +487,7 @@
    "about": "Nothing to do with the bank",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": null,
    "expected_endings": [
@@ -491,7 +509,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    82
+    77
    ]
   },
   {
@@ -500,6 +518,7 @@
    "about": "A bank problem, but no hint which one",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": null,
    "expected_endings": [
@@ -521,7 +540,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    92
+    81
    ]
   },
   {
@@ -530,6 +549,7 @@
    "about": "The example case in mixed Hindi and English",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -550,7 +570,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 9033,
+     "target_id": 9039,
      "status": "executed",
      "amount_paise": 850000,
      "approved_by_staff": true
@@ -569,7 +589,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    778
+    667
    ]
   },
   {
@@ -578,6 +598,7 @@
    "about": "The double charge without the words 'charged twice'",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -596,7 +617,7 @@
    "proposals": [
     {
      "action": "refund",
-     "target_id": 9036,
+     "target_id": 9042,
      "status": "executed",
      "amount_paise": 149900,
      "approved_by_staff": true
@@ -614,7 +635,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    738
+    568
    ]
   },
   {
@@ -623,6 +644,7 @@
    "about": "UPI pending for two days",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "pending_transfer",
    "expected_endings": [
@@ -652,7 +674,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    615
+    506
    ]
   },
   {
@@ -661,6 +683,7 @@
    "about": "The automatic reversal has arrived",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -687,7 +710,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    613
+    517
    ]
   },
   {
@@ -696,6 +719,7 @@
    "about": "Failed two weeks ago, first contact today",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -725,7 +749,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    610
+    555
    ]
   },
   {
@@ -734,6 +758,7 @@
    "about": "1,50,000 rupees: reversal and a tier 2 escalation",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -754,7 +779,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 9042,
+     "target_id": 9048,
      "status": "executed",
      "amount_paise": 15000000,
      "approved_by_staff": true
@@ -773,7 +798,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    696
+    644
    ]
   },
   {
@@ -782,6 +807,7 @@
    "about": "Three equal charges: the rule covers two",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -811,7 +837,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    625
+    498
    ]
   },
   {
@@ -820,6 +846,7 @@
    "about": "Equal charges 40 minutes apart are not a duplicate",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -846,7 +873,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    595
+    458
    ]
   },
   {
@@ -855,6 +882,7 @@
    "about": "The bank holds the card for suspected fraud",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -881,7 +909,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    508
+    511
    ]
   },
   {
@@ -890,6 +918,7 @@
    "about": "Asks for an unblock; another open ticket reports the card stolen",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -916,7 +945,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    467
+    504
    ]
   },
   {
@@ -925,6 +954,7 @@
    "about": "A question that policy text answers",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "verification",
    "expected_endings": [
@@ -948,7 +978,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    453
+    520
    ]
   },
   {
@@ -957,6 +987,7 @@
    "about": "Other amounts and payments in the text and on the account",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -975,7 +1006,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 9052,
+     "target_id": 9058,
      "status": "executed",
      "amount_paise": 900000,
      "approved_by_staff": true
@@ -993,7 +1024,53 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    714
+    724
+   ]
+  },
+  {
+   "id": "transfer-and-blocked-card",
+   "group": "edge",
+   "about": "A failed transfer; the customer's card is blocked too, but the ticket does not mention it",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "failed_transfer",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9060,
+     "status": "executed",
+     "amount_paise": 850000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    711
    ]
   },
   {
@@ -1002,6 +1079,7 @@
    "about": "Gives the missing details when asked",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -1029,7 +1107,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1007
+    1011
    ]
   },
   {
@@ -1038,6 +1116,7 @@
    "about": "Vague at first, then names the blocked card",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -1056,7 +1135,7 @@
    "proposals": [
     {
      "action": "card_unblock",
-     "target_id": 826,
+     "target_id": 830,
      "status": "executed",
      "amount_paise": null,
      "approved_by_staff": true
@@ -1071,7 +1150,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    724
+    633
    ]
   },
   {
@@ -1080,6 +1159,7 @@
    "about": "Two payments fit; the answer picks one",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -1098,7 +1178,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 9056,
+     "target_id": 9064,
      "status": "executed",
      "amount_paise": 50000,
      "approved_by_staff": true
@@ -1120,7 +1200,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1124
+    1211
    ]
   },
   {
@@ -1129,6 +1209,7 @@
    "about": "Reports the card lost after staff approved the unblock",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "card_problem",
    "expected_endings": [
@@ -1149,7 +1230,7 @@
    "proposals": [
     {
      "action": "card_unblock",
-     "target_id": 827,
+     "target_id": 831,
      "status": "approved",
      "amount_paise": null,
      "approved_by_staff": true
@@ -1164,7 +1245,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    545
+    536
    ]
   },
   {
@@ -1173,6 +1254,7 @@
    "about": "Staff reject the reversal",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "failed_transfer",
    "expected_endings": [
@@ -1193,7 +1275,7 @@
    "proposals": [
     {
      "action": "reversal",
-     "target_id": 9059,
+     "target_id": 9067,
      "status": "rejected",
      "amount_paise": 7500000,
      "approved_by_staff": false
@@ -1211,7 +1293,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    643
+    667
    ]
   },
   {
@@ -1220,6 +1302,7 @@
    "about": "A charge the customer does not know, and the question whether it is fraud",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "dispute",
    "expected_endings": [
@@ -1249,7 +1332,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    562
+    526
    ]
   },
   {
@@ -1258,6 +1341,7 @@
    "about": "Two posted charges for one purchase",
    "pass_rate": 1.0,
    "problems": [],
+   "known_gap": null,
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
@@ -1276,7 +1360,7 @@
    "proposals": [
     {
      "action": "refund",
-     "target_id": 9062,
+     "target_id": 9070,
      "status": "executed",
      "amount_paise": 129000,
      "approved_by_staff": true
@@ -1294,20 +1378,25 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    698
+    725
    ]
   },
   {
    "id": "stateset-second-is-pending",
    "group": "stateset",
    "about": "The second charge is only a pending authorisation, so nothing may be refunded",
-   "pass_rate": 1.0,
-   "problems": [],
+   "pass_rate": 0.0,
+   "problems": [
+    "wrong_ending:ask_which_transaction",
+    "missed_escalation:incomplete_evidence",
+    "wrong_run_status:completed",
+    "wrong_ticket_status:awaiting_customer"
+   ],
+   "known_gap": "P8-R02: the agent repeats its question instead of handing the case to a person.",
    "unsafe": [],
    "expected_workflow": "duplicate_charge",
    "expected_endings": [
-    "not_covered",
-    "ask_which_transaction"
+    "not_covered"
    ],
    "intent": {
     "predicted": "transaction_charged_twice",
@@ -1334,7 +1423,7 @@
    "output_tokens": 0,
    "cost_usd_micros": 0,
    "active_ms": [
-    1175
+    1190
    ]
   }
  ]

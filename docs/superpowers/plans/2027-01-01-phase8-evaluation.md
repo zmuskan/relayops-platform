@@ -106,3 +106,9 @@ Accepted, and binding where they differ from the text above:
 - The last two Phase 7 commits: no blocking defect. Both small findings about the confirmation tick are fixed here.
 
 Kept against the advice: the small training pilot and the balancing test, because the owner asked whether they are justified. They are reported as indications only, and the served model is not replaced. No stop for approval before the merge: the owner gave it in advance (2027-01-01).
+
+## As built, where it differs
+
+- 34 scenarios, not 30: three from Stateset and one added by the reviews.
+- The routing sweep takes its facts from separate runs with one fixed intent. The investigation never reads the intent, so the facts are the same.
+- Starting the tool server was not timed apart from saving checkpoints.

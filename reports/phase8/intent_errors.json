@@ -1,7 +1,7 @@
 {
  "run": {
-  "git_commit": "07832f11e35ff10c682c38c5ef6e0e586c729dad",
-  "created_at": "2027-01-01T16:49:04.413567+00:00",
+  "git_commit": "d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d",
+  "created_at": "2027-01-01T17:24:43.126602+00:00",
   "classifier": {
    "kind": "finetuned_minilm",
    "mlflow_run_id": "63a3d89f2639404882fc0eedc1e0cc4e",

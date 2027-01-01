@@ -334,8 +334,8 @@ def render(e: AgentEvaluation) -> str:
             "## Words that report loss or theft",
             "",
             "Hand-written sentences, read by the word lists in `agent/rules.py`. The word lists "
-            "were widened after all of these sets had been seen, so these numbers are the best "
-            "case. `README.md` has the measurement on sentences the author had not seen.",
+            "were changed after every set but `loss_wording_untuned` had been seen, so only that "
+            "set shows what to expect.",
             "",
             *table(
                 ["Set", "The ticket is read as", "Missed", "False alarms"],

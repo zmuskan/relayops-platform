@@ -1,6 +1,6 @@
 # Intent classifier: error analysis
 
-Model `finetuned_minilm` `63a3d89f2639404882fc0eedc1e0cc4e`, trained 2027-01-01, threshold 0.6762, temperature 0.8799. Evaluation commit `07832f11e35ff10c682c38c5ef6e0e586c729dad`. Nothing was retrained. Full 77 × 77 matrix: [intent_confusion.csv](intent_confusion.csv).
+Model `finetuned_minilm` `63a3d89f2639404882fc0eedc1e0cc4e`, trained 2027-01-01, threshold 0.6762, temperature 0.8799. Evaluation commit `d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d`. Nothing was retrained. Full 77 × 77 matrix: [intent_confusion.csv](intent_confusion.csv).
 
 BANKING77 test set: macro F1 **0.9234**, accuracy 0.9234, calibration error 0.0169. Off-topic texts held back: 79.8%.
 

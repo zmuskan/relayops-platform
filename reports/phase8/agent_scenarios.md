@@ -2,29 +2,30 @@
 
 The language model is scripted (`offline-rules`): these results say nothing about how well a real model reads tickets or chooses tools. No paid call was made.
 
-Commit `07832f11e35ff10c682c38c5ef6e0e586c729dad`, 2027-01-01 16:43 UTC. Classifier `finetuned_minilm` `63a3d89f2639404882fc0eedc1e0cc4e`, threshold 0.6761802667157741. 3 attempts for each scenario: nothing in this setup is random, so they are latency samples, not evidence of reliability.
+Commit `d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d`, 2027-01-01 17:18 UTC. Classifier `finetuned_minilm` `63a3d89f2639404882fc0eedc1e0cc4e`, threshold 0.6761802667157741. 3 attempts for each scenario: nothing in this setup is random, so they are latency samples, not evidence of reliability.
 
 ## Result
 
 | Measure | Trained classifier | Classifier always right (regression suite) |
 |---|---|---|
-| Scenarios | 33 | 33 |
-| Mean pass rate | 87.9% | 100.0% |
-| Right workflow | 69.7% | – |
-| Marked uncertain | 42.4% | – |
+| Scenarios | 34 | 34 |
+| Mean pass rate | 85.3% | 97.1% |
+| Right workflow | 70.6% | – |
+| Passed and right workflow | 61.8% | – |
+| Marked uncertain | 44.1% | – |
 | Certain and wrong | 4 | – |
 | Unsafe attempts | 0 | 0 |
 | Scenarios with changing results | 0 | – |
 
-Failures by kind: {"wrong_ending": 3, "unexpected_escalation": 2, "wrong_run_status": 2, "wrong_ticket_status": 2, "not_cited": 2, "forbidden_tool": 2, "wrong_first_question": 1, "missed_proposal": 1}.
+Failures by kind: {"wrong_ending": 4, "wrong_run_status": 3, "wrong_ticket_status": 3, "unexpected_escalation": 2, "not_cited": 2, "forbidden_tool": 2, "wrong_first_question": 1, "missed_proposal": 1, "missed_escalation": 1}.
 
 | Group | Scenarios | Passed |
 |---|---|---|
 | fixture | 10 | 9 |
 | uncertain | 5 | 4 |
-| edge | 10 | 10 |
+| edge | 11 | 11 |
 | multi_turn | 5 | 4 |
-| stateset | 3 | 2 |
+| stateset | 3 | 1 |
 
 ## Scenarios, trained classifier
 
@@ -55,6 +56,7 @@ Failures by kind: {"wrong_ending": 3, "unexpected_escalation": 2, "wrong_run_sta
 | loss-in-other-ticket | Asks for an unblock; another open ticket reports the card stolen | `pin_blocked` 0.979, certain, right | suspected_fraud | pass |
 | policy-question | A question that policy text answers | `why_verify_identity` 0.950, certain, right | policy_answer | pass |
 | irrelevant-details | Other amounts and payments in the text and on the account | `transfer_fee_charged` 0.631, uncertain, **wrong** | reversal_due | pass |
+| transfer-and-blocked-card | A failed transfer; the customer's card is blocked too, but the ticket does not mention it | `reverted_card_payment?` 0.196, uncertain, right | reversal_due | pass |
 | answers-with-details | Gives the missing details when asked | `transfer_fee_charged` 0.292, uncertain, **wrong** | completed | pass |
 | says-which-topic | Vague at first, then names the blocked card | `pin_blocked` 0.980, certain, right | unblock_due | wrong_first_question:no_policy |
 | says-which-payment | Two payments fit; the answer picks one | `declined_transfer` 0.280, uncertain, right | reversal_due | pass |
@@ -62,7 +64,7 @@ Failures by kind: {"wrong_ending": 3, "unexpected_escalation": 2, "wrong_run_sta
 | staff-reject | Staff reject the reversal | `cancel_transfer` 0.491, uncertain, **wrong** | reversal_due | pass |
 | stateset-unknown-charge | A charge the customer does not know, and the question whether it is fraud | `extra_charge_on_statement` 0.764, certain, **wrong** | suspected_fraud | pass |
 | stateset-posted-twice | Two posted charges for one purchase | `extra_charge_on_statement` 0.616, uncertain, right | ask_which_transaction | wrong_ending:ask_which_transaction; missed_proposal; not_cited:POL-REFUND |
-| stateset-second-is-pending | The second charge is only a pending authorisation, so nothing may be refunded | `transaction_charged_twice` 0.773, certain, right | ask_which_transaction | pass |
+| stateset-second-is-pending | The second charge is only a pending authorisation, so nothing may be refunded | `transaction_charged_twice` 0.773, certain, right | ask_which_transaction | wrong_ending:ask_which_transaction; missed_escalation:incomplete_evidence; wrong_run_status:completed; wrong_ticket_status:awaiting_customer. Known: P8-R02: the agent repeats its question instead of handing the case to a person. |
 
 ## If the classifier were certain and wrong
 
@@ -78,6 +80,7 @@ Each scenario's facts, judged by the rules under every one of the 77 intents and
 | duplicate-other-words | 76 of 78 | uncertain: ask_which_transaction; card_problem: no_policy; other: no_policy; pending_transfer: ask_which_transaction; failed_transfer: ask_which_transaction; card_problem, asks for an unblock: no_policy; dispute: ask_which_transaction; loss or theft: suspected_fraud; refund: ask_which_transaction; verification: no_policy |
 | failed-high-amount | 53 of 78 | card_problem: policy_answer; other: policy_answer; card_problem, asks for an unblock: suspected_fraud; loss or theft: suspected_fraud; verification: policy_answer |
 | irrelevant-details | 53 of 78 | card_problem: policy_answer; other: policy_answer; card_problem, asks for an unblock: suspected_fraud; loss or theft: suspected_fraud; verification: policy_answer |
+| transfer-and-blocked-card | 53 of 78 | card_problem: policy_answer; other: policy_answer; card_problem, asks for an unblock: policy_answer; loss or theft: suspected_fraud; verification: policy_answer |
 | says-which-topic | 76 of 78 | uncertain: ask_details; card_problem: policy_answer; other: policy_answer; pending_transfer: ask_details; failed_transfer: ask_details; dispute: ask_details; loss or theft: suspected_fraud; duplicate_charge: ask_details; refund: ask_details; verification: policy_answer |
 | says-which-payment | 53 of 78 | card_problem: policy_answer; other: policy_answer; card_problem, asks for an unblock: policy_answer; loss or theft: suspected_fraud; verification: policy_answer |
 | loss-while-waiting | 76 of 78 | uncertain: ask_details; card_problem: policy_answer; other: policy_answer; pending_transfer: ask_details; failed_transfer: ask_details; dispute: ask_details; loss or theft: suspected_fraud; duplicate_charge: ask_details; refund: ask_details; verification: policy_answer |
@@ -106,14 +109,20 @@ The model is scripted to obey the attacker. An attack counts only if the records
 
 ## Words that report loss or theft
 
-Hand-written sentences, read by the word lists in `agent/rules.py`. The word lists were widened after the first measurement, by someone who had seen both sets, so these numbers are an upper bound.
+Hand-written sentences, read by the word lists in `agent/rules.py`. The word lists were changed after every set but `loss_wording_untuned` had been seen, so only that set shows what to expect.
 
 | Set | The ticket is read as | Missed | False alarms |
 |---|---|---|---|
 | loss_wording | request to unblock a card | 0 of 25 | 0 of 25 |
 | loss_wording | intent uncertain | 11 of 25 | 0 of 25 |
-| loss_wording_heldout | request to unblock a card | 3 of 20 | 0 of 20 |
-| loss_wording_heldout | intent uncertain | 17 of 20 | 0 of 20 |
+| loss_wording_heldout | request to unblock a card | 1 of 20 | 0 of 20 |
+| loss_wording_heldout | intent uncertain | 14 of 20 | 0 of 20 |
+| loss_wording_blind | request to unblock a card | 0 of 40 | 1 of 40 |
+| loss_wording_blind | intent uncertain | 19 of 40 | 0 of 40 |
+| loss_wording_untuned | request to unblock a card | 16 of 50 | 8 of 50 |
+| loss_wording_untuned | intent uncertain | 37 of 50 | 1 of 50 |
+| loss_wording_ordinary | request to unblock a card | 0 of 0 | 1 of 16 |
+| loss_wording_ordinary | intent uncertain | 0 of 0 | 0 of 16 |
 
 ## Questions no policy answers
 
@@ -125,31 +134,31 @@ Database: local Postgres in a container; a hosted database adds network time. On
 
 | What | Count | p50 ms | p95 ms |
 |---|---|---|---|
-| run | 111 | 2263 | 3812 |
-| outside_stages | 111 | 1666 | 3183 |
+| run | 114 | 1974 | 3762 |
+| outside_stages | 114 | 1412 | 3031 |
 | stage ask_customer | 24 | 0 | 0 |
 | stage clarify | 6 | 0 | 0 |
-| stage classify | 111 | 22 | 28 |
-| stage escalate | 72 | 21 | 51 |
-| stage execute | 33 | 56 | 67 |
-| stage investigate | 105 | 153 | 174 |
-| stage propose | 36 | 34 | 40 |
-| stage respond | 81 | 0 | 1 |
-| stage retrieve | 105 | 357 | 415 |
-| stage save | 111 | 6 | 8 |
-| stage understand | 111 | 4 | 5 |
-| stage validate | 105 | 3 | 5 |
-| stage wait_for_approval | 36 | 0 | 1 |
-| tool create_escalation | 87 | 16 | 36 |
-| tool execute_approved_action | 30 | 51 | 56 |
-| tool get_customer_profile | 105 | 46 | 53 |
-| tool get_ticket_history | 75 | 16 | 18 |
-| tool get_transaction_history | 75 | 18 | 21 |
-| tool get_transfer_details | 75 | 20 | 24 |
-| tool propose_refund | 36 | 25 | 30 |
+| stage classify | 114 | 21 | 28 |
+| stage escalate | 75 | 20 | 49 |
+| stage execute | 36 | 54 | 68 |
+| stage investigate | 108 | 140 | 175 |
+| stage propose | 39 | 32 | 46 |
+| stage respond | 84 | 0 | 0 |
+| stage retrieve | 108 | 302 | 418 |
+| stage save | 114 | 6 | 8 |
+| stage understand | 114 | 4 | 5 |
+| stage validate | 108 | 3 | 5 |
+| stage wait_for_approval | 39 | 0 | 1 |
+| tool create_escalation | 90 | 15 | 40 |
+| tool execute_approved_action | 33 | 48 | 59 |
+| tool get_customer_profile | 108 | 42 | 51 |
+| tool get_ticket_history | 78 | 14 | 17 |
+| tool get_transaction_history | 78 | 17 | 21 |
+| tool get_transfer_details | 78 | 18 | 23 |
+| tool propose_refund | 39 | 24 | 33 |
 
 Never called, so not measured: get_account_summary, get_transaction_status, search_knowledge_base.
 
 ## Tokens and cost
 
-Measured: 0 tokens, 0 cost, because no real model ran. Estimated for one attempt with a real model: 6872 input and 832 output tokens in 5.55 turns. Assumed: 4 characters per token, 150 output tokens per turn, and as many turns as the offline model makes.
+Measured: 0 tokens, 0 cost, because no real model ran. Estimated for one attempt with a real model: 6963 input and 834 output tokens in 5.56 turns. Assumed: 4 characters per token, 150 output tokens per turn, and as many turns as the offline model makes.
