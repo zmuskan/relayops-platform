@@ -223,6 +223,21 @@ class Bank:
         run_id: UUID = self._insert(agent_runs, ticket_id=ticket_id)
         return run_id
 
+    def finish_run(self, run_id: UUID, status: str = "completed") -> None:
+        self.set(agent_runs, run_id, status=status, finished_at=NOW)
+
+    def propose(self, case: Case) -> int:
+        """A reversal proposal made by the case's run; the trigger fills in the rest."""
+        return int(
+            self._insert(
+                action_proposals,
+                run_id=case.run_id,
+                ticket_id=case.ticket_id,
+                action_type="reversal",
+                transaction_id=case.transaction_id,
+            )
+        )
+
     def set(self, table: Any, row_id: Any, **values: Any) -> None:
         with self.owner.begin() as conn:
             conn.execute(update(table).where(table.c.id == row_id).values(**values))

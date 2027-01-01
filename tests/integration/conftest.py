@@ -71,6 +71,7 @@ def session_db(settings: Settings, test_owner_url: str) -> Iterator[SessionDatab
     try:
         with migrate.test_database_lock(engine):
             ensure_roles(test_owner_url, passwords_from(settings))
+            migrate.discard_escalations(engine)
             migrate.downgrade("test", "base")
             migrate.upgrade("test")
             before = schema_snapshot(engine)

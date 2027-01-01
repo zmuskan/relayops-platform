@@ -1,17 +1,38 @@
 """FastAPI app factory. Dependencies come in as arguments so tests can pass fakes."""
 
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictStr
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from relayops.api.cases import DecisionRefused
+from relayops.db.console import UnknownRecord
 from relayops.db.engine import DatabaseUnavailable
 from relayops.ml.inference import IntentClassifier
 
 MAX_TEXT_CHARS = 2000
+# There is no login, so the API answers only to this machine's own names. Otherwise a web page
+# could re-point its name here (DNS rebinding) and pass the check of Origin against Host.
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+
+READ_ONLY_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def refuse_other_sites(request: Request) -> None:
+    """Only our own pages may change anything.
+
+    A browser sends a POST without a body to any site unasked, so without this check every
+    web page could start a run here. Programs send no Origin and are not affected.
+    """
+    origin = request.headers.get("origin")
+    if request.method in READ_ONLY_METHODS or origin is None:
+        return
+    if urlsplit(origin).netloc != request.headers.get("host"):
+        raise HTTPException(403, "cross_site_request")
 
 
 class ClassifyRequest(BaseModel):
@@ -25,6 +46,10 @@ def _decision_refused(_: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _unknown_record(_: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
 def _invalid_request(_: Request, exc: Exception) -> JSONResponse:
     """FastAPI's answer without the input, which may be impossible to send back as JSON."""
     assert isinstance(exc, RequestValidationError)
@@ -35,13 +60,15 @@ def _invalid_request(_: Request, exc: Exception) -> JSONResponse:
 def create_app(
     db_ping: Callable[[], None],
     classifier: IntentClassifier | None = None,
-    cases: APIRouter | None = None,
+    *routers: APIRouter,
 ) -> FastAPI:
-    app = FastAPI(title="RelayOps")
+    app = FastAPI(title="RelayOps", dependencies=[Depends(refuse_other_sites)])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
     app.add_exception_handler(RequestValidationError, _invalid_request)
-    if cases is not None:
-        app.include_router(cases)
-        app.add_exception_handler(DecisionRefused, _decision_refused)
+    app.add_exception_handler(DecisionRefused, _decision_refused)
+    app.add_exception_handler(UnknownRecord, _unknown_record)
+    for router in routers:
+        app.include_router(router)
     model_status = "ok" if classifier is not None else "not_loaded"
 
     @app.get("/health")

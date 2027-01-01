@@ -91,6 +91,7 @@ class Ticket:
     opened_at: datetime
     first_response_due_at: datetime | None
     resolution_due_at: datetime | None
+    assigned_staff_id: int | None
 
 
 @dataclass(frozen=True)
@@ -396,6 +397,7 @@ def _make_tickets(
                 opened_at=opened_at,
                 first_response_due_at=None,
                 resolution_due_at=None,
+                assigned_staff_id=None,
             )
         )
     return tuple(tickets)

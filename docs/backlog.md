@@ -37,9 +37,9 @@ Items below reflect the phase deliverables and acceptance in the [design specifi
 
 ## Phase 7 — Frontend
 
-- [ ] **P7-01** Build the React + TypeScript ticket inbox and investigation workspace — acceptance: show ticket queue, investigation timeline, evidence and citations.
-- [ ] **P7-02** Build the approval centre — acceptance: present proposal decisions through the fictional staff table and clearly label staff identity as a demo shortcut.
-- [ ] **P7-03** Build operations and evaluation centres — acceptance: display the recorded run/tool operations data and evaluation runs.
+- [x] **P7-01** Build the React + TypeScript ticket inbox and investigation workspace — acceptance: show ticket queue, investigation timeline, evidence and citations.
+- [x] **P7-02** Build the approval centre — acceptance: present proposal decisions through the fictional staff table and clearly label staff identity as a demo shortcut.
+- [x] **P7-03** Build operations and evaluation centres — acceptance: display the recorded run/tool operations data and evaluation runs.
 
 ## Phase 8 — Evaluation and reliability
 
@@ -94,7 +94,7 @@ Details: [audit](audits/2026-12-30-forensic-audit.md), section 5.
 - [x] **A-05 (Phase 5)** Revoke temporary-table and large-object creation from runtime roles (extends P1-R02). Temporary tables: revoked. Large objects: not possible for a normal owner, accepted risk (permissions.md).
 - [x] **A-06 (Phase 6)** One demo clock for policy rules; proposal expiry keeps the database clock. Extend the holiday list to match.
 - [x] **A-07 (Phase 6)** Extend `LLMClient` with tool calling and token usage; decide on temperature 0.
-- [ ] **A-08 (Phase 7)** Add the API endpoints and fields the screens need: staff, customer context, dashboard totals, ticket intent, priority, assignment, search.
+- [x] **A-08 (Phase 7)** Add the API endpoints and fields the screens need: staff, customer context, dashboard totals, ticket intent, priority, assignment, search.
 - [ ] **A-09 (Phase 8)** On the next retrieval run, set the refusal threshold midway between dev scores instead of exactly on one.
 - [ ] **A-10** BM25 tokenizer splits `₹50,000` into `₹50` and `000`. Fixing it changes rankings, so re-run the evaluation with it.
 
@@ -115,3 +115,16 @@ Three defaults for the owner to confirm or change. All are easy to change and no
 - [ ] **P6-R05 (Phase 8)** Loss and theft are recognised by word lists. Measure misses and false alarms on a wider set of tickets.
 - [ ] **P6-R06 (Phase 9)** The lock that allows one API process sits on one connection. If the database drops it, a second process could start and stop the first one's live runs. Money stays safe: execution is idempotent in the database.
 - [ ] **P6-R07** Customers cannot answer through the API: no endpoint adds a customer message.
+
+## Phase 7 review — carried forward
+
+Two defaults for the owner to confirm or change. Neither touches the approval gate.
+- [ ] **P7-R01 (owner question)** Ticket priority is derived from recorded facts (table in `docs/api/contracts.md`). The design names no priority rule.
+- [ ] **P7-R02 (owner question)** Assigning a ticket is information only. It limits nobody and sends no message.
+
+- [ ] **P7-R03 (Phase 9)** Serve the built console and the API under one address, with the API at `/api`. The API answers only to `localhost` and `127.0.0.1`, and compares `Origin` with `Host` but not the scheme; revisit both behind HTTPS.
+- [ ] **P7-R04 (Phase 8)** Agent scenario and regression results: add their reports to `relayops/api/evaluations.py`. The console already has the sections and says that nothing has been run.
+- [ ] **P7-R05** A refused decision is audited but does not appear in a run's timeline.
+- [ ] **P7-R06** Every open console asks for waiting proposals each 15 seconds, and that request also expires overdue ones and continues decided runs (Phase 6 design). Fine for a demo; move that work to a timer if many people use it.
+- [ ] **P7-R07** The screen judges expiry by the computer's clock. If that clock is a day wrong, the form closes early; the database is not affected.
+- [ ] **P7-R08** Tested in Chromium only, and not with a screen reader. The automatic accessibility check (axe, WCAG 2.1 A and AA) passes.

@@ -11,7 +11,7 @@ from relayops.data import fixtures
 from relayops.data.fixtures import FIXTURE_NOW, Dataset, build_population, dataset_checksum
 from relayops.db import tables
 
-GOLDEN_CHECKSUM = "2736ab1cd7fe36b2d50d2a40c857177b237f33af44ea0ce74e3e1b656fa14077"
+GOLDEN_CHECKSUM = "43095e6371b65df4cdef7026fa49cd215a999bc7f65425ce9a0ffef6da31d2ca"
 
 UPI_DAILY_LIMIT_PAISE = 10_000_000
 IMPS_LIMIT_PAISE = 50_000_000

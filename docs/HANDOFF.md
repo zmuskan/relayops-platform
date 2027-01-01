@@ -20,7 +20,7 @@ Update it after every task (newest state at the top of **Current state**).
 | 4 | RAG over policy documents | Approved, merged. Generation + Ragas evaluation (P4-04) not built | `master` |
 | 5 | MCP server + approval gate | Built, reviewed, merged | `master` (6cf702f) |
 | 6 | Agent orchestration (LangGraph) | Built, reviewed, merged. No real language model run yet | `master`, pull request 3 |
-| 7 | React + TypeScript frontend | Not started | — |
+| 7 | React + TypeScript frontend | Built, reviewed. No real language model run yet | branch `claude/project-thread-cxtn8a` |
 | 8 | Evaluation and reliability | Not started | — |
 | 9 | Deployment (Docker, OTel, CI) and docs | Not started | — |
 
@@ -35,18 +35,20 @@ Update it after every task (newest state at the top of **Current state**).
 - **Phase 4 reconciliation (2026-12-30):** defects fixed after architect and QA review (audit section 4). The evaluation was reproduced with the real models: the method in use gives exactly the saved metrics. Historical and new reports sit side by side; `reports/phase4/README.md` explains the one difference (plain hybrid, a tie-order defect).
 - **Phase 5 (2026-12-30):** migrations 0006–0007 (runs, tool calls, proposals, approvals, escalations and the database functions `record_decision`, `expire_proposals`, `execute_approved_action`), MCP server with 10 tools, 3 resources and 2 prompts, client gateway with the stage allow-list, injected customer and one row per call. Plan and decisions on A1–A8: `docs/superpowers/plans/2026-12-30-phase5-mcp.md`. Contract: `docs/architecture/mcp-tools.md`. Gate rules: `docs/security/permissions.md`. Saved runs: `reports/phase5/`. Reviewed by the architect and both QA agents. QA found one serious bug, now fixed: a second refund returned the first one's proposal.
 - **Phase 6 (2027-01-01):** migration 0008 (checkpoint tables, three escalation reasons), the 13-stage graph, pure decision rules, resume and recovery, SLA due dates, tokens and cost per run, and the ticket, run, proposal and decision endpoints. Plan: `docs/superpowers/plans/2027-01-01-phase6-agent.md`. As built: `docs/architecture/agent-state.md`. Decision: `docs/decisions/0010-sync-checkpointer-and-uncertain-tickets.md`. Example ticket with the real classifier: `reports/phase6/README.md`. The classifier gets that ticket wrong (`transaction_charged_twice`, confidence 0.349) but marks it uncertain, so the guess is ignored and the bank record decides. Reviews found no approval bypass and no double execution. They did find theft reports that could still lead to an unblock proposal, and unsafe model wording that passed the filter; both are fixed, and the model now writes nothing about money or cards. **No OpenAI calls made.**
-- Last full check (Phase 6): 1,281 passed, 4 deselected (3 model tests and 1 slow training test; the 3 model tests were run separately on the newly trained classifier and passed), on local Postgres 18; ruff and mypy clean.
+- **Phase 7 (2027-01-01):** the support console in `apps/web` (tickets, workspace, approvals, operations, evaluations) and the endpoints it needed (A-08): system, staff, customer, assignment, search, policies, proposal detail, runs, totals, saved evaluations. Migration 0009: `tickets.assigned_staff_id`, one column grant, and a trigger so that only the API writes `ticket.*` audit events. The approval gate, the agent and its rules are unchanged. Plan: `docs/superpowers/plans/2027-01-01-phase7-frontend.md`. Decision: `docs/decisions/0011-console-types-and-browser-tests.md`. Walk-through with the real classifier and pictures: `reports/phase7/README.md`. Reviewed by the architect and both QA agents: no way around the gate was found. Fixed after review: an approval clicked while offline would have been sent later; the start button claimed that a run only reads; approvers did not see a second waiting ticket; any page could reach the API by DNS rebinding; `rebuild-db` failed after an escalated dispute. **No OpenAI calls made.**
+- Last full check (Phase 7): 1,380 passed, 4 deselected (3 model tests and 1 slow training test), on local Postgres 18; 79 component tests and 17 browser tests passed; ruff, mypy, ESLint and TypeScript clean.
+- Phase 6 check: 1,281 passed, 4 deselected (3 model tests and 1 slow training test; the 3 model tests were run separately on the newly trained classifier and passed), on local Postgres 18; ruff and mypy clean.
 - Phase 5 check: 940 passed, 4 deselected (3 model tests and 1 slow training test; not re-run in this phase), on local Postgres 18; ruff and mypy clean.
 - Phase 4 check: 567 passed, 4 deselected, on local Postgres 18.7; ruff and mypy clean. The 4 deselected tests (3 model, 1 slow) were run separately on the retrained model and passed. Before the fixes: 515 passed, reproducing the original handoff.
 
 ## Next steps (in order)
 
-1. **Phase 7, frontend**, on a new branch from `master`. Start with the missing endpoints (A-08). Poll `GET /runs/{run_id}`; its timeline holds steps, tool calls, policy chunks and decisions.
-2. Owner decisions that block nothing: P5-R01 (see below) and P6-R01 to P6-R03.
+1. **Phase 8, evaluation and reliability**, on a new branch from `master` once Phase 7 is merged. Saved reports appear in the console when added to `relayops/api/evaluations.py` (P7-R04).
+2. Owner decisions that block nothing: P5-R01 (see below), P6-R01 to P6-R03, P7-R01 and P7-R02.
 
 **Unresolved policy decision (P5-R01):** should a rejected or expired card-unblock proposal permanently prevent a later one for that card? Today it does, for both, as the policy says literally. The owner asked on 2027-01-01 to keep this unchanged. Rejection is an explicit human decision; expiry only means nobody decided in time, so they may deserve different answers. Do not change it, add retries or resubmit without the owner's explicit approval and tests.
 
-3. Phases 8 and 9, in order, per the audit's "Remaining work by phase".
+3. Phase 9 after that, per the audit's "Remaining work by phase".
 4. P4-04: build the generation and Ragas evaluation. Running it needs the owner's spend approval.
 
 ## How to pick up (new machine / new agent)
@@ -58,7 +60,9 @@ Update it after every task (newest state at the top of **Current state**).
 5. Models and datasets are **not** in git (they live in `~/.relayops/`): run `python tasks.py data-download`, `python tasks.py train-intent`, and `python tasks.py ingest-policies --target dev --embedder minilm`.
 6. `python tasks.py check` must exit 0 before any commit.
 
-Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag [--report-dir DIR] | train-intent [--quick] [--allow-cpu] [--report-dir DIR] | data-download | gpu-check | demo | demo-approval | demo-agent [--report FILE] | rag-models | mcp-server | api`.
+Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag [--report-dir DIR] | train-intent [--quick] [--allow-cpu] [--report-dir DIR] | data-download | gpu-check | demo | demo-approval | demo-agent [--report FILE] | rag-models | mcp-server | api | web-setup [--browser] | web-dev | web-check | web-e2e | web-types`.
+
+The console needs Node.js 22 (`apps/web/.nvmrc`). `python tasks.py web-check` must also pass before a commit that touches `apps/web` or an API model.
 
 ## Rules that bite
 
@@ -91,5 +95,10 @@ See `docs/backlog.md` for the full list. Most relevant now: audit finding A13; P
 - LangGraph 1.3.6: on resume the interrupted node runs again from its start; `Command(resume=...)` on a thread without a checkpoint silently starts a new run, so the code checks first. Use `durability="sync"`.
 - psycopg's async mode does not work with the Windows event loop that can start child processes, so the sync checkpointer runs in worker threads.
 - The fixture data ends on 20 November 2026. Set `RELAYOPS_DEMO_NOW` (in `.env.example`) or every waiting period counts as over.
+- The browser tests run the real stack on the test database, with the language model, classifier and policy search scripted (`tests/end_to_end/server.py`). They and the integration tests share one lock, so they wait for each other.
+- After any change to an API model run `web-types`; `test_api_schema.py` fails otherwise.
+- TanStack Query pauses writes while the browser is offline and sends them later. `networkMode: "always"` turns that off; keep it.
+- Going back past migration 0008 refuses while newer escalation reasons exist. `rebuild-db` clears escalations first.
+- Migration 0009 was edited before merge. A database migrated from an earlier commit of this branch must be recreated.
 - Only one API process per database: a second one refuses to start.
 - Codex (if used) cannot run `uv` or pytest `tmp_path` in its sandbox; rerun those yourself.

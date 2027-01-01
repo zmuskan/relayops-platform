@@ -1,0 +1,48 @@
+{
+  "finished_at": "2027-01-01T14:50:48.646Z",
+  "system": {
+    "policy_now": "2026-11-20T10:00:00+05:30",
+    "agent_model_id": "offline-rules",
+    "classifier_loaded": true
+  },
+  "tickets": [
+    {
+      "ticket": "TKT-9001-3",
+      "intent": "transaction_charged_twice",
+      "confidence": 0.34928646523030893,
+      "uncertain": true,
+      "rule": "reversal_due",
+      "outcome": "propose",
+      "status": "awaiting_approval",
+      "decision": "approve",
+      "proposal": "executed",
+      "run": "completed",
+      "transaction": "reversed",
+      "money_returned_by": 8855
+    },
+    {
+      "ticket": "TKT-9005-1",
+      "intent": "transaction_charged_twice",
+      "confidence": 0.9932908050937753,
+      "uncertain": false,
+      "rule": "refund_due",
+      "outcome": "propose",
+      "status": "awaiting_approval",
+      "decision": "reject",
+      "proposal": "rejected",
+      "run": "escalated",
+      "transaction": "completed",
+      "money_returned_by": null
+    },
+    {
+      "ticket": "TKT-9007-1",
+      "intent": "card_payment_not_recognised",
+      "confidence": 0.9750852880903983,
+      "uncertain": false,
+      "rule": "dispute_review",
+      "outcome": "escalate_only",
+      "status": "escalated"
+    }
+  ],
+  "browser_problems": []
+}

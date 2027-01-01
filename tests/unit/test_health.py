@@ -13,14 +13,14 @@ def _ping_down() -> None:
 
 
 def test_health_ok_when_db_pings() -> None:
-    response = TestClient(create_app(_ping_ok)).get("/health")
+    response = TestClient(create_app(_ping_ok), base_url="http://localhost").get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "db": "ok", "model": "not_loaded"}
 
 
 def test_health_degraded_when_db_unavailable() -> None:
-    response = TestClient(create_app(_ping_down)).get("/health")
+    response = TestClient(create_app(_ping_down), base_url="http://localhost").get("/health")
 
     assert response.status_code == 503
     assert response.json() == {"status": "degraded", "db": "unavailable", "model": "not_loaded"}

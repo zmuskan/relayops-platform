@@ -1,6 +1,6 @@
 # Architecture overview
 
-RelayOps is a modular monolith: one Python package (`services/relayops`) with one folder per responsibility, a React UI (Phase 7), and Postgres on Neon. Full design: `docs/superpowers/specs/2026-11-22-relayops-design.md`.
+RelayOps is a modular monolith: one Python package (`services/relayops`) with one folder per responsibility, a React console (`apps/web`), and Postgres on Neon. Full design: `docs/superpowers/specs/2026-11-22-relayops-design.md`.
 
 ## System
 
@@ -54,6 +54,7 @@ flowchart TD
 | FastAPI + agent (one process) | `relay_app`; approval endpoint uses `relay_approver` | runs execute as background tasks |
 | MCP server (child process over stdio) | `relay_tools` | execute only through the DB function |
 | RAG retrieval | `relay_readonly` | knowledge tables only |
+| Web server for `apps/web` | no database access | sends `/api` to FastAPI; Vite in development, Phase 9 decides for deployment |
 
 Details: `docs/security/permissions.md`.
 

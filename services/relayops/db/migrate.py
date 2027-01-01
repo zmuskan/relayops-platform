@@ -34,6 +34,17 @@ def downgrade(target: str, revision: str) -> None:
     command.downgrade(alembic_config(target), revision)
 
 
+def discard_escalations(engine: Engine) -> None:
+    """Only before a rebuild, which drops the table anyway.
+
+    Going back past 0008 refuses while an escalation uses one of its newer reasons, so that
+    nobody loses history by accident. A rebuild is asked to lose it.
+    """
+    with engine.begin() as conn:
+        if conn.execute(text("SELECT to_regclass('public.escalations')")).scalar_one() is not None:
+            conn.execute(text("TRUNCATE escalations"))
+
+
 @contextmanager
 def test_database_lock(engine: Engine) -> Iterator[None]:
     """Hold a session-level advisory lock for the duration of the block (waits if taken)."""

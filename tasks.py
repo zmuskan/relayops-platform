@@ -1,4 +1,4 @@
-"""Run project commands through uv without relying on shell parsing."""
+"""Run project commands through uv and npm without relying on shell parsing."""
 
 import argparse
 import os
@@ -12,6 +12,13 @@ ROOT = Path(__file__).resolve().parent
 
 # Training smoke tests and model-dependent tests are opt-in (see pyproject markers).
 DEFAULT_TEST_MARKERS = "not slow and not model"
+
+WEB = ["npm", "--prefix", "apps/web"]
+WEB_CHECKS = ("format:check", "lint", "typecheck", "types:check", "test", "build")
+WHERE_TO_GET = {
+    "uv": "https://docs.astral.sh/uv/",
+    "npm": "https://nodejs.org/ (version in apps/web/.nvmrc)",
+}
 
 PASSWORD_KEYS = (
     "RELAYOPS_RELAY_APP_PASSWORD",
@@ -40,8 +47,15 @@ def build_parser() -> argparse.ArgumentParser:
         "rag-models",
         "mcp-server",
         "demo-approval",
+        "web-dev",
+        "web-check",
+        "web-e2e",
+        "web-types",
     ):
         commands.add_parser(name)
+
+    web_setup_parser = commands.add_parser("web-setup")
+    web_setup_parser.add_argument("--browser", action="store_true")
 
     agent_parser = commands.add_parser("demo-agent")
     agent_parser.add_argument("--report")
@@ -150,6 +164,20 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
     if command == "demo-agent":
         report = ["--report", args.report] if args.report else []
         return [["uv", "run", "python", "-m", "relayops.demo.phase6", *report]]
+    if command == "web-setup":
+        browser = [[*WEB, "exec", "--", "playwright", "install", "chromium"]]
+        return [[*WEB, "ci"], *(browser if args.browser else [])]
+    if command == "web-dev":
+        return [[*WEB, "run", "dev"]]
+    if command == "web-check":
+        return [[*WEB, "run", step] for step in WEB_CHECKS]
+    if command == "web-e2e":
+        return [[*WEB, "run", "e2e"]]
+    if command == "web-types":
+        return [
+            ["uv", "run", "python", "-m", "relayops.api.schema", "apps/web/openapi.json"],
+            [*WEB, "run", "types"],
+        ]
     raise ValueError(f"Unsupported command: {command}")
 
 
@@ -186,12 +214,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "setup" and (ROOT / ".env.example").exists():
         write_env_if_absent(ROOT / ".env.example", ROOT / ".env")
     env = build_env(dict(os.environ))
-    uv = shutil.which("uv", path=env["PATH"])
-    if uv is None:
-        print("uv was not found. Install it: https://docs.astral.sh/uv/", file=sys.stderr)
-        return 127
-    for command in plan_commands(args):
-        result = subprocess.run([uv, *command[1:]], env=env, cwd=ROOT, check=False)
+    for name, *arguments in plan_commands(args):
+        program = shutil.which(name, path=env["PATH"])
+        if program is None:
+            print(f"{name} was not found. Install it: {WHERE_TO_GET[name]}", file=sys.stderr)
+            return 127
+        result = subprocess.run([program, *arguments], env=env, cwd=ROOT, check=False)
         if result.returncode != 0:
             return result.returncode
     return 0

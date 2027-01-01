@@ -1,56 +1,27 @@
-"""Ticket, run and proposal endpoints (docs/api/contracts.md)."""
+"""Runs and decisions: everything that starts or moves an agent run (docs/api/contracts.md)."""
 
 from collections.abc import Sequence
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from sqlalchemy import Engine, Row, Select, select
 
 from relayops.agent import runs
 from relayops.agent.service import AgentService
+from relayops.api.params import Limit, Offset, RowId, RunStatus
+from relayops.api.proposals import ProposalFilter, ProposalList, proposal_list
 from relayops.db.approvals import Decision, record_decision
 from relayops.db.tables import (
+    UNPRICED,
     action_proposals,
     agent_runs,
     approvals,
     audit_events,
-    ticket_messages,
-    tickets,
     tool_invocations,
 )
 from relayops.mcp_server.schemas import MAX_BIGINT
-
-TicketStatus = Literal[
-    "open", "investigating", "awaiting_approval", "awaiting_customer", "escalated", "resolved"
-]
-ProposalStatus = Literal["pending_approval", "approved", "rejected", "expired", "executed"]
-RunStatus = Literal["running", "awaiting_approval", "completed", "escalated", "failed"]
-
-RowId = Annotated[int, Path(ge=1, le=MAX_BIGINT)]
-Limit = Annotated[int, Query(ge=1, le=200)]
-Offset = Annotated[int, Query(ge=0, le=MAX_BIGINT)]
-
-
-class TicketSummary(BaseModel):
-    id: int
-    ticket_code: str
-    customer_id: int
-    status: str
-    subject: str
-    opened_at: AwareDatetime
-
-
-class TicketList(BaseModel):
-    tickets: list[TicketSummary]
-
-
-class Message(BaseModel):
-    id: int
-    sender: str
-    body: str
-    sent_at: AwareDatetime
 
 
 class RunSummary(BaseModel):
@@ -58,16 +29,60 @@ class RunSummary(BaseModel):
     status: RunStatus
 
 
-class TicketDetail(BaseModel):
-    ticket: TicketSummary
-    messages: list[Message]
-    runs: list[RunSummary]
+class ToolCallDetail(BaseModel):
+    stage: str
+    tool: str
+    input: dict[str, Any]
+    output: dict[str, Any] | None
+    allowed: bool
+    error: str | None
+    duration_ms: int
 
 
-class TimelineEvent(BaseModel):
-    kind: Literal["node", "tool", "chunk", "approval"]
+class ChunkDetail(BaseModel):
+    """`score` ranks chunks against each other. It is not a confidence."""
+
+    source_id: str
+    version: int
+    section: str
+    score: float
+
+
+class ApprovalDetail(BaseModel):
+    decision: Decision
+    staff_id: int
+    note: str | None
+
+
+class NodeEvent(BaseModel):
+    """A step of the graph, or the start or stop of the run. Each records different facts."""
+
+    kind: Literal["node"] = "node"
     at: AwareDatetime
     detail: dict[str, Any]
+
+
+class ToolEvent(BaseModel):
+    kind: Literal["tool"] = "tool"
+    at: AwareDatetime
+    detail: ToolCallDetail
+
+
+class ChunkEvent(BaseModel):
+    kind: Literal["chunk"] = "chunk"
+    at: AwareDatetime
+    detail: ChunkDetail
+
+
+class ApprovalEvent(BaseModel):
+    kind: Literal["approval"] = "approval"
+    at: AwareDatetime
+    detail: ApprovalDetail
+
+
+TimelineEvent = Annotated[
+    NodeEvent | ToolEvent | ChunkEvent | ApprovalEvent, Field(discriminator="kind")
+]
 
 
 class CitationOut(BaseModel):
@@ -96,27 +111,10 @@ class RunDetail(BaseModel):
     cost_known: bool
 
 
-class Proposal(BaseModel):
-    id: int
-    run_id: UUID
-    ticket_id: int
-    action_type: str
-    transaction_id: int | None
-    card_id: int | None
-    amount_paise: int | None
-    status: ProposalStatus
-    created_at: AwareDatetime
-    expires_at: AwareDatetime
-
-
-class ProposalList(BaseModel):
-    proposals: list[Proposal]
-
-
 class DecisionRequest(BaseModel):
     """`staff_id` comes from the demo staff picker. It is not an authenticated identity."""
 
-    staff_id: Annotated[int, Field(ge=1, le=MAX_BIGINT)]
+    staff_id: Annotated[int, Field(strict=True, ge=1, le=MAX_BIGINT)]
     decision: Decision
     # A NUL cannot be stored in Postgres text.
     note: Annotated[str, StringConstraints(max_length=1000, pattern=r"^[^\x00]*$")] | None = None
@@ -133,10 +131,6 @@ def _rows(app: Engine, query: Select[Any]) -> Sequence[Row[Any]]:
         return conn.execute(query).all()
 
 
-def _summary(row: Row[Any]) -> TicketSummary:
-    return TicketSummary.model_validate(row, from_attributes=True)
-
-
 def timeline(
     events: Sequence[Row[Any]], calls: Sequence[Row[Any]], decisions: Sequence[Row[Any]]
 ) -> list[TimelineEvent]:
@@ -146,17 +140,14 @@ def timeline(
         payload = dict(event.payload)
         chunks = payload.pop("chunks", [])
         detail = {"event": event.event_type, **payload}
-        items.append(TimelineEvent(kind="node", at=event.occurred_at, detail=detail))
-        items += [TimelineEvent(kind="chunk", at=event.occurred_at, detail=c) for c in chunks]
+        items.append(NodeEvent(at=event.occurred_at, detail=detail))
+        items += [ChunkEvent(at=event.occurred_at, detail=c) for c in chunks]
     for call in calls:
-        detail = {
-            k: getattr(call, k)
-            for k in ("stage", "tool", "input", "output", "allowed", "error", "duration_ms")
-        }
-        items.append(TimelineEvent(kind="tool", at=call.started_at, detail=detail))
-    for made in decisions:
-        detail = {"decision": made.decision, "staff_id": made.staff_id, "note": made.note}
-        items.append(TimelineEvent(kind="approval", at=made.decided_at, detail=detail))
+        made = ToolCallDetail.model_validate(call, from_attributes=True)
+        items.append(ToolEvent(at=call.started_at, detail=made))
+    for decided in decisions:
+        decision = ApprovalDetail.model_validate(decided, from_attributes=True)
+        items.append(ApprovalEvent(at=decided.decided_at, detail=decision))
     return sorted(items, key=lambda item: item.at)
 
 
@@ -185,7 +176,7 @@ def _run_detail(app: Engine, run_id: UUID) -> RunDetail:
         run_id=run.id,
         ticket_id=run.ticket_id,
         status=run.status,
-        timeline=timeline([e for e in events if e.event_type != runs.UNPRICED], calls, decided),
+        timeline=timeline([e for e in events if e.event_type != UNPRICED], calls, decided),
         response=final.get("response"),
         proposal_id=run.awaiting_proposal_id,
         citations=final.get("citations", []),
@@ -196,7 +187,7 @@ def _run_detail(app: Engine, run_id: UUID) -> RunDetail:
         input_tokens=run.input_tokens,
         output_tokens=run.output_tokens,
         cost_usd_micros=run.cost_usd_micros,
-        cost_known=not any(e.event_type == runs.UNPRICED for e in events),
+        cost_known=not any(e.event_type == UNPRICED for e in events),
     )
 
 
@@ -211,40 +202,6 @@ def case_routes(app: Engine, approver: Engine, agent: AgentService | None) -> AP
         if agent is None:
             raise HTTPException(503, "no language model is configured")
         return agent
-
-    @router.get("/tickets")
-    def list_tickets(
-        status: TicketStatus | None = None, limit: Limit = 50, offset: Offset = 0
-    ) -> TicketList:
-        query = select(tickets).order_by(tickets.c.opened_at.desc(), tickets.c.id.desc())
-        if status is not None:
-            query = query.where(tickets.c.status == status)
-        return TicketList(
-            tickets=[_summary(r) for r in _rows(app, query.limit(limit).offset(offset))]
-        )
-
-    @router.get("/tickets/{ticket_id}")
-    def get_ticket(ticket_id: RowId) -> TicketDetail:
-        found = _rows(app, select(tickets).where(tickets.c.id == ticket_id))
-        if not found:
-            raise HTTPException(404, "ticket not found")
-        messages = _rows(
-            app,
-            select(ticket_messages)
-            .where(ticket_messages.c.ticket_id == ticket_id)
-            .order_by(ticket_messages.c.sent_at, ticket_messages.c.id),
-        )
-        ticket_runs = _rows(
-            app,
-            select(agent_runs.c.id.label("run_id"), agent_runs.c.status)
-            .where(agent_runs.c.ticket_id == ticket_id)
-            .order_by(agent_runs.c.started_at.desc()),
-        )
-        return TicketDetail(
-            ticket=_summary(found[0]),
-            messages=[Message.model_validate(m, from_attributes=True) for m in messages],
-            runs=[RunSummary.model_validate(r, from_attributes=True) for r in ticket_runs],
-        )
 
     @router.post("/tickets/{ticket_id}/runs", status_code=202)
     def start_run(ticket_id: RowId, background: BackgroundTasks) -> RunSummary:
@@ -284,23 +241,14 @@ def case_routes(app: Engine, approver: Engine, agent: AgentService | None) -> AP
     @router.get("/proposals")
     def list_proposals(
         background: BackgroundTasks,
-        status: ProposalStatus = "pending_approval",
+        status: ProposalFilter = "pending_approval",
         limit: Limit = 50,
         offset: Offset = 0,
     ) -> ProposalList:
         if agent is not None:
             agent.expire_overdue()
             background.add_task(agent.resume_ready)
-        query = (
-            select(action_proposals)
-            .where(action_proposals.c.status == status)
-            .order_by(action_proposals.c.created_at, action_proposals.c.id)
-            .limit(limit)
-            .offset(offset)
-        )
-        return ProposalList(
-            proposals=[Proposal.model_validate(p, from_attributes=True) for p in _rows(app, query)]
-        )
+        return proposal_list(app, status, limit, offset)
 
     @router.post("/proposals/{proposal_id}/decision")
     def decide(

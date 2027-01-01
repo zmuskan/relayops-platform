@@ -16,6 +16,10 @@ from relayops.agent.policies import check_policies_current
 from relayops.agent.service import AgentService
 from relayops.api.app import create_app
 from relayops.api.cases import case_routes
+from relayops.api.console import console_routes
+from relayops.api.evaluations import evaluation_routes
+from relayops.api.operations import operations_routes
+from relayops.api.proposals import proposal_routes
 from relayops.core.config import (
     LLMSettings,
     Settings,
@@ -122,6 +126,20 @@ def build_app() -> FastAPI:
             for each in (engine, readonly, approver):
                 each.dispose()
 
-    app = create_app(lambda: ping(engine), classifier, case_routes(engine, approver, agent))
+    app = create_app(
+        lambda: ping(engine),
+        classifier,
+        case_routes(engine, approver, agent),
+        proposal_routes(engine),
+        console_routes(
+            engine,
+            lambda: clock(settings),
+            clock_fixed=settings.demo_now is not None,
+            model_id=agent.llm.model_id if agent else None,
+            classifier_loaded=classifier is not None,
+        ),
+        operations_routes(engine),
+        evaluation_routes(),
+    )
     app.router.lifespan_context = lifespan
     return app

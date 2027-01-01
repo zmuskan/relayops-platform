@@ -25,6 +25,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 metadata = MetaData()
 
 EMBEDDING_DIMENSIONS = 384
+UNPRICED = "usage.unpriced"  # audit event: tokens were used and no price was configured
 
 
 def _id() -> Column[int]:
@@ -116,6 +117,7 @@ tickets = Table(
     _ts("opened_at"),
     _ts("first_response_due_at", nullable=True),
     _ts("resolution_due_at", nullable=True),
+    Column("assigned_staff_id", BigInteger, ForeignKey("staff.id"), nullable=True),
 )
 
 ticket_messages = Table(

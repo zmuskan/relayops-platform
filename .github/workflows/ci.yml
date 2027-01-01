@@ -64,3 +64,77 @@ jobs:
           # The test fixture also calls ensure_roles; it is idempotent.
           uv run python -m relayops.db.roles --target test
           uv run pytest -m integration
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/web/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: python3 tasks.py web-setup
+      - run: python3 tasks.py web-check
+
+  # The built web app against the real API, MCP server, graph and database.
+  browser:
+    needs: [checks, web]
+    runs-on: ubuntu-latest
+    env:
+      UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}/.venv  # the one `uv sync` filled
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/web/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Prepare databases and CI owner role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql --host localhost --username postgres --dbname postgres <<'SQL'
+          CREATE DATABASE relayops;
+          CREATE DATABASE relayops_test;
+          CREATE ROLE ci_owner LOGIN CREATEROLE PASSWORD 'ci_owner';
+          ALTER DATABASE relayops OWNER TO ci_owner;
+          ALTER DATABASE relayops_test OWNER TO ci_owner;
+          SQL
+          psql --host localhost --username postgres --dbname relayops -c 'CREATE EXTENSION vector'
+          psql --host localhost --username postgres --dbname relayops_test -c 'CREATE EXTENSION vector'
+      - run: python3 tasks.py web-setup --browser
+      - name: Run browser suite
+        env:
+          RELAYOPS_OWNER_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/relayops
+          RELAYOPS_TEST_OWNER_DATABASE_URL: postgresql://ci_owner:ci_owner@localhost:5432/relayops_test
+          RELAYOPS_RELAY_APP_PASSWORD: ci-app-pass
+          RELAYOPS_RELAY_READONLY_PASSWORD: ci-readonly-pass
+          RELAYOPS_RELAY_TOOLS_PASSWORD: ci-tools-pass
+          RELAYOPS_RELAY_APPROVER_PASSWORD: ci-approver-pass
+        run: python3 tasks.py web-e2e
+      - name: Show what the page said when a test failed
+        if: failure()
+        run: find apps/web/test-results -name error-context.md -exec cat {} +
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-report
+          path: apps/web/playwright-report
+          retention-days: 7

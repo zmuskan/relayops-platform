@@ -1,18 +1,19 @@
 """Loader and checksum against the real test database."""
 
 import pytest
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, insert, select, text
 
 from relayops.data.fixtures import build_population
 from relayops.data.intent_workflows import INTENT_WORKFLOWS
 from relayops.data.load import db_checksum
 from relayops.data.scenarios import add_scenarios
-from relayops.db import tables
+from relayops.db import migrate, tables
+from tests.integration.bank import Bank
 from tests.integration.conftest import SessionDatabase
 
 pytestmark = pytest.mark.integration
 
-GOLDEN_DB_CHECKSUM = "c65a2796db96bd2d16c065eac76070cd8387ef1b83f03589b162363866969b74"
+GOLDEN_DB_CHECKSUM = "ebb5978f9130cc5b03c6759fa555c40970ce91ac40956a16c62d388457cc21a0"
 LOAD_BUDGET_SECONDS = 30.0
 
 
@@ -62,3 +63,19 @@ def test_identity_continues_after_load(owner_engine: Engine) -> None:
 def test_load_within_budget(session_db: SessionDatabase) -> None:
     """The session setup timed the full load on Neon."""
     assert session_db.load_seconds < LOAD_BUDGET_SECONDS
+
+
+def test_discarding_escalations_removes_newer_reasons(owner_engine: Engine, bank: Bank) -> None:
+    """Every rebuild does this first: 0008 refuses to go back while one exists (QA, Phase 7)."""
+    case = bank.case()
+    with owner_engine.begin() as conn:
+        conn.execute(
+            insert(tables.escalations).values(
+                run_id=case.run_id, ticket_id=case.ticket_id, reason="dispute_review"
+            )
+        )
+
+    migrate.discard_escalations(owner_engine)
+
+    with owner_engine.connect() as conn:
+        assert conn.execute(select(tables.escalations.c.id)).all() == []
