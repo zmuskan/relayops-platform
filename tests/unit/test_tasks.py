@@ -118,6 +118,8 @@ def test_commands_are_lists_not_shell_strings() -> None:
         ["mcp-server"],
         ["rag-models"],
         ["demo-approval"],
+        ["demo-agent"],
+        ["demo-agent", "--report", "reports/x.md"],
     ]
 
     for case in cases:

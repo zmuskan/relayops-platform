@@ -22,6 +22,9 @@ EscalationReason = Literal[
     "rejected_proposal",
     "expired_proposal",
     "action_refused",
+    "transfer_overdue",
+    "suspected_fraud",
+    "dispute_review",
 ]
 
 

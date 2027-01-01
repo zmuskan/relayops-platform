@@ -5,7 +5,7 @@ Scenario tests (Phase 2) pin fixture facts against these numbers; the agent's pu
 failing test instead of silently shifting outcomes.
 """
 
-from datetime import timedelta
+from datetime import time, timedelta
 
 # Money in paise.
 SUPERVISOR_APPROVAL_MIN_PAISE = 5_000_000  # refunds/reversals >= ₹50,000 need a supervisor
@@ -29,3 +29,9 @@ SUPERSEDED_DISPUTE_WINDOW_DAYS = 90  # v1, superseded; must never be applied
 
 # Approvals.
 PROPOSAL_EXPIRY = timedelta(hours=24)
+
+# Service levels (POL-SLA). The policy gives no opening hours: these are an assumption.
+BUSINESS_DAY_START = time(9, 0)
+BUSINESS_DAY_END = time(18, 0)
+FIRST_RESPONSE_BUSINESS_HOURS = timedelta(hours=4)
+RESOLUTION_BUSINESS_DAYS = 3

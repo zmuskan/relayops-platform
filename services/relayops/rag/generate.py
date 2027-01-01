@@ -127,7 +127,7 @@ def answer_question(
     if not retrieval.sufficient:
         return _refuse("insufficient_evidence", None)
     system, user = build_prompt(question, retrieval)
-    result = llm.complete_json(system, user, ANSWER_SCHEMA, max_tokens=max_tokens)
+    result = llm.complete_json(system, user, ANSWER_SCHEMA, max_tokens=max_tokens).data
     try:
         answer, citations, insufficient = _parse(result)
     except MalformedOutput:

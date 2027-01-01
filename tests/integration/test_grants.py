@@ -59,6 +59,11 @@ EXPECTED: dict[str, dict[str, set[str]]] = {
         "relay_executor": {"SELECT"},
     },
     "escalations": {"relay_app": {"SELECT"}, "relay_tools": {"SELECT"}},
+    # No DELETE: a run's saved history is never pruned.
+    "checkpoints": {"relay_app": {"SELECT", "INSERT", "UPDATE"}},
+    "checkpoint_writes": {"relay_app": {"SELECT", "INSERT", "UPDATE"}},
+    "checkpoint_blobs": {"relay_app": {"SELECT", "INSERT"}},
+    "checkpoint_migrations": {},
     "audit_events": {
         "relay_app": {"SELECT"},
         "relay_tools": {"SELECT"},
