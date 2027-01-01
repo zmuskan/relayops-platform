@@ -6,9 +6,9 @@ search among that customer's own debits; they can never reach another customer's
 
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Connection, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Connection, and_, exists, func, or_, select, update
 
-from relayops.agent.rules import loss_in_other_ticket, reports_loss
+from relayops.agent.rules import gave_another_answer, loss_in_other_ticket, reports_loss
 from relayops.agent.runs import customer_messages
 from relayops.agent.state import (
     CardFact,
@@ -23,6 +23,7 @@ from relayops.core.calendar import IST
 from relayops.db.tables import (
     accounts,
     action_proposals,
+    agent_runs,
     audit_events,
     cards,
     customers,
@@ -168,24 +169,11 @@ def customer_wrote_since_proposal(conn: Connection, proposal_id: int | None) -> 
     return bool(known != customer_messages(conn, row.customer_id))
 
 
-def known_loss(conn: Connection, ticket_id: int) -> bool:
-    """Was this customer sent to the fraud team, or does another unresolved ticket report a loss?
+OtherTicket = tuple[str | None, str, list[TicketMessage]]  # intent, subject, messages
 
-    An escalation counts on any ticket, this one and resolved ones too. It also holds what a
-    model suspected, and a later run in which the model says "no" must not take that back.
-    """
-    to_fraud_team = (
-        select(escalations.c.id)
-        .join(tickets, tickets.c.id == escalations.c.ticket_id)
-        .where(
-            tickets.c.customer_id
-            == select(tickets.c.customer_id).where(tickets.c.id == ticket_id).scalar_subquery(),
-            escalations.c.reason == "suspected_fraud",
-        )
-        .limit(1)
-    )
-    if conn.execute(to_fraud_team).first() is not None:
-        return True
+
+def open_tickets_besides(conn: Connection, ticket_id: int) -> list[OtherTicket]:
+    """The customer's other tickets that are not resolved."""
     other = tickets.alias("other")
     rows = conn.execute(
         select(other.c.id, other.c.subject, intents.c.label)
@@ -193,9 +181,31 @@ def known_loss(conn: Connection, ticket_id: int) -> bool:
         .outerjoin(intents, intents.c.id == other.c.intent_id)
         .where(tickets.c.id == ticket_id, other.c.id != ticket_id, other.c.status != "resolved")
     ).all()
-    return any(
-        loss_in_other_ticket(r.label, r.subject, ticket_messages_of(conn, r.id)) for r in rows
+    return [(r.label, r.subject, ticket_messages_of(conn, r.id)) for r in rows]
+
+
+def known_loss(conn: Connection, ticket_id: int) -> bool:
+    """Was a loss ever suspected for this customer, or does another open ticket report one?
+
+    A suspicion counts on any ticket, this one and resolved ones too. A later run in which the
+    model says "no" must not take it back, also when the first run broke off before escalating.
+    """
+    customer_id = select(tickets.c.customer_id).where(tickets.c.id == ticket_id).scalar_subquery()
+    to_fraud_team = exists().where(
+        escalations.c.ticket_id == tickets.c.id,
+        escalations.c.reason == "suspected_fraud",
+        tickets.c.customer_id == customer_id,
     )
+    by_a_model = exists().where(
+        audit_events.c.run_id == agent_runs.c.id,
+        audit_events.c.event_type == "node.understand",
+        audit_events.c.payload["fields"]["possible_loss"].as_boolean(),
+        agent_runs.c.ticket_id == tickets.c.id,
+        tickets.c.customer_id == customer_id,
+    )
+    if conn.execute(select(or_(to_fraud_team, by_a_model))).scalar_one():
+        return True
+    return any(loss_in_other_ticket(*t) for t in open_tickets_besides(conn, ticket_id))
 
 
 def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> Facts:
@@ -240,6 +250,10 @@ def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> F
             for p in closed
         ],
         loss_reported=known_loss(conn, ticket_id),
+        other_card_answer=any(
+            gave_another_answer(messages)
+            for _, _, messages in open_tickets_besides(conn, ticket_id)
+        ),
     )
 
 

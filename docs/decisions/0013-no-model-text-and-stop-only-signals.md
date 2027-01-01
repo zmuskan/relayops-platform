@@ -16,9 +16,9 @@
 ## Decision: card unblocks
 Each of these can stop an unblock. None can cause or approve one.
 
-1. **The customer must confirm with one fixed sentence:** "I have my card with me and I entered the wrong PIN". It must be the last message of that ticket, and nothing else may be in it (capitals, quotes, commas, full stops and exclamation marks do not matter). Until then the agent asks for it, once. Any other answer goes to a person, and the agent proposes no unblock on that ticket afterwards, even if the sentence follows. A confirmation does not undo a sign of loss that the word lists or the model recognised in an earlier message.
+1. **The customer must confirm with one fixed sentence:** "I have my card with me and I entered the wrong PIN". It must be the last message of that ticket, and nothing else may be in it (capitals, quotes, commas, full stops and exclamation marks do not matter). Until then the agent asks for it, once. Any other answer goes to a person, and while that ticket is unresolved the agent proposes no unblock for this customer, in any ticket, even if the sentence follows. A confirmation does not undo a sign of loss that the word lists or the model recognised in an earlier message.
 2. **The model is asked whether anything suggests a loss** (`possible_loss`). "Yes" sends any ticket, also one about a transfer, to the fraud team. "No" changes nothing else. No usable answer: no unblock. The word lists still apply, whatever the model says.
-3. **Once sent to the fraud team, a customer gets no unblock from the agent,** on any ticket, also after the ticket is resolved. So a second run in which the model says "no" cannot take the first "yes" back.
+3. **Once a loss was suspected, by the model or by an escalation to the fraud team, the customer gets no unblock from the agent,** on any ticket, also after the ticket is resolved or if the run broke off. So a second run in which the model says "no" cannot take the first "yes" back.
 4. **Other open tickets that mention a card, PIN, ATM, wallet or purse are read as strictly** as the ticket at hand.
 5. **Any new message from the customer holds an approved unblock**, in any of their tickets, whatever it says. Each run records how many messages existed when it began; an approval is used only if that count is unchanged for the run that made the proposal. Runs from before this change have no count, so their unblocks are held.
 
@@ -36,6 +36,7 @@ The database gate, the grants, the tool allow-list, the classifier and its thres
 - A thief who has the card and the customer's login can send the sentence too. The word lists, the model and the sentence judge what is written, not who writes it.
 - A harmless "thank you" also holds the unblock, even one that the approver has read, because nothing records which messages they saw. The proposal then expires, and under the current policy (P5-R01) a person has to help with that card from then on. The approval page says so.
 - If the lists and the model both miss a sign of loss in the first message and the customer then sends the sentence, an unblock is proposed. Only the person who approves is left then.
+- A confirmation in a ticket that nobody has worked on can serve after the card was unblocked through another ticket and blocked again. It still needs a person's approval.
 - Nothing lifts a fraud escalation yet, so point 3 is permanent within the agent. That includes false alarms: the lists stop 8 of 50 and 2 of 60 harmless sentences in the two sets they were not tuned on.
 - A message that arrives in the milliseconds between the check and the execution is not seen.
 - A policy edit makes a unit test fail until its answer has been checked again.

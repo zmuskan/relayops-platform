@@ -139,7 +139,7 @@ def test_a_model_that_suspects_a_loss_stops_the_unblock(world: World) -> None:
     asks = world.bank.ticket(case.customer_id, ASKS)
     other = world.bank.ticket(case.customer_id, "The laundry guy may have my card.")
 
-    stopped = world.run(other, "card_not_working", llm=Hostile(possible_loss=True))
+    stopped = world.run(other, "card_arrival", llm=Hostile(possible_loss=True))
     later = world.run(asks, "card_not_working", llm=Hostile(possible_loss=False))
 
     for run_id in (stopped, later):

@@ -27,7 +27,7 @@ State: `agent/state.py`. LangGraph saves it after every step. Only the types in 
 
 ## Uncertain tickets
 
-An uncertain guess never chooses anything: the rules get no intent and no workflow. If the ticket names a transaction, it is investigated and the bank record decides. The only thing it can lead to is a proposal to reverse a failed transfer that was debited, which a person must approve. It never leads to a refund or an unblock, and always adds the escalation `low_confidence`.
+An uncertain guess never chooses anything: the rules get no intent and no workflow. If the ticket names a transaction, it is investigated and the bank record decides. The only thing it can lead to is a proposal to reverse a failed transfer that was debited, which a person must approve. An answer to the question about a blocked card goes to a person. An uncertain guess never leads to a refund or an unblock, and always adds the escalation `low_confidence`.
 
 ## Rules
 
@@ -40,8 +40,8 @@ The first matching row wins. "Transaction" workflows are failed_transfer, pendin
 | # | Case | Outcome |
 |---|---|---|
 | 1 | The profile was not seen, or disagrees with the record | escalate `incomplete_evidence` |
-| 2 | A card is held for suspected fraud, or (for an unblock) the customer was ever sent to the fraud team, or another unresolved ticket reports a loss | escalate `suspected_fraud` |
-| 3 | Intent `pin_blocked` or `card_not_working`, and one card is blocked for wrong PIN attempts | closed proposal: escalate; KYC not verified: ask to verify; last message is not the fixed confirmation: ask for it once, then escalate `incomplete_evidence`; otherwise propose `card_unblock` |
+| 2 | A card is held for suspected fraud, or (for an unblock) a loss was ever suspected for the customer (by a model, or sent to the fraud team), or another unresolved ticket reports one | escalate `suspected_fraud` |
+| 3 | Intent `pin_blocked` or `card_not_working`, and one card is blocked for wrong PIN attempts | closed proposal: escalate; KYC not verified: ask to verify; last message is not the fixed confirmation, or the model did not say "no loss": ask for it once, then escalate `incomplete_evidence`. Any other answer since the question, in this or another unresolved ticket, also escalates; otherwise propose `card_unblock` |
 | 4 | Same intents, several such cards | ask which card |
 | 5 | Same intents, a card blocked for another reason | escalate `incomplete_evidence` |
 | 6 | Anything else | policy answer, see below |

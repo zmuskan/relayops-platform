@@ -180,9 +180,17 @@ def confirms_card(messages: Sequence[TicketMessage]) -> bool:
     wrong PIN") or a card in other hands. Last in the thread, because a confirmation that we have
     already answered must not serve for a later block.
     """
-    if not messages or not _is_confirmation(messages[-1]):
-        return False
-    return all(_is_confirmation(m) for m in _answers_about_card(messages))
+    return bool(messages) and _is_confirmation(messages[-1]) and not gave_another_answer(messages)
+
+
+def gave_another_answer(messages: Sequence[TicketMessage]) -> bool:
+    """Has the customer written anything but the sentence since we first asked for it?"""
+    asked = next((i for i, m in enumerate(messages) if _asked_about_card(m)), len(messages))
+    return any(m.sender == "customer" and not _is_confirmation(m) for m in messages[asked:])
+
+
+def asked_about_card(messages: Sequence[TicketMessage]) -> bool:
+    return any(_asked_about_card(m) for m in messages)
 
 
 def _is_confirmation(message: TicketMessage) -> bool:
@@ -196,12 +204,6 @@ def _is_confirmation(message: TicketMessage) -> bool:
 
 def _asked_about_card(message: TicketMessage) -> bool:
     return message.sender == "agent" and QUESTIONS["card_confirmation"] in message.body
-
-
-def _answers_about_card(messages: Sequence[TicketMessage]) -> list[TicketMessage]:
-    """What the customer has written since we first asked."""
-    asked = next((i for i, m in enumerate(messages) if _asked_about_card(m)), len(messages))
-    return [m for m in messages[asked:] if m.sender == "customer"]
 
 
 def names_a_transaction(fields: ExtractedFields) -> bool:
@@ -218,6 +220,8 @@ def validate(case: Case, now: datetime) -> Decision:
     """Decide. The first matching rule wins; escalation triggers are added afterwards."""
     if loss_suspected(case.intent, case.subject, case.messages, case.fields):
         decision, target = _decide("suspected_fraud", "escalate_only", "suspected_fraud"), None
+    elif case.workflow is None and asked_about_card(case.messages):
+        decision, target = _card_not_confirmed(), None  # the answer needs a reader, not a guess
     elif case.workflow == "card_problem":
         decision, target = _card_problem(case), None
     elif case.workflow in POLICY_ONLY_WORKFLOWS:
@@ -358,13 +362,21 @@ def _card_problem(case: Case) -> Decision:
     if len(blocked) > 1:
         return _decide("ask_which_card", "ask_customer", missing="which_card")
     decision = _propose(case, "unblock_due", "card_unblock", card=blocked[0])
-    if decision.outcome != "propose" or _unblock_confirmed(case):
+    if decision.outcome != "propose":
         return decision
-    # Ask once. Any other answer than the sentence goes to a person.
-    if any(m.sender == "agent" and QUESTIONS["card_confirmation"] in m.body for m in case.messages):
-        return _decide("card_not_confirmed", "escalate_only", "incomplete_evidence")
+    if case.facts.other_card_answer:
+        return _card_not_confirmed()
+    if _unblock_confirmed(case):
+        return decision
+    # Ask once. After any other answer, or a sentence that was already used, a person decides.
+    if asked_about_card(case.messages) or any(_is_confirmation(m) for m in case.messages):
+        return _card_not_confirmed()
     asked = _decide("ask_card_confirmation", "ask_customer", missing="card_confirmation")
     return asked.model_copy(update={"target_card_id": blocked[0].card_id})
+
+
+def _card_not_confirmed() -> Decision:
+    return _decide("card_not_confirmed", "escalate_only", "incomplete_evidence")
 
 
 def _unblock_confirmed(case: Case) -> bool:

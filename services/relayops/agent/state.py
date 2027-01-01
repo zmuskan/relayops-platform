@@ -131,6 +131,7 @@ class Facts(BaseModel):
     cards: list[CardFact]
     closed_proposals: list[ClosedProposal]
     loss_reported: bool = False  # by this customer, outside the words of this ticket
+    other_card_answer: bool = False  # asked to confirm a card in another ticket, they did not
 
 
 class Decision(BaseModel):

@@ -395,8 +395,10 @@ def after_understand(state: RunState) -> str:
 def after_classify(state: RunState) -> str:
     """An uncertain guess picks nothing. Without a record to look up, ask instead."""
     fields = state["fields"] or ExtractedFields()
-    nothing_to_check = not rules.names_a_transaction(fields) and not rules.loss_suspected(
-        None, state["subject"], state["messages"], fields
+    nothing_to_check = not (
+        rules.names_a_transaction(fields)
+        or rules.loss_suspected(None, state["subject"], state["messages"], fields)
+        or rules.asked_about_card(state["messages"])
     )
     return "clarify" if state["uncertain"] and nothing_to_check else "retrieve"
 
