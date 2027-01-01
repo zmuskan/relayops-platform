@@ -131,6 +131,14 @@ def _contact(conn: Connection, ticket_id: int, opened_at: datetime, transaction_
     )
 
 
+def loss_reported_since(conn: Connection, ticket_id: int, intent: str) -> bool:
+    """Is there any report of loss now, in this ticket or another unresolved one?"""
+    subject = conn.execute(select(tickets.c.subject).where(tickets.c.id == ticket_id)).scalar_one()
+    return reports_loss(
+        intent, subject, ticket_messages_of(conn, ticket_id)
+    ) or loss_reported_elsewhere(conn, ticket_id)
+
+
 def loss_reported_elsewhere(conn: Connection, ticket_id: int) -> bool:
     """Did this customer report loss or theft in another ticket that is not resolved yet?"""
     other = tickets.alias("other")

@@ -465,6 +465,8 @@ UNBLOCK: dict[str, Any] = {
         "Someone entered the wrong PIN on my card, please unblock it",
         "Somebody knows my PIN, and the card is blocked",
         "unauthorised transactions; my PIN is blocked",
+        "A man found my card and gave it back",
+        "Someone has access to my account",
     ],
 )
 def test_any_doubt_about_who_holds_the_card_stops_an_unblock(text: str) -> None:
@@ -485,7 +487,14 @@ def test_a_loss_reported_in_another_ticket_stops_an_unblock() -> None:
         "I sent money to someone but it has not arrived",
         "My UPI transfer to someone I know has failed",
         "My card payment is missing",
+        "I sent money to someone but it has not reached their account",
+        "I paid someone and it has left my account but failed",
+        "I transferred to someone who has an account at another bank",
     ],
 )
 def test_ordinary_requests_about_a_transfer_are_not_fraud_reports(text: str) -> None:
     assert decide(txn(), text=text).rule == "reversal_due"
+
+
+def test_no_attempts_left_is_an_ordinary_unblock_request() -> None:
+    assert decide(**UNBLOCK, text="I forgot my PIN and have no attempts left").rule == "unblock_due"

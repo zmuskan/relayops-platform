@@ -6,7 +6,7 @@ All times are ISO-8601 UTC. Money is integer paise. `relay_app` is used for all 
 
 - All IDs are `int` (Postgres `bigint`) except `run_id`, which is a UUID. `staff_id` is an `int`.
 - List endpoints take `limit: int` (1–200, default 50) and `offset: int` (≥ 0, default 0).
-- Error bodies are `{"detail": str}` unless a response shape is given below. Validation errors (422) use the standard FastAPI body.
+- Error bodies are `{"detail": str}` unless a response shape is given below. Validation errors (422) use FastAPI's body without the `input` field.
 - Staff identity is selected from the fictional `staff` table in the UI. This is a demo shortcut; there is no real authentication. Before the UI exists, decisions are made through `/docs`.
 
 ## Endpoints
@@ -82,6 +82,7 @@ Response `202`: `{run_id: UUID, status: "running"}`.
 | 404 | Ticket not found |
 | 409 | The ticket already has a run in `running` or `awaiting_approval` |
 | 422 | Invalid path |
+| 503 | No language model is configured |
 
 ### `GET /runs/{run_id}`
 
@@ -89,7 +90,7 @@ Purpose: poll run state, timeline (steps, tool calls, chunks), and response. Rol
 
 Path: `run_id: UUID`. Request body: none.
 
-Response `200`: `run_id: UUID`, `status: Literal["running", "awaiting_approval", "completed", "escalated", "failed"]`, `timeline: list[TimelineEvent]`, `response: str | None` (null until available), `proposal_id: int | None`, `citations: list[Citation]`, `failure_reason: str | None`.
+Response `200`: `run_id: UUID`, `status: Literal["running", "awaiting_approval", "completed", "escalated", "failed"]`, `timeline: list[TimelineEvent]`, `response: str | None` (null until available), `proposal_id: int | None`, `citations: list[Citation]`, `failure_reason: str | None` (a code from `agent-state.md`), `ticket_id: int`, `model_id: str | None`, `started_at: datetime`, `finished_at: datetime | None`, `input_tokens: int`, `output_tokens: int`, `cost_usd_micros: int`, `cost_known: bool` (false if tokens were used while no price was configured).
 - `TimelineEvent = {kind: "node" | "tool" | "chunk" | "approval", at: datetime, detail: dict[str, Any]}`
 - `Citation = {source_id: str, version: int, section: str}`
 
@@ -111,12 +112,13 @@ Response `202`: `{run_id: UUID, status: str}`.
 |---|---|
 | 202 | Resume retry accepted |
 | 404 | Run not found |
-| 409 | Run status is not `awaiting_approval`, or no decision is recorded |
+| 409 | Run status is not `awaiting_approval`, or its proposal is still pending |
 | 422 | Invalid path |
+| 503 | No language model is configured |
 
 ### `GET /proposals?status=pending_approval`
 
-Purpose: return the approval queue. Role: `relay_app`. Calls `expire_proposals()` first, and resumes each affected run with `approval = "expired"` (see `agent-state.md`).
+Purpose: return the approval queue. Role: `relay_app`. With an agent configured, calls `expire_proposals()` first and then resumes, in the background, the waiting runs whose proposal was decided or expired (see `agent-state.md`).
 
 Query: `status: Literal["pending_approval","approved","rejected","expired","executed"] = "pending_approval"` (the proposal statuses in `erd.md`); `limit`, `offset` as in the shared conventions. Request body: none.
 
@@ -146,8 +148,9 @@ Response `200`: `{proposal_id: int, status: str, run_resume: "scheduled"}` where
 | 403 | `{"detail": "needs_supervisor"}`; nothing is recorded, the proposal stays pending, no run is resumed |
 | 409 | `{"detail": <reason>}` for an approval that could not be executed (`hash_mismatch`, `kyc_not_verified`, `target_mismatch`, `account_closed`, `not_unblockable`, `already_reversed`); nothing is recorded, the proposal can still be rejected |
 | 422 | Invalid request |
+| 503 | No language model is configured; nothing is recorded |
 
-### `GET /evaluations`
+### `GET /evaluations` (Phase 8, not implemented)
 
 Purpose: list saved evaluation runs. Role: `relay_app`.
 

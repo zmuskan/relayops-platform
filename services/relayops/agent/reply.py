@@ -203,7 +203,8 @@ _FORBIDDEN = {
         r"(refunded|reversed|credited|returned|unblocked|paid|approved|executed|active|processed"
         r"|sent|through|back|working)\b"
         r"|\b(refund|money|amount|reversal|card|payment)\W+(\w+\W+){0,2}"
-        r"(works|processed|complete|sent|arrived|back|done)\b"
+        r"(works|processed|complete|sent|arrived|back|done|successful|landed|sits"
+        r"|(can|may) be used)\b"
         r"|\bwe('ve| have)?\W+(\w+\W+){0,2}"
         r"(refunded|reversed|credited|returned|unblocked|approved)\b",
         re.I,

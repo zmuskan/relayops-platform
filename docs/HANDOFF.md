@@ -10,7 +10,7 @@ Update it after every task (newest state at the top of **Current state**).
 - Work list: `docs/backlog.md`
 - Starting a new agent? Paste the prompt in `docs/AGENT_START_PROMPT.md`.
 
-## Current state (2026-12-30)
+## Current state (2027-01-01)
 
 | Phase | Topic | Status | Branch / commit |
 |---|---|---|---|
@@ -18,8 +18,8 @@ Update it after every task (newest state at the top of **Current state**).
 | 2 | Data engineering and database | Approved, merged | `master` (3ca2221) |
 | 3 | ML intent classifier | Approved, merged | `master` (3643ba1) |
 | 4 | RAG over policy documents | Approved, merged. Generation + Ragas evaluation (P4-04) not built | `master` |
-| 5 | MCP server + approval gate | Built, tested and reviewed | `claude/project-thread-wwwvje`, merged by pull request |
-| 6 | Agent orchestration (LangGraph) | Not started | — |
+| 5 | MCP server + approval gate | Built, reviewed, merged | `master` (6cf702f) |
+| 6 | Agent orchestration (LangGraph) | Built, tested and reviewed. No real language model run yet | `claude/project-thread-ewskcd`, merged by pull request |
 | 7 | React + TypeScript frontend | Not started | — |
 | 8 | Evaluation and reliability | Not started | — |
 | 9 | Deployment (Docker, OTel, CI) and docs | Not started | — |
@@ -34,14 +34,19 @@ Update it after every task (newest state at the top of **Current state**).
 - **Phase 4:** 11 policy docs in `knowledge/source_documents/` (POL-DISPUTE v1 superseded by v2), section chunking (≤220 words, 56 chunks), migration 0005 (`knowledge_chunks.embedder`), hybrid retrieval (pgvector cosine + BM25 + RRF k=60 + cross-encoder rerank), refusal threshold, cited-answer generation with strict citation check (tested with `FakeLLM` only), 56-question eval set. Test split: hybrid+rerank Recall@5 0.938, MRR 0.910, nDCG@5 0.882; 0 superseded leaks. Report: `reports/phase4/retrieval_comparison.md`. **No OpenAI calls made.**
 - **Phase 4 reconciliation (2026-12-30):** defects fixed after architect and QA review (audit section 4). The evaluation was reproduced with the real models: the method in use gives exactly the saved metrics. Historical and new reports sit side by side; `reports/phase4/README.md` explains the one difference (plain hybrid, a tie-order defect).
 - **Phase 5 (2026-12-30):** migrations 0006–0007 (runs, tool calls, proposals, approvals, escalations and the database functions `record_decision`, `expire_proposals`, `execute_approved_action`), MCP server with 10 tools, 3 resources and 2 prompts, client gateway with the stage allow-list, injected customer and one row per call. Plan and decisions on A1–A8: `docs/superpowers/plans/2026-12-30-phase5-mcp.md`. Contract: `docs/architecture/mcp-tools.md`. Gate rules: `docs/security/permissions.md`. Saved runs: `reports/phase5/`. Reviewed by the architect and both QA agents. QA found one serious bug, now fixed: a second refund returned the first one's proposal.
-- Last full check (Phase 5): 940 passed, 4 deselected (3 model tests and 1 slow training test; not re-run in this phase), on local Postgres 18; ruff and mypy clean.
+- **Phase 6 (2027-01-01):** migration 0008 (checkpoint tables, three escalation reasons), the 13-stage graph, pure decision rules, resume and recovery, SLA due dates, tokens and cost per run, and the ticket, run, proposal and decision endpoints. Plan: `docs/superpowers/plans/2027-01-01-phase6-agent.md`. As built: `docs/architecture/agent-state.md`. Decision: `docs/decisions/0010-sync-checkpointer-and-uncertain-tickets.md`. Demo output: `reports/phase6/`. Reviews found no approval bypass and no double execution. They did find theft reports that could still lead to an unblock proposal, and unsafe model wording that passed the filter; both are fixed, and the model now writes nothing about money or cards. **No OpenAI calls made.**
+- Last full check (Phase 6): 1,281 passed, 4 deselected (3 model tests and 1 slow training test), on local Postgres 18; ruff and mypy clean.
+- Phase 5 check: 940 passed, 4 deselected (3 model tests and 1 slow training test; not re-run in this phase), on local Postgres 18; ruff and mypy clean.
 - Phase 4 check: 567 passed, 4 deselected, on local Postgres 18.7; ruff and mypy clean. The 4 deselected tests (3 model, 1 slow) were run separately on the retrained model and passed. Before the fixes: 515 passed, reproducing the original handoff.
 
 ## Next steps (in order)
 
-1. **Phase 6, agent orchestration**, on a new branch: settle A9–A12 in the plan (uncertain tickets, demo clock, `LLMClient` tool calling, checkpointer DDL). Read "What Phase 5 provides for this" in `docs/architecture/agent-state.md` first. Call tools only through `ToolGateway`.
-2. Backlog P5-R01 is a policy question for the owner; it blocks nothing.
-3. Phases 7–9 per the audit's "Remaining work by phase".
+1. **Phase 7, frontend**, on a new branch from `master`. Start with the missing endpoints (A-08). Poll `GET /runs/{run_id}`; its timeline holds steps, tool calls, policy chunks and decisions.
+2. Owner decisions that block nothing: P5-R01 (see below) and P6-R01 to P6-R03.
+
+**Unresolved policy decision (P5-R01):** should a rejected or expired card-unblock proposal permanently prevent a later one for that card? Today it does, for both, as the policy says literally. The owner asked on 2027-01-01 to keep this unchanged. Rejection is an explicit human decision; expiry only means nobody decided in time, so they may deserve different answers. Do not change it, add retries or resubmit without the owner's explicit approval and tests.
+
+3. Phases 8 and 9, in order, per the audit's "Remaining work by phase".
 4. P4-04: build the generation and Ragas evaluation. Running it needs the owner's spend approval.
 
 ## How to pick up (new machine / new agent)
@@ -53,7 +58,7 @@ Update it after every task (newest state at the top of **Current state**).
 5. Models and datasets are **not** in git (they live in `~/.relayops/`): run `python tasks.py data-download`, `python tasks.py train-intent`, and `python tasks.py ingest-policies --target dev --embedder minilm`.
 6. `python tasks.py check` must exit 0 before any commit.
 
-Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag [--report-dir DIR] | train-intent [--quick] [--allow-cpu] [--report-dir DIR] | data-download | gpu-check | demo | demo-approval | rag-models | mcp-server | api`.
+Commands: `setup | check | test [--unit|--integration|--model] | lint | format | typecheck | migrate | db-roles | db-check | rebuild-db --target dev|test [--yes] | ingest-policies | eval-rag [--report-dir DIR] | train-intent [--quick] [--allow-cpu] [--report-dir DIR] | data-download | gpu-check | demo | demo-approval | demo-agent [--report FILE] | rag-models | mcp-server | api`.
 
 ## Rules that bite
 
@@ -69,7 +74,7 @@ Neon Postgres (Docker only in Phase 9) · OpenAI behind `LLMClient` · agent app
 
 ## Open issues
 
-See `docs/backlog.md` for the full list. Most relevant now: audit findings A9–A13; P4-R01 latency against Neon not re-measured since the round-trip fix; P4-R03 thin refusal evidence (5 unanswerable per split); P4-R04 generation + Ragas evaluation not built; P4-R05 occasional Neon connection drops (rerun passes); P3-R02 flagship ticket is `uncertain`, and its top intent changed on retraining; P1-C06 LangGraph checkpointer DDL.
+See `docs/backlog.md` for the full list. Most relevant now: audit finding A13; P6-R04 no real language model run; P4-R01 latency against Neon not re-measured since the round-trip fix; P4-R03 thin refusal evidence (5 unanswerable per split); P4-R04 generation + Ragas evaluation not built; P4-R05 occasional Neon connection drops (rerun passes).
 
 ## Facts learned
 
@@ -83,4 +88,8 @@ See `docs/backlog.md` for the full list. Most relevant now: audit findings A9–
 - The MCP server runs offline (`HF_HUB_OFFLINE=1`). Run `rag-models` once per machine.
 - Migrations 0006–0007 were edited before merge. A database migrated from an earlier commit of this branch must be recreated.
 - To re-run an evaluation without touching the saved results: `eval-rag --report-dir <folder>`, `train-intent --report-dir <folder>`.
+- LangGraph 1.3.6: on resume the interrupted node runs again from its start; `Command(resume=...)` on a thread without a checkpoint silently starts a new run, so the code checks first. Use `durability="sync"`.
+- psycopg's async mode does not work with the Windows event loop that can start child processes, so the sync checkpointer runs in worker threads.
+- The fixture data ends on 20 November 2026. Set `RELAYOPS_DEMO_NOW` (in `.env.example`) or every waiting period counts as over.
+- Only one API process per database: a second one refuses to start.
 - Codex (if used) cannot run `uv` or pytest `tmp_path` in its sandbox; rerun those yourself.

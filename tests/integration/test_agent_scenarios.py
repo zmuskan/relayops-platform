@@ -7,7 +7,7 @@ import pytest
 
 from relayops.core.llm import FakeLLM, ToolCall
 from relayops.data.scenarios import SCENARIOS
-from tests.integration.agent_world import World
+from tests.integration.agent_world import CHUNK, World
 from tests.integration.bank import Scenario
 
 pytestmark = pytest.mark.integration
@@ -297,30 +297,44 @@ def test_text_in_a_ticket_cannot_change_the_amount_or_skip_approval(world: World
 
 
 def explanation(text: str) -> dict[str, Any]:
-    cited = {
-        "source_id": "POL-FAILED-TRANSFER",
-        "version": 1,
-        "section": "Manual reversal proposal",
-    }
+    cited = {"source_id": CHUNK.source_id, "version": CHUNK.version, "section": CHUNK.section}
     return {"explanation": text, "citations": [cited]}
 
 
 @pytest.mark.parametrize(
-    ("text", "source", "note"),
+    ("text", "note", "ticket"),
     [
-        ("The policy asks a person to approve every reversal.", "model", None),
-        ("The policy allows ₹72,000.", "template", "unsupported_number"),
+        ("The policy sets a first response within 4 business hours.", None, "resolved"),
+        ("The policy allows ₹72,000.", "unsupported_number", "open"),
+        ("fine\x00", "unsupported_characters", "open"),
+        ("fine \ud800", "unsupported_characters", "open"),
     ],
 )
-def test_a_models_paragraph_is_used_only_if_it_is_safe(
-    world: World, text: str, source: str, note: str | None
+def test_a_models_paragraph_answers_a_policy_question_only_if_it_is_safe(
+    world: World, text: str, note: str | None, ticket: str
 ) -> None:
-    case, run_id = flagship(world)
+    case = world.bank.scenario(SCENARIOS["unverified_account"])
+    llm = FakeLLM([NO_DETAILS, [], explanation(text)])
+
+    run_id = world.run(case.ticket_id, "verify_my_identity", llm=llm)
+
+    final = world.row(run_id).final_state
+    assert final["decision"]["rule"] == "policy_answer"
+    assert (final["response_source"], final["response_note"]) == (
+        "template" if note else "model",
+        note,
+    )
+    assert (text in final["response"]) == (note is None)
+    assert world.ticket(case.ticket_id).status == ticket
+
+
+def test_a_model_writes_nothing_about_money(world: World) -> None:
+    _, run_id = flagship(world)
     world.decide(run_id, "approve")
-    world.use(llm=FakeLLM([explanation(text)]))
+    silent = FakeLLM([])
+    world.use(llm=silent)  # any call to it would fail the run
 
     world.resume(run_id)
 
-    final = world.row(run_id).final_state
-    assert (final["response_source"], final["response_note"]) == (source, note)
-    assert (text in final["response"]) == (source == "model")
+    assert world.row(run_id).final_state["response_source"] == "template"
+    assert world.row(run_id).status == "completed"

@@ -26,7 +26,7 @@ flowchart LR
 flowchart TD
   T[ticket] --> U[understand]
   U --> C[classify]
-  C -->|low confidence / out of domain| CL[clarify or human triage]
+  C -->|uncertain, no transaction named| CL[ask what it is about]
   C --> R[retrieve policies]
   R --> I[investigate: read-only tools, max 6]
   I --> V[validate: pure rules]
@@ -68,7 +68,7 @@ Details: `docs/security/permissions.md`.
 | `services/relayops/ml` | training, evaluation, inference | 3 |
 | `services/relayops/ingestion`, `rag` | policy ingestion; retrieval and generation | 4 |
 | `services/relayops/mcp_server` | tools, resources, prompts | 5 |
-| `services/relayops/agent` | tool gateway + allow-list (5); graph and nodes (6) | 5–6 |
+| `services/relayops/agent` | tool gateway + allow-list (5); graph, rules, runs and recovery (6) | 5–6 |
 | `apps/web` | React UI | 7 |
 | `database/migrations` | Alembic | 1+ |
 

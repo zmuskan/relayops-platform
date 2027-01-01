@@ -54,13 +54,17 @@ _LOSS = re.compile(
     rf"|(lost|lose|missing|misplaced)\W+(\w+\W+){{0,4}}{_THING}"
     rf"|{_THING}\W+(\w+\W+){{0,3}}(lost|missing|misplaced)"
     r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|tried|trying|took|has|knows|entered)"
-    r"\W+(\w+\W+){0,3}(card|pin|otp|password|account|phone))\b",
+    r"\W+(\w+\W+){0,3}(card|pin|otp|password|phone)"
+    r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|accessed|entered)"
+    r"\W+(\w+\W+){0,3}account"
+    r"|has access to\W+(\w+\W+){0,2}(account|card|phone))\b",
     re.IGNORECASE,
 )
 # An unblock hands a working card to whoever holds it, so any doubt about that is enough.
 _UNBLOCK_DOUBT = re.compile(
     r"\b(someone|somebody|stranger|anyone|another person|other person|unknown|suspicious"
-    r"|lost|lose|losing|missing|gone|misplaced|left|found|recogni[sz]e\w*"
+    r"|lost|lose|losing|missing|gone|misplaced|left\W+(\w+\W+){0,3}(card|in|at|on)|recogni[sz]e\w*"
+    r"|found (my|the|this) card(?! (is|was|to be))"
     r"|(can't|cannot|can not|couldn't|could not|unable to)\W+(\w+\W+){0,2}(find|locate)"
     r"|(not|never|wasn't|isn't|nobody|no one)\W+(\w+\W+){0,2}(me|mine|made|make|did|enter\w*"
     r"|authori\w*|have my card|had my card)"

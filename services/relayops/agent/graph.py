@@ -248,7 +248,7 @@ class Nodes:
 
         def unsafe_now() -> bool:
             with self._deps.app.connect() as conn:
-                return facts.loss_reported_elsewhere(conn, state["ticket_id"])
+                return facts.loss_reported_since(conn, state["ticket_id"], state["intent"])
 
         if (
             state["decision"].action_type == "card_unblock"
@@ -288,18 +288,21 @@ class Nodes:
         return {"response": text, "response_source": "template", "citations": basis}
 
     async def respond(self, state: RunState) -> RunState:
-        """Code states the outcome. The model may add a paragraph, if it passes every check."""
+        """Code states the outcome. Only a plain policy question gets a model's explanation.
+
+        About money or a card the model says nothing: no word filter could prove that its
+        paragraph does not claim something that did not happen.
+        """
         text, basis = reply.outcome_text(state), state["decision"].policy_basis
+        if state["decision"].rule != "policy_answer":
+            return {
+                "response": reply.with_sources(text, basis),
+                "response_source": "template",
+                "response_note": None,
+                "citations": basis,
+            }
         offered = state["policy_chunks"]
-
-        def load_basis() -> Any:
-            with self._deps.app.connect() as conn:
-                return policies.load_sections(conn, basis)
-
-        if basis:
-            offered = [*await anyio.to_thread.run_sync(load_basis), *offered]
-        else:
-            basis = [Citation(c.source_id, c.version, c.section) for c in offered[:1]]
+        basis = [Citation(c.source_id, c.version, c.section) for c in offered[:1]]
         request = prompts.explanation_request(
             text, prompts.ticket_text(state["subject"], state["messages"]), offered
         )

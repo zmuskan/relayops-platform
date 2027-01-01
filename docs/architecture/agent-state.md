@@ -1,111 +1,109 @@
-# Agent state model (LangGraph)
+# Agent: stages, rules and recovery
 
-Source of truth: design §5 (approach B, pause/resume and failure rules) and §6. Implemented in Phase 6. LangGraph API details (state reducers, `interrupt`, Postgres checkpointer) are verified against the installed version at that point; this document fixes *what* the state holds and what each node may do.
+What is implemented (Phase 6). Design: §5 and §6 of the specification; reasons: the [phase 6 plan](../superpowers/plans/2027-01-01-phase6-agent.md) and [decision 0010](../decisions/0010-sync-checkpointer-and-uncertain-tickets.md).
 
-## State
+A model is used in three places: `understand` (read the details), `investigate` (pick read-only tools) and `respond` (explaining a policy, for plain policy questions only). Every decision, write and edge is code.
 
-```python
-class Evidence(BaseModel):
-    tool: str                       # e.g. "get_transfer_details"
-    arguments: dict[str, Any]       # model-supplied arguments only (customer_id is injected)
-    result: dict[str, Any] | None   # tool output; None if the call failed
-    error: str | None
+## Stages
 
-class Citation(BaseModel):
-    source_id: str                  # e.g. "POL-FAILED-TRANSFER"
-    version: int
-    section: str
+| Node | Does | On failure |
+|---|---|---|
+| `understand` | model extracts amount, date, rail, reference, merchant; schema-checked | 3 unusable answers: `ask_customer`. Outage: run stops |
+| `classify` | intent model. An uncertain guess is not stored as the ticket's intent | no model loaded: run stops |
+| `clarify` | uncertain, and nothing names a transaction: ask what it is about. No tools | |
+| `retrieve` | checks that the policies the rules cite are current, then searches | run stops |
+| `investigate` | model picks read-only tools, at most 6 calls, refused ones included. Code then reads the facts for the ticket's customer | a failed tool is missing evidence. 2 unusable answers end the search |
+| `validate` | `rules.validate`: pure, `now` passed in. Links the ticket to the transaction | |
+| `escalate` | `create_escalation`, one per reason | run stops |
+| `propose` | `propose_refund`; stores `awaiting_proposal_id`; sends the interim reply | refused: `escalate` |
+| `wait_for_approval` | `interrupt()` and nothing else | |
+| `execute` | `execute_approved_action`. An unblock is held back if the customer reported a loss in the meantime, in this ticket or another | no answer: read the proposal's status |
+| `ask_customer`, `respond` | the reply | model fails: the code-written reply stands |
+| `save` | reply, ticket status and run row in one transaction | run stops |
 
-EscalationReason = Literal["repeat_contact", "high_amount", "incomplete_evidence", "low_confidence", "rejected_proposal", "expired_proposal", "action_refused"]  # same list as erd.md `escalations.reason`
+Order: `understand → classify → (clarify | retrieve → investigate → validate)`, then any of `escalate → propose → wait_for_approval → execute` that apply, then `respond` or `ask_customer`, then `save`. Escalation comes before a proposal, and again after one that was rejected, expired or refused.
 
+State: `agent/state.py`. LangGraph saves it after every step. Only the types in `STATE_TYPES` are rebuilt from a saved checkpoint.
 
-class ExtractedFields(BaseModel):   # output of `understand`, schema-validated
-    amount_paise: int | None
-    transfer_date: date | None
-    rail: Literal["UPI", "IMPS", "NEFT", "CARD"] | None
-    reference: str | None
-    prior_contacts_mentioned: int | None  # display only; never used by `validate`
+## Uncertain tickets
 
-class RunState(TypedDict):
-    run_id: UUID
-    ticket_id: int
-    customer_id: int                # from the ticket row; never from model output
-    messages: list[TicketMessage]   # full ticket history, oldest first
-    fields: ExtractedFields | None
-    intent: str | None              # BANKING77 label
-    workflow: str | None            # one of the 8 workflows
-    intent_confidence: float | None
-    uncertain: bool
-    policy_chunks: list[RetrievedChunk]
-    evidence: list[Evidence]
-    tool_calls_used: int            # cap: 6 in investigate
-    evidence_complete: bool
-    decision: Decision | None       # output of validate (pure rules)
-    proposal_id: int | None
-    escalation_ids: list[int]
-    approval: Literal["approved", "rejected", "expired"] | None
-    response: str | None            # final customer-facing reply
-    citations: list[Citation]
-    status: Literal["running", "awaiting_approval", "completed", "escalated", "failed"]
-    failure_reason: str | None
-```
+An uncertain guess never chooses anything: the rules get no intent and no workflow. If the ticket names a transaction, it is investigated and the bank record decides. The only thing it can lead to is a proposal to reverse a failed transfer that was debited, which a person must approve. It never leads to a refund or an unblock, and always adds the escalation `low_confidence`.
 
-`Decision` is the result of the pure rules in `validate`:
+## Rules
 
-```python
-class Decision(BaseModel):
-    outcome: Literal["no_action", "ask_customer", "propose", "escalate_only"]
-    action_type: Literal["reversal", "refund", "card_unblock"] | None
-    target_transaction_id: int | None
-    target_card_id: int | None
-    escalate: bool
-    escalation_reasons: list[EscalationReason]
-    missing_information: list[str]
-    policy_basis: list[Citation]
-```
+The first matching row wins. "Transaction" workflows are failed_transfer, pending_transfer, refund, duplicate_charge, dispute, and every uncertain ticket.
 
-`validate` takes `RunState` facts plus `now` and returns a `Decision`; no I/O, no model call. It is the most heavily unit-tested function in the project.
+**First, for every workflow:** if the intent, the subject or the customer's words report loss, theft or fraud, escalate `suspected_fraud`. For the two unblock intents a wider list of words counts (someone else, can't find, not me). Words can only block a proposal, never cause one.
 
-Facts for `validate`:
-- Code (not the model) fetches the ticket history and links `tickets.transaction_id` before `validate` runs. The prior-contact count and the first-contact date come from those DB rows, never from `ExtractedFields.prior_contacts_mentioned`.
-- If a fact `validate` needs is missing from the evidence, `evidence_complete = False` and the run escalates (reason `incomplete_evidence`).
-- Rejected or expired proposals are never re-proposed automatically. `validate` returns `escalate_only` (reason `rejected_proposal` or `expired_proposal`) if any rejected or expired proposal exists for the same target and `action_type`.
+**Card problems** (`card_problem`)
 
-## Nodes
+| # | Case | Outcome |
+|---|---|---|
+| 1 | The profile was not seen, or disagrees with the record | escalate `incomplete_evidence` |
+| 2 | A card is held for suspected fraud, or (for an unblock) another unresolved ticket of the customer reports a loss | escalate `suspected_fraud` |
+| 3 | Intent `pin_blocked` or `card_not_working`, and one card is blocked for wrong PIN attempts | closed proposal: escalate; KYC not verified: ask to verify; otherwise propose `card_unblock` |
+| 4 | Same intents, several such cards | ask which card |
+| 5 | Same intents, a card blocked for another reason | escalate `incomplete_evidence` |
+| 6 | Anything else | policy answer, see below |
 
-| Node | Reads | Writes | Side effects | Tools allowed | On failure |
-|---|---|---|---|---|---|
-| `understand` | messages | fields | model call (structured output) | none | schema validation fails after 2 retries (3 attempts total) → `ask_customer` path |
-| `classify` | messages | intent, workflow, intent_confidence, uncertain | ML service call | none | service down → `failed` |
-| `clarify` | intent, uncertain | response, status | none | none | — |
-| `retrieve` | workflow, fields | policy_chunks | RAG query (`relay_readonly`) | none | no evidence → flag, continue; `respond` says so |
-| `investigate` | fields, policy_chunks | evidence, tool_calls_used, evidence_complete | model chooses tools; each call logged | investigate list (read-only) | cap reached or tool error → `evidence_complete = False`, go to `validate` |
-| `validate` | everything above, `now` | decision | **none (pure)** | none | — |
-| `propose` | decision | proposal_id | `propose_refund` inserts a proposal from DB facts; **ends** | `propose_refund` | duplicate → reuse existing proposal; `status: "refused"` → `escalate` |
-| `escalate` | decision, approval | escalation_ids | `create_escalation` | `create_escalation` | — |
-| `wait_for_approval` | proposal_id | approval, status | `interrupt()` only — nothing else in this node | none | expired → `escalate` |
-| `execute` | proposal_id | proposal result | calls `execute_approved_action(proposal_id)` | `execute_approved_action` | refused → `escalate` (`action_refused`, or `expired_proposal`); timeout, closed connection or invalid result → read proposal status, never blind-retry |
-| `ask_customer` | decision.missing_information | response, status | none | none | — |
-| `respond` | evidence, decision, citations | response, citations | model call (grounded answer) | none | model error after retries → `failed` |
-| `save` | state | — | final `agent_runs` row + audit event | none | — |
+**Transactions**
 
-Edges (design §5 diagram): `understand → classify → (clarify | retrieve) → investigate → validate → {ask_customer | respond | escalate | escalate → propose | propose}`; `propose → wait_for_approval → (execute | escalate) → respond → save`. When a run both escalates and proposes, the order is escalate → propose → wait_for_approval.
+| # | Case | Outcome |
+|---|---|---|
+| 1 | No detail that identifies a transaction | ask for the details |
+| 2 | Duplicate charge: posted, completed CARD debits, same account, merchant and amount, within 10 minutes. Exactly two, neither credited. If the customer names one charge, code looks for its twin | closed proposal: escalate; KYC: ask; otherwise propose `refund` of the later one |
+| 3 | Same, three or more | escalate `incomplete_evidence` |
+| 4 | No transaction fits the details | escalate `incomplete_evidence` |
+| 5 | Several fit | ask which one |
+| 6 | Its status was not seen in the investigation, or disagrees with the record | escalate `incomplete_evidence` |
+| 7 | Reversed, or already credited | no action |
+| 8 | `initiated`, or a CARD payment that failed or is pending (no policy covers these) | escalate `incomplete_evidence` |
+| 9 | Failed, no debit posted | no action |
+| 10 | Failed, debit posted | closed proposal: escalate; KYC not verified: ask; fewer than 2 business days since first contact: wait, or escalate `transfer_overdue` if the 5 business days have passed; otherwise propose `reversal` |
+| 11 | Pending within 24 h (UPI, IMPS) or 2 business days (NEFT) | wait |
+| 12 | Pending longer | escalate `transfer_overdue` |
+| 13 | Completed, workflow dispute, first raised within 120 days | escalate `dispute_review` |
+| 14 | Completed, workflow dispute, later | no action |
+| 15 | Completed | no action |
 
-## Pause and resume
+**Policy answer** (`verification`, `other`, card row 6): answer if retrieval is sufficient, otherwise escalate `incomplete_evidence`.
 
-- **Resume re-runs the interrupted node from its start** (verify in installed LangGraph). Therefore `wait_for_approval` contains only `interrupt()`; inserts live in `propose`, execution in `execute`.
-- The approval endpoint commits the approval, then resumes the run in a background task. If the resume fails, `POST /runs/{id}/resume` retries it.
-- `execute` is idempotent: an already executed proposal returns its stored result.
-- Expiry wake-up: on API startup and on `GET /proposals`, call `expire_proposals()` and resume each affected run with `approval = "expired"`.
-- On API startup, runs left in `running` are marked `failed` with `failure_reason = 'process_restart'`.
+**In addition to any row**, with a matched transaction: 2 or more earlier contacts adds `repeat_contact`; amount of ₹1,00,000 or more adds `high_amount`. An uncertain ticket that reaches validation always adds `low_confidence`.
 
-### What Phase 5 provides for this
+Three escalation reasons are new: `transfer_overdue`, `suspected_fraud`, `dispute_review`. Filing them under `incomplete_evidence` would record a false reason. Each rule names the policy section it implements, version included. The API checks at startup, and `retrieve` in each run, that those versions are current, so code can never silently apply a superseded rule. Repeat contacts on card problems are not counted: tickets have no link to a card.
 
-- `propose_refund` may return a proposal that an earlier run made. Store its id in `agent_runs.awaiting_proposal_id`; a decision or an expiry resumes every run waiting on that proposal, not only the run that created it. `expire_proposals()` returns the creating run, so join on `awaiting_proposal_id`.
-- `record_decision` can refuse without recording anything (for example `needs_supervisor`). Resume runs only on `ok` or `proposal_expired`.
-- `relayops.agent.tool_gateway.ToolGateway` is the client wrapper. It does not count calls: the cap of 6 belongs to the graph.
-- Each run needs an `agent_runs` row before its first tool call, because the gateway reads the customer from it.
+## Final status
 
-## Recording
+| Ending | Run | Ticket |
+|---|---|---|
+| Asked the customer | completed | awaiting_customer |
+| Nothing to do, or executed | completed | resolved |
+| Waiting period still open | completed | open (never `resolved`: the money is still out) |
+| Policy answer whose explanation was not usable | completed | open |
+| Escalated only; proposal rejected, expired or refused | escalated | escalated |
+| Any of the first three with an escalation as well | completed | escalated |
 
-Every node appends an audit event (`actor = 'agent'`, `event_type = 'node.<name>'`, `run_id`). Every tool call writes a `tool_invocations` row (including refused calls with `allowed = false`). The MCP client wrapper, running as `relay_app`, is the only writer of that table. Token counts, cost and duration accumulate on `agent_runs` (design §12 Observability).
+## The reply
+
+Code writes what was found and what happened. Only for a plain policy question (rule `policy_answer`) does the model add one paragraph, which describes the policy in the third person. In a case about money or a blocked card the model writes nothing. The paragraph is dropped if it cites a section that was not supplied, contains a number that is not in the supplied text, addresses the customer, asks or instructs, contains a link, or says or predicts that money moved or a card works (`reply.explanation_problem`). `response_source` and `response_note` record what happened. This is a word filter: it fails towards dropping good paragraphs, but it is not a proof.
+
+## Pause, resume, recovery
+
+**A run that has a proposal never becomes `failed`.** An error after `propose` returns it to `awaiting_approval` with a `failure_reason`.
+
+- On resume LangGraph runs the interrupted node again from its first line, so `wait_for_approval` only waits.
+- **Claim:** one UPDATE takes a waiting run whose proposal is no longer pending. Two resumes cannot both win.
+- **Where it continues:** at the interrupt with the decision, or at the node that failed. Without a checkpoint it stops with `checkpoint_missing`; it never starts afresh.
+- **Who resumes:** the decision endpoint, for every run that waits on the proposal; `GET /proposals` and API startup, for runs whose proposal was decided or expired. A run that stopped on an error continues only through `POST /runs/{id}/resume`.
+- **Restart:** startup settles the runs left in `running` with `process_restart`: back to waiting if there is a proposal, otherwise `failed`. An advisory lock allows one API process per database.
+- Execution is idempotent in the database, so a repeated `execute` returns the first result.
+
+`failure_reason` is one of `model_unavailable`, `classifier_unavailable`, `execution_unconfirmed`, `policy_outdated`, `checkpoint_missing`, `database_unavailable`, `tool_server_failed`, `retrieval_unavailable`, `process_restart`, `internal_error`. Exception text is never stored.
+
+## Clocks
+
+Policy rules use one clock: `RELAYOPS_DEMO_NOW` if set, because the fixture data ends on 20 November 2026, otherwise the real time. Proposal and approval expiry always use the database's clock.
+
+## Records
+
+Each finished or failed step writes an audit event (`node.<name>` or `node.<name>.failed`) with its duration. Each tool call writes a `tool_invocations` row, refused calls included. Tokens and cost add up on `agent_runs`; if no price is configured, the run is marked and its cost reported as unknown.

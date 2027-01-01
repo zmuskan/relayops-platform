@@ -1,6 +1,6 @@
 # Data model (ERD)
 
-Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); Phase 2 added the operational and knowledge tables, Phase 5 the runs, proposals, approvals and escalations (migrations 0006–0007). `evaluation_runs` is not built yet.
+Source of truth: design §6 and §7. This document fixes column names and constraints for Phase 2 migrations. `audit_events` already exists (migration 0001); Phase 2 added the operational and knowledge tables, Phase 5 the runs, proposals, approvals and escalations (migrations 0006–0007), Phase 6 the checkpoint tables (0008). `evaluation_runs` is not built yet.
 
 Conventions:
 - Primary keys: `bigint GENERATED ALWAYS AS IDENTITY` unless an external code is the natural key (noted). Identity columns are GENERATED ALWAYS; fixtures load explicit ids via COPY (verified on PG18).
@@ -60,7 +60,7 @@ erDiagram
 
 **staff** — `id` PK · `staff_code text UNIQUE NOT NULL` · `full_name text NOT NULL` · `role text NOT NULL CHECK IN ('agent','supervisor')`. Fictional; demo identity only (design §6.5).
 
-**escalations** — `id` PK · `ticket_id → tickets NOT NULL` · `run_id → agent_runs NOT NULL` · `reason text NOT NULL CHECK IN ('repeat_contact','high_amount','incomplete_evidence','low_confidence','rejected_proposal','expired_proposal','action_refused')` · `created_at timestamptz NOT NULL` · `UNIQUE (run_id, reason)` · FK `(run_id, ticket_id) → agent_runs (id, ticket_id)`. Created in migration 0006.
+**escalations** — `id` PK · `ticket_id → tickets NOT NULL` · `run_id → agent_runs NOT NULL` · `reason text NOT NULL CHECK IN ('repeat_contact','high_amount','incomplete_evidence','low_confidence','rejected_proposal','expired_proposal','action_refused','transfer_overdue','suspected_fraud','dispute_review')` · `created_at timestamptz NOT NULL` · `UNIQUE (run_id, reason)` · FK `(run_id, ticket_id) → agent_runs (id, ticket_id)`. Created in migration 0006; the last three reasons in 0008.
 
 ### Knowledge (Phase 4; table created in Phase 2)
 
@@ -85,6 +85,8 @@ erDiagram
 **approvals** — `id` PK · `proposal_id → action_proposals NOT NULL UNIQUE` · `staff_id → staff NOT NULL` · `decision text NOT NULL CHECK IN ('approve','reject')` · `params_hash text NOT NULL` (the proposal's own hash, copied by `record_decision`; must equal it at execute time) · `note text NULL` · `decided_at timestamptz NOT NULL`.
 
 **audit_events** — exists (migration 0001): `id` identity PK · `occurred_at timestamptz NOT NULL DEFAULT now()` · `run_id uuid NULL` · `actor text NOT NULL` · `event_type text NOT NULL` · `payload jsonb NOT NULL DEFAULT '{}'`. Append-only (row + TRUNCATE triggers, SELECT + column-limited INSERT grants (migration 0002)). Only the approval functions can write `proposal.*` events (migration 0007).
+
+**checkpoints, checkpoint_blobs, checkpoint_writes, checkpoint_migrations** — LangGraph's own tables (migration 0008, as `langgraph-checkpoint-postgres` 3.3.1 creates them). `thread_id` holds the run id as text, without a foreign key.
 
 **evaluation_runs** — `id` PK · `kind text NOT NULL CHECK IN ('intent','retrieval','rag_answer','agent','regression')` · `model_id text NULL` · `config jsonb NOT NULL` · `metrics jsonb NOT NULL` · `report_path text NOT NULL` (file under `reports/`) · `git_commit text NOT NULL` · `started_at timestamptz NOT NULL` · `finished_at timestamptz NOT NULL`.
 

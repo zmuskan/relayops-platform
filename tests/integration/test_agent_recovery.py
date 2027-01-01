@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, text
 
 from relayops.agent import runs
 from relayops.agent.graph import Nodes
+from relayops.agent.prompts import EXTRACTION_SCHEMA
 from relayops.agent.service import AgentService
 from relayops.core.config import Settings
 from relayops.core.llm import FakeLLM, LLMError, LLMOutputError
@@ -267,17 +268,17 @@ def test_unusable_extraction_asks_the_customer(world: World) -> None:
     assert world.calls(run_id) == []
 
 
-def test_a_model_outage_while_replying_still_answers(world: World) -> None:
-    case, run_id = waiting(world)
-    world.decide(run_id, "approve")
-    world.use(llm=FakeLLM([LLMError("timeout")]))
+def test_a_model_outage_while_explaining_still_answers(world: World) -> None:
+    case = world.bank.scenario(SCENARIOS["unverified_account"])
+    nothing = dict.fromkeys(EXTRACTION_SCHEMA["properties"])
 
-    world.resume(run_id)
+    run_id = world.run(
+        case.ticket_id, "verify_my_identity", llm=FakeLLM([nothing, [], LLMError("timeout")])
+    )
 
     row = world.row(run_id)
-    assert row.status == "completed"
-    assert row.final_state["response_source"] == "template"
-    assert "The amount has been returned" in world.replies(case.ticket_id)[-1]
+    assert (row.status, row.final_state["response_source"]) == ("completed", "template")
+    assert len(world.replies(case.ticket_id)) == 1
 
 
 def test_an_mcp_server_that_does_not_start_fails_the_run(world: World) -> None:
