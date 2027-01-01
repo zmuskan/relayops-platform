@@ -162,7 +162,14 @@ class OpenAIClient:
     """OpenAI chat completions: strict JSON-schema output and tools. Never logs prompts or keys."""
 
     def __init__(
-        self, api_key: str | None, model: str | None, temperature: float | None = None
+        self,
+        api_key: str | None,
+        model: str | None,
+        temperature: float | None = None,
+        *,
+        base_url: str | None = None,
+        timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
+        max_retries: int = MAX_RETRIES,
     ) -> None:
         if not api_key:
             raise LLMUnavailable("OPENAI_API_KEY is not set")
@@ -171,6 +178,11 @@ class OpenAIClient:
         self.model_id = model
         self._api_key = api_key
         self._options = {} if temperature is None else {"temperature": temperature}
+        self._connection: dict[str, Any] = {
+            "base_url": base_url,  # None: the SDK's own
+            "timeout": timeout_seconds,
+            "max_retries": max_retries,
+        }
         self._client: Any = None  # created on first use, so construction never hits the network
 
     def __repr__(self) -> str:
@@ -180,9 +192,7 @@ class OpenAIClient:
         if self._client is None:
             import openai
 
-            self._client = openai.OpenAI(
-                api_key=self._api_key, timeout=REQUEST_TIMEOUT_SECONDS, max_retries=MAX_RETRIES
-            )
+            self._client = openai.OpenAI(api_key=self._api_key, **self._connection)
         return self._client
 
     def _create(self, **request: Any) -> Any:

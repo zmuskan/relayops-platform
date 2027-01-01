@@ -83,6 +83,16 @@ def build_parser() -> argparse.ArgumentParser:
     ingest_parser.add_argument("--target", required=True, choices=("dev", "test"))
     ingest_parser.add_argument("--embedder", required=True, choices=("minilm", "bge"))
 
+    agent_eval_parser = commands.add_parser("eval-agent")
+    agent_eval_parser.add_argument("--runs")
+    agent_eval_parser.add_argument("--report-dir")
+
+    intent_eval_parser = commands.add_parser("eval-intent")
+    intent_eval_parser.add_argument("--report-dir")
+
+    stateset_parser = commands.add_parser("eval-stateset")
+    stateset_parser.add_argument("--report-dir")
+
     eval_parser = commands.add_parser("eval-rag")
     eval_parser.add_argument("--report-dir")
 
@@ -164,6 +174,16 @@ def plan_commands(args: argparse.Namespace) -> list[list[str]]:
     if command == "demo-agent":
         report = ["--report", args.report] if args.report else []
         return [["uv", "run", "python", "-m", "relayops.demo.phase6", *report]]
+    if command == "eval-agent":
+        runs = ["--runs", args.runs] if args.runs else []
+        module = "relayops.evaluation.agent_eval"
+        return [["uv", "run", "python", "-m", module, *runs, *_report_dir(args)]]
+    if command == "eval-intent":
+        module = "relayops.evaluation.intent_eval"
+        return [["uv", "run", "python", "-m", module, *_report_dir(args)]]
+    if command == "eval-stateset":
+        module = "relayops.evaluation.stateset"
+        return [["uv", "run", "python", "-m", module, *_report_dir(args)]]
     if command == "web-setup":
         browser = [[*WEB, "exec", "--", "playwright", "install", "chromium"]]
         return [[*WEB, "ci"], *(browser if args.browser else [])]

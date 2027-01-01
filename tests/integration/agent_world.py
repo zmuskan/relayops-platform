@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -32,6 +33,8 @@ from relayops.db.tables import (
     tickets,
     tool_invocations,
 )
+from relayops.ingestion.chunking import chunk_document
+from relayops.ingestion.documents import load_documents
 from relayops.mcp_server.server import build_server
 from relayops.ml.inference import Prediction
 from relayops.rag.retrieve import RetrievalResult, RetrievedChunk
@@ -39,15 +42,31 @@ from tests.integration.bank import Bank
 
 RoleEngine = Callable[[str], Engine]
 
-CHUNK = RetrievedChunk(
-    chunk_id="1",
-    source_id="POL-SLA",
-    version=1,
-    section="First response",
-    content="The first response is due within 4 business hours.",
-    score=1.0,
-    rank=1,
-)
+SOURCES = Path(__file__).resolve().parents[2] / "knowledge" / "source_documents"
+
+
+def current_sections(source_id: str) -> list[RetrievedChunk]:
+    """The real sections of the policy in force, in the document's order."""
+    [document] = [
+        d
+        for d in load_documents(SOURCES)
+        if d.source_id == source_id and d.superseded_by_version is None
+    ]
+    return [
+        RetrievedChunk(
+            chunk_id=f"{source_id}-{n}",
+            source_id=c.source_id,
+            version=c.version,
+            section=c.section,
+            content=c.content,
+            score=1.0,
+            rank=n,
+        )
+        for n, c in enumerate(chunk_document(document), start=1)
+    ]
+
+
+CHUNK = current_sections("POL-SLA")[0]
 
 
 def policies(_: str) -> RetrievalResult:
@@ -69,9 +88,10 @@ class World:
     def __init__(self, roles: RoleEngine, bank: Bank, saver: ThreadedPostgresSaver) -> None:
         self.bank = bank
         self.app, self.approver = roles("relay_app"), roles("relay_approver")
+        self.tools = roles("relay_tools")
         self.service = AgentService(
             app=self.app,
-            server=build_server(roles("relay_tools"), policies),
+            server=build_server(self.tools, policies),
             checkpointer=saver,
             llm=OfflineModel(),
             prices=None,

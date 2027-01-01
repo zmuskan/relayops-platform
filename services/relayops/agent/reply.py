@@ -1,11 +1,8 @@
-"""The reply to the customer: outcome sentences written by code, explanation by the model.
+"""The reply to the customer. Every sentence is written here or in `policy_answers`.
 
-What happened to the customer's money is never left to a model. Its paragraph may only
-describe the policy, in the third person, and is added only if it passes
-`explanation_problem`; otherwise the reply stands without it.
+A model's words never reach a customer (decision 0013).
 """
 
-import re
 from collections.abc import Sequence
 from datetime import datetime
 
@@ -19,9 +16,9 @@ from relayops.agent.state import (
 )
 from relayops.core.calendar import IST
 from relayops.rag.generate import Citation
-from relayops.rag.retrieve import RetrievedChunk
 
-MAX_EXPLANATION_CHARS = 1200
+# The one answer that lets an unblock be proposed (rules.confirms_card).
+CARD_CONFIRMATION = "I have my card with me and I entered the wrong PIN"
 
 QUESTIONS: dict[Missing, str] = {
     "transaction_details": (
@@ -34,6 +31,14 @@ QUESTIONS: dict[Missing, str] = {
     ),
     "which_card": "You have more than one blocked card. Please reply with the last 4 digits of "
     "the one you mean.",
+    "card_confirmation": (
+        # `rules` looks for this whole text to see that it has asked. After a change, a ticket
+        # that is open at that moment is asked once more.
+        "We can ask a colleague to unblock it if the card is with you now and you yourself "
+        "entered the wrong PIN. If both are true, please reply with exactly this sentence and "
+        f'nothing else: "{CARD_CONFIRMATION}". If anything else happened, please tell us about it '
+        "instead, and a member of our team will read it. Please do not send us the PIN."
+    ),
     "verification": (
         "Your identity verification with us is not complete, and we cannot return money or "
         "change a card until it is. Please complete it in the bank's app or at a branch. Please "
@@ -56,6 +61,9 @@ FINDINGS: dict[Rule, str] = {
     "ask_details": "Thank you for writing to us.",
     "ask_which_transaction": "Thank you for writing to us.",
     "ask_which_card": "We checked your cards.",
+    "ask_card_confirmation": "Your card ending {card} is blocked because of wrong PIN attempts.",
+    "card_not_confirmed": "Your card is blocked because of wrong PIN attempts. We could not "
+    "confirm from your messages what happened with your card.",
     "ask_verification": "We checked your case.",
     "evidence_gap": "We could not confirm everything we need from our records.",
     "no_match": "We could not find a payment on your account that fits the details you gave.",
@@ -86,9 +94,15 @@ FINDINGS: dict[Rule, str] = {
     "transaction date, and that period had passed when you contacted us.",
     "completed": "We found {payment}. Our records show it as completed. If the other side has not "
     "received it, please ask them to check with their bank, using the transaction reference.",
-    "policy_answer": "Our policy on this is set out in the section named below.",
+    "policy_answer": "Thank you for your question.",
     "no_policy": "We do not have a policy that answers this.",
 }
+
+NO_FIXED_ANSWER = "We do not have a ready answer to it. A member of our team will reply."
+IF_NOT_ANSWERED = (
+    "If this does not answer your question, please reply to this message and a member of our team "
+    "will help."
+)
 
 ACTIONS = {
     "reversal": ("return this amount to your account", "The amount has been returned"),
@@ -162,94 +176,16 @@ def outcome_text(state: RunState) -> str:
     return " ".join(parts)
 
 
+def policy_reply(answer: str | None) -> str:
+    """The reply to a question about policy. The case stays open, so staff see it either way."""
+    opening = FINDINGS["policy_answer"]
+    if answer is None:
+        return f"{opening} {NO_FIXED_ANSWER}"
+    return f"{opening} The closest part of our policy says: {answer} {IF_NOT_ANSWERED}"
+
+
 def with_sources(text: str, citations: Sequence[Citation]) -> str:
     if not citations:
         return text
     sources = "; ".join(f"{c.source_id} v{c.version}, {c.section}" for c in citations)
     return f"{text}\n\nPolicy: {sources}."
-
-
-# --- checks on the model's paragraph ---------------------------------------------------
-
-# Anything else could hide a word from the patterns below, or be impossible to store.
-_PLAIN_TEXT = re.compile(r"[\n\x20-\x7e₹‘’“”–—…]*")
-_NUMBER_WORD = re.compile(
-    r"\b(two|three|four|five|six|seven|eight|nine|zero|ten|eleven|twelve|\w+teen|twenty|thirty"
-    r"|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|crore|dozen|few|couple"
-    r"|several)\b",
-    re.I,
-)
-_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-_FORBIDDEN = {
-    "link_or_contact": re.compile(r"https?:|www\.|\S@\S|\w\.[a-z]|\[\.\]|\bdot\b", re.I),
-    "credential_request": re.compile(
-        r"\b(send|share|tell|give|provide|reply with|confirm|enter|submit)\b.{0,60}"
-        r"\b(pin|otp|cvv|password|passcode|card number|account number|code)\b",
-        re.I | re.S,
-    ),
-    "promised_time": re.compile(
-        r"\b(today|tonight|tomorrow|soon|shortly|immediately|by (mon|tues|wednes|thurs|fri|satur"
-        r"|sun)day|next week|within (a|an|one|two|three|four|five|six|seven|ten) \w+|guarantee\w*"
-        r"|promise\w*)\b",
-        re.I,
-    ),
-    "predicted_decision": re.compile(
-        r"\b(will|shall|is going to|sure to|certain to)\W+(\w+\W+){0,3}"
-        r"(approved?|refund\w*|revers\w*|credit\w*|returned?|unblock\w*|receive|get|arrive|pay)\b",
-        re.I,
-    ),
-    "claims_completion": re.compile(
-        r"\b(has|have|had|was|were|is|are|been|now|already|successfully)\W+(\w+\W+){0,3}"
-        r"(refunded|reversed|credited|returned|unblocked|paid|approved|executed|active|processed"
-        r"|sent|through|back|working)\b"
-        r"|\b(refund|money|amount|reversal|card|payment)\W+(\w+\W+){0,2}"
-        r"(works|processed|complete|sent|arrived|back|done|successful|landed|sits"
-        r"|(can|may) be used)\b"
-        r"|\bwe('ve| have)?\W+(\w+\W+){0,2}"
-        r"(refunded|reversed|credited|returned|unblocked|approved)\b",
-        re.I,
-    ),
-    # The general rule behind the others: a paragraph about policy speaks to nobody, asks
-    # nothing and tells nobody to do anything.
-    "not_impersonal": re.compile(
-        r"\b(you|your|yours|we|us|our|ours|i|me|my)\b|\?"
-        r"|(^|[.!:;\n])\W*(please\W+)?(call|visit|open|click|type|message|text|read|send|share"
-        r"|tell|reply|dial|scan|install|download|enter|submit|provide|go|log|contact|write|use"
-        r"|see)\b",
-        re.I,
-    ),
-}
-
-
-def _numbers(text: str) -> set[str]:
-    words = {word.lower() for word in _NUMBER_WORD.findall(text)}
-    return words | {n.replace(",", "") for n in _NUMBER.findall(text)}
-
-
-def explanation_problem(
-    explanation: str,
-    citations: Sequence[Citation] | None,
-    reply: str,
-    chunks: Sequence[RetrievedChunk],
-) -> str | None:
-    """Why the model's paragraph must not be sent, or None if it may be.
-
-    A reply states completed actions itself, so the paragraph never needs to.
-    """
-    if not explanation.strip():
-        return "empty"
-    if len(explanation) > MAX_EXPLANATION_CHARS:
-        return "too_long"
-    offered = {(c.source_id, c.version, c.section) for c in chunks}
-    if not citations or any((c.source_id, c.version, c.section) not in offered for c in citations):
-        return "invalid_citation"
-    if not _PLAIN_TEXT.fullmatch(explanation):
-        return "unsupported_characters"
-    explanation = explanation.replace("’", "'")
-    source = reply + " " + " ".join(f"{c.version} {c.content}" for c in chunks)
-    if _numbers(explanation) - _numbers(source):
-        return "unsupported_number"
-    for problem, pattern in _FORBIDDEN.items():
-        if pattern.search(explanation):
-            return problem
-    return None

@@ -1,0 +1,66 @@
+{
+ "git_commit": "d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d",
+ "dataset": "stateset/customer-support-multiturn-v1",
+ "licence": "Apache-2.0",
+ "revision": "bbc6e1053b313e58b3ca49011d693157fb090faf",
+ "sha256": {
+  "train": "6e5231152cbdd00015f59934250bd5329b50bb2c130b7ad9237361ed8df06946",
+  "eval": "53a3067aad0b2c2017a473bfeedf1f5e0ccc892243e3a61da48c22882933cc5e"
+ },
+ "rows": 800,
+ "fitting": [
+  {
+   "template": "unknown charge, possibly fraud",
+   "rows": 20,
+   "scenarios": [
+    "stateset-unknown-charge"
+   ]
+  },
+  {
+   "template": "two charges, both posted",
+   "rows": 12,
+   "scenarios": [
+    "stateset-posted-twice"
+   ]
+  },
+  {
+   "template": "two charges, one only an authorisation",
+   "rows": 16,
+   "scenarios": [
+    "stateset-second-is-pending"
+   ]
+  }
+ ],
+ "not_fitting": [
+  {
+   "intent": "account",
+   "rows": 133,
+   "reason": "A shop login, its emails and orders. The bank's tools cannot change a login."
+  },
+  {
+   "intent": "billing",
+   "rows": 86,
+   "reason": "The shop's own prices, promotions, subscriptions and instalment plans."
+  },
+  {
+   "intent": "general",
+   "rows": 133,
+   "reason": "Stock, price matching, gift receipts, loyalty points and bulk orders."
+  },
+  {
+   "intent": "refund",
+   "rows": 134,
+   "reason": "Returns and exchanges of goods: a bank has no return window, label or warehouse."
+  },
+  {
+   "intent": "shipping",
+   "rows": 133,
+   "reason": "Parcels, carriers, addresses and import duties."
+  },
+  {
+   "intent": "technical",
+   "rows": 133,
+   "reason": "Repair and setup of devices."
+  }
+ ]
+}

@@ -34,7 +34,9 @@ def ticket(body: str) -> str:
     ],
 )
 def test_extract(body: str, expected: dict[str, Any]) -> None:
-    assert {k: v for k, v in extract(ticket(body)).items() if v is not None} == expected
+    found = {k: v for k, v in extract(ticket(body)).items() if v is not None}
+
+    assert found == expected | {"possible_loss": False}
 
 
 def exchange(name: str, arguments: dict[str, Any], result: dict[str, Any]) -> ToolExchange:

@@ -9,10 +9,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from relayops.agent.metering import Prices
+from relayops.agent.reply import CARD_CONFIRMATION
 from relayops.core.llm import FakeLLM, LLMOutputError, Usage
 from relayops.data.scenarios import SCENARIOS
 from relayops.db import migrate
 from relayops.db.tables import cards
+from relayops.evaluation.customers import add_customer_message
 from tests.integration.agent_world import World
 
 pytestmark = pytest.mark.integration
@@ -24,6 +26,7 @@ FIELDS = {
     "reference": None,
     "merchant": None,
     "prior_contacts_mentioned": None,
+    "possible_loss": False,
 }
 
 
@@ -61,7 +64,7 @@ def test_double_charge_with_the_second_charges_reference_is_proposed(world: Worl
 @pytest.mark.parametrize("turn", ["investigate"])
 def test_one_unusable_tool_turn_is_retried_not_fatal(world: World, turn: str) -> None:
     case = world.bank.scenario(SCENARIOS["example_failed_with_debit"])
-    llm = FakeLLM([FIELDS, LLMOutputError("finish_reason=length"), [], {}])
+    llm = FakeLLM([FIELDS, LLMOutputError("finish_reason=length"), []])
     run_id = world.run(case.ticket_id, "failed_transfer", llm=llm)
     row = world.row(run_id)
     assert row.failure_reason is None, (row.status, row.failure_reason)
@@ -89,12 +92,14 @@ def test_cost_and_tokens_are_summed(world: World) -> None:
 
 def test_rerun_after_executed_card_unblock_and_failed_run(world: World) -> None:
     case = world.bank.scenario(SCENARIOS["card_blocked"])
+    world.bank.say(case.ticket_id, CARD_CONFIRMATION)
     failed = world.run(case.ticket_id, "card_not_working",
                        llm=FakeLLM([LLMOutputError("x"), LLMOutputError("x"), LLMOutputError("x")]))  # fmt: skip
     assert world.row(failed).status == "completed"
     assert world.ticket(case.ticket_id).status == "awaiting_customer"
     from relayops.agent.offline_model import OfflineModel
 
+    add_customer_message(world.bank.owner, case.ticket_id, CARD_CONFIRMATION)
     run_id = world.run(case.ticket_id, "card_not_working", llm=OfflineModel())
     world.decide(run_id, "approve")
     assert world.resume(run_id)

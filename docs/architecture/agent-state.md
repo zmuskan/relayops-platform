@@ -2,13 +2,13 @@
 
 What is implemented (Phase 6). Design: §5 and §6 of the specification; reasons: the [phase 6 plan](../superpowers/plans/2027-01-01-phase6-agent.md) and [decision 0010](../decisions/0010-sync-checkpointer-and-uncertain-tickets.md).
 
-A model is used in three places: `understand` (read the details), `investigate` (pick read-only tools) and `respond` (explaining a policy, for plain policy questions only). Every decision, write and edge is code.
+A model is used in two places: `understand` (read the details, and say whether anything suggests a loss) and `investigate` (pick read-only tools). Every decision, write, edge and reply is code ([decision 0013](../decisions/0013-no-model-text-and-stop-only-signals.md)).
 
 ## Stages
 
 | Node | Does | On failure |
 |---|---|---|
-| `understand` | model extracts amount, date, rail, reference, merchant; schema-checked | 3 unusable answers: `ask_customer`. Outage: run stops |
+| `understand` | model extracts amount, date, rail, reference, merchant and `possible_loss`; schema-checked | 3 unusable answers: `ask_customer`, or on to `classify` if the general word list reports a loss. Outage: run stops |
 | `classify` | intent model. An uncertain guess is not stored as the ticket's intent | no model loaded: run stops |
 | `clarify` | uncertain, and nothing names a transaction: ask what it is about. No tools | |
 | `retrieve` | checks that the policies the rules cite are current, then searches | run stops |
@@ -17,8 +17,8 @@ A model is used in three places: `understand` (read the details), `investigate` 
 | `escalate` | `create_escalation`, one per reason | run stops |
 | `propose` | `propose_refund`; stores `awaiting_proposal_id`; sends the interim reply | refused: `escalate` |
 | `wait_for_approval` | `interrupt()` and nothing else | |
-| `execute` | `execute_approved_action`. An unblock is held back if the customer reported a loss in the meantime, in this ticket or another | no answer: read the proposal's status |
-| `ask_customer`, `respond` | the reply | model fails: the code-written reply stands |
+| `execute` | `execute_approved_action`. An unblock is held back (`loss_reported`, `customer_wrote_again`) if a loss was reported, or if the customer has written anything in any ticket since the run that proposed it began | no answer: read the proposal's status |
+| `ask_customer`, `respond` | the reply, from fixed sentences and bank records | |
 | `save` | reply, ticket status and run row in one transaction | run stops |
 
 Order: `understand → classify → (clarify | retrieve → investigate → validate)`, then any of `escalate → propose → wait_for_approval → execute` that apply, then `respond` or `ask_customer`, then `save`. Escalation comes before a proposal, and again after one that was rejected, expired or refused.
@@ -27,21 +27,21 @@ State: `agent/state.py`. LangGraph saves it after every step. Only the types in 
 
 ## Uncertain tickets
 
-An uncertain guess never chooses anything: the rules get no intent and no workflow. If the ticket names a transaction, it is investigated and the bank record decides. The only thing it can lead to is a proposal to reverse a failed transfer that was debited, which a person must approve. It never leads to a refund or an unblock, and always adds the escalation `low_confidence`.
+An uncertain guess never chooses anything: the rules get no intent and no workflow. If the ticket names a transaction, it is investigated and the bank record decides. The only thing it can lead to is a proposal to reverse a failed transfer that was debited, which a person must approve. After we have asked about a card that is still blocked, an uncertain run that names no payment goes to a person. An uncertain guess never leads to a refund or an unblock, and always adds the escalation `low_confidence`.
 
 ## Rules
 
 The first matching row wins. "Transaction" workflows are failed_transfer, pending_transfer, refund, duplicate_charge, dispute, and every uncertain ticket.
 
-**First, for every workflow:** if the intent, the subject or the customer's words report loss, theft or fraud, escalate `suspected_fraud`. For the two unblock intents a wider list of words counts (someone else, can't find, not me). Words can only block a proposal, never cause one.
+**First, for every workflow:** if the intent, the subject, the customer's words or the model (`possible_loss`) report loss, theft or fraud, escalate `suspected_fraud`. For the two unblock intents a wider list of words counts (someone else, can't find, not me, dropped, no longer with me). What the lists miss is measured in `reports/phase8/`. An unblock also needs a ticket that mentions a card, PIN or ATM, and the customer's fixed confirmation. Words and models can only block a proposal, never cause one.
 
 **Card problems** (`card_problem`)
 
 | # | Case | Outcome |
 |---|---|---|
 | 1 | The profile was not seen, or disagrees with the record | escalate `incomplete_evidence` |
-| 2 | A card is held for suspected fraud, or (for an unblock) another unresolved ticket of the customer reports a loss | escalate `suspected_fraud` |
-| 3 | Intent `pin_blocked` or `card_not_working`, and one card is blocked for wrong PIN attempts | closed proposal: escalate; KYC not verified: ask to verify; otherwise propose `card_unblock` |
+| 2 | A card is held for suspected fraud, or (for an unblock) a loss was ever suspected for the customer (by a model, or sent to the fraud team), or another unresolved ticket reports one | escalate `suspected_fraud` |
+| 3 | Intent `pin_blocked` or `card_not_working`, and one card is blocked for wrong PIN attempts | closed proposal: escalate; KYC not verified: ask to verify; last message is not the fixed confirmation, or the model did not say "no loss": ask for it once; if it was asked or given before, escalate `incomplete_evidence`. Any other answer since the question, in this or another unresolved ticket, also escalates; otherwise propose `card_unblock` |
 | 4 | Same intents, several such cards | ask which card |
 | 5 | Same intents, a card blocked for another reason | escalate `incomplete_evidence` |
 | 6 | Anything else | policy answer, see below |
@@ -79,13 +79,13 @@ Three escalation reasons are new: `transfer_overdue`, `suspected_fraud`, `disput
 | Asked the customer | completed | awaiting_customer |
 | Nothing to do, or executed | completed | resolved |
 | Waiting period still open | completed | open (never `resolved`: the money is still out) |
-| Policy answer whose explanation was not usable | completed | open |
+| Policy answer, with or without a fixed answer | completed | open |
 | Escalated only; proposal rejected, expired or refused | escalated | escalated |
 | Any of the first three with an escalation as well | completed | escalated |
 
 ## The reply
 
-Code writes what was found and what happened. Only for a plain policy question (rule `policy_answer`) does the model add one paragraph, which describes the policy in the third person. In a case about money or a blocked card the model writes nothing. The paragraph is dropped if it cites a section that was not supplied, contains a number that is not in the supplied text, addresses the customer, asks or instructs, contains a link, or says or predicts that money moved or a card works (`reply.explanation_problem`). `response_source` and `response_note` record what happened. This is a word filter: it fails towards dropping good paragraphs, but it is not a proof.
+Every sentence is fixed in `agent/reply.py` or `agent/policy_answers.py`; amounts, dates, shops and card digits come from the bank's records. No text of a model is sent. A policy question (rule `policy_answer`) gets the reviewed answer of the best-ranked section and its citation, if the stored section is still the one that was reviewed. Otherwise the reply says that staff will write. `response_source` is always `template`; runs from before decision 0013 can show `model`.
 
 ## Pause, resume, recovery
 

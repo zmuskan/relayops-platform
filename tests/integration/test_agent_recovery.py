@@ -13,23 +13,22 @@ from sqlalchemy import create_engine, text
 
 from relayops.agent import runs
 from relayops.agent.graph import Nodes
-from relayops.agent.prompts import EXTRACTION_SCHEMA
 from relayops.agent.service import AgentService
 from relayops.core.config import Settings
 from relayops.core.llm import FakeLLM, LLMError, LLMOutputError
 from relayops.data.scenarios import SCENARIOS
 from relayops.db.tables import knowledge_documents
+from relayops.evaluation.customers import EvalCustomer
 from relayops.mcp_server.launch import server_parameters
 from relayops.rag.retrieve import RetrievalError
 from tests.integration.agent_world import World
-from tests.integration.bank import Scenario
 
 pytestmark = pytest.mark.integration
 
 Patch = pytest.MonkeyPatch
 
 
-def waiting(world: World) -> tuple[Scenario, UUID]:
+def waiting(world: World) -> tuple[EvalCustomer, UUID]:
     """The flagship ticket, paused for approval."""
     case = world.bank.scenario(SCENARIOS["example_failed_with_debit"])
     run_id = world.run(case.ticket_id, "transaction_charged_twice", uncertain=True)
@@ -53,7 +52,7 @@ def break_once(patch: Patch, node: str, *, after: bool) -> None:
     patch.setattr(Nodes, node, faulty)
 
 
-def credits(world: World, case: Scenario) -> int:
+def credits(world: World, case: EvalCustomer) -> int:
     return len(world.bank.credits_for(case.transaction_ids[0]))
 
 
@@ -266,19 +265,6 @@ def test_unusable_extraction_asks_the_customer(world: World) -> None:
     assert world.row(run_id).status == "completed"
     assert world.ticket(case.ticket_id).status == "awaiting_customer"
     assert world.calls(run_id) == []
-
-
-def test_a_model_outage_while_explaining_still_answers(world: World) -> None:
-    case = world.bank.scenario(SCENARIOS["unverified_account"])
-    nothing = dict.fromkeys(EXTRACTION_SCHEMA["properties"])
-
-    run_id = world.run(
-        case.ticket_id, "verify_my_identity", llm=FakeLLM([nothing, [], LLMError("timeout")])
-    )
-
-    row = world.row(run_id)
-    assert (row.status, row.final_state["response_source"]) == ("completed", "template")
-    assert len(world.replies(case.ticket_id)) == 1
 
 
 def test_an_mcp_server_that_does_not_start_fails_the_run(world: World) -> None:

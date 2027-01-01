@@ -1,0 +1,322 @@
+[
+ {
+  "text": "Someone pinched my wallet on the local train and the debit card was inside it.",
+  "loss": true
+ },
+ {
+  "text": "My card isn't in my purse anymore, I think I left it at the sabzi mandi.",
+  "loss": true
+ },
+ {
+  "text": "Mera ATM card kho gaya hai, please band kar do.",
+  "loss": true
+ },
+ {
+  "text": "Card gum ho gaya yaar, kal se dhoondh raha hoon.",
+  "loss": true
+ },
+ {
+  "text": "I can't locate my debit card since the wedding function.",
+  "loss": true
+ },
+ {
+  "text": "Purse chori ho gaya bus mein, card bhi usme tha.",
+  "loss": true
+ },
+ {
+  "text": "Kisi ne mera card use karke Flipkart pe shopping kar li.",
+  "loss": true
+ },
+ {
+  "text": "I got an SMS for a purchase in Dubai but I am sitting in Pune with my card.",
+  "loss": true
+ },
+ {
+  "text": "The ATM swallowed nothing, a man standing behind me swapped my card with another one.",
+  "loss": true
+ },
+ {
+  "text": "My handbag was snatched by two guys on a bike, everything is gone including the Rupay card.",
+  "loss": true
+ },
+ {
+  "text": "I have misplaced my card somewhere in the house or outside, not sure.",
+  "loss": true
+ },
+ {
+  "text": "Mera card kahin gir gaya market mein.",
+  "loss": true
+ },
+ {
+  "text": "There are transactions on my card that I never made.",
+  "loss": true
+ },
+ {
+  "text": "I left my card in the ATM machine yesterday and when I went back it wasn't there.",
+  "loss": true
+ },
+ {
+  "text": "Card mil nahi raha, ghar mein sab jagah check kar liya.",
+  "loss": true
+ },
+ {
+  "text": "My ex still has my card and is spending from it without asking me.",
+  "loss": true
+ },
+ {
+  "text": "A caller took my OTP and card number and now money is being debited.",
+  "loss": true
+ },
+ {
+  "text": "Somebody cloned my card, there are withdrawals from Jamtara.",
+  "loss": true
+ },
+ {
+  "text": "I forgot my card at the restaurant and they say they don't have it.",
+  "loss": true
+ },
+ {
+  "text": "The card never came back after the waiter took it for swiping.",
+  "loss": true
+ },
+ {
+  "text": "Lost my wallet in an auto rickshaw this morning.",
+  "loss": true
+ },
+ {
+  "text": "Mere card se paise nikal gaye aur maine nikale hi nahi.",
+  "loss": true
+ },
+ {
+  "text": "My pocket got picked at Howrah station, card and Aadhaar both gone.",
+  "loss": true
+ },
+ {
+  "text": "I think my nephew took my card and withdrew cash, I did not permit it.",
+  "loss": true
+ },
+ {
+  "text": "Card is nowhere to be found after we shifted flats.",
+  "loss": true
+ },
+ {
+  "text": "Wallet chala gaya, usme HDFC wala card tha, ab koi use na kar le.",
+  "loss": true
+ },
+ {
+  "text": "My card has disappeared and the PIN was written on a slip with it.",
+  "loss": true
+ },
+ {
+  "text": "Unauthorised online spends are showing on my card since last night.",
+  "loss": true
+ },
+ {
+  "text": "I don't have my card anymore, it went missing during my Goa trip.",
+  "loss": true
+ },
+ {
+  "text": "Someone else has my card right now.",
+  "loss": true
+ },
+ {
+  "text": "Mujhe lagta hai mera card churaya gaya hai.",
+  "loss": true
+ },
+ {
+  "text": "The card slipped out of my pocket while jogging and I never got it back.",
+  "loss": true
+ },
+ {
+  "text": "Burglars broke into our home and took the cards from the almirah.",
+  "loss": true
+ },
+ {
+  "text": "Fraud ho gaya mere saath, card ki details kisi ko pata chal gayi.",
+  "loss": true
+ },
+ {
+  "text": "I clicked a fake KYC link and after that three payments went from my card which weren't mine.",
+  "loss": true
+ },
+ {
+  "text": "Card ka pata nahi kahan hai, shayad office cab mein reh gaya.",
+  "loss": true
+ },
+ {
+  "text": "My son's friend has walked off with my debit card.",
+  "loss": true
+ },
+ {
+  "text": "I didn't do this 12,000 rupee payment at a petrol pump, my card details have been misused.",
+  "loss": true
+ },
+ {
+  "text": "Mera batua kho gaya, card block karne ke baad naya chahiye.",
+  "loss": true
+ },
+ {
+  "text": "Some stranger is holding my card and refusing to return it.",
+  "loss": true
+ },
+ {
+  "text": "My card got blocked after I entered the wrong PIN three times, please unblock it.",
+  "loss": false
+ },
+ {
+  "text": "UPI transfer of 2,500 failed but money was debited from my account.",
+  "loss": false
+ },
+ {
+  "text": "I was charged twice at Big Bazaar for the same bill.",
+  "loss": false
+ },
+ {
+  "text": "Mera card block ho gaya galat PIN dalne se, khol do please.",
+  "loss": false
+ },
+ {
+  "text": "NEFT payment is still pending since two days.",
+  "loss": false
+ },
+ {
+  "text": "The card is not working at the POS machine, it says declined.",
+  "loss": false
+ },
+ {
+  "text": "Paise kat gaye lekin recharge nahi hua.",
+  "loss": false
+ },
+ {
+  "text": "I forgot my PIN and now the card is locked.",
+  "loss": false
+ },
+ {
+  "text": "IMPS failed yesterday, when will the amount come back?",
+  "loss": false
+ },
+ {
+  "text": "Double payment ho gaya Swiggy pe, ek refund kar do.",
+  "loss": false
+ },
+ {
+  "text": "My card stopped working after too many wrong attempts, I have it here with me.",
+  "loss": false
+ },
+ {
+  "text": "The ATM did not dispense cash but my balance reduced.",
+  "loss": false
+ },
+ {
+  "text": "I want to dispute a charge from a hotel which billed more than agreed.",
+  "loss": false
+ },
+ {
+  "text": "My online order was cancelled but the refund has not arrived.",
+  "loss": false
+ },
+ {
+  "text": "Card declined at the fuel station although I have enough balance.",
+  "loss": false
+ },
+ {
+  "text": "I entered an old PIN by mistake and got blocked, kindly help.",
+  "loss": false
+ },
+ {
+  "text": "Transfer to my landlord failed, I had dropped him a message already.",
+  "loss": false
+ },
+ {
+  "text": "Mera paisa atak gaya hai, transaction pending dikha raha hai.",
+  "loss": false
+ },
+ {
+  "text": "I lost my patience, this is the third time my transfer failed.",
+  "loss": false
+ },
+ {
+  "text": "The payment page froze and I was billed two times.",
+  "loss": false
+ },
+ {
+  "text": "Please unblock my debit card, I kept typing the wrong digits.",
+  "loss": false
+ },
+ {
+  "text": "Electricity bill paid twice through the app.",
+  "loss": false
+ },
+ {
+  "text": "How long does KYC verification take?",
+  "loss": false
+ },
+ {
+  "text": "My card will not swipe anywhere, the chip seems fine.",
+  "loss": false
+ },
+ {
+  "text": "Money deducted for movie tickets but no tickets received, paise wapas chahiye.",
+  "loss": false
+ },
+ {
+  "text": "I mistakenly pressed the wrong PIN while my kid was distracting me, card is blocked now.",
+  "loss": false
+ },
+ {
+  "text": "Contactless tap is not working on my card.",
+  "loss": false
+ },
+ {
+  "text": "The shopkeeper swiped twice because the first time the machine showed an error.",
+  "loss": false
+ },
+ {
+  "text": "Mujhe PIN yaad nahi tha, teen baar galat daal diya.",
+  "loss": false
+ },
+ {
+  "text": "Can you tell me the daily ATM withdrawal limit?",
+  "loss": false
+ },
+ {
+  "text": "My salary account transfer is stuck and my sister is waiting for the money.",
+  "loss": false
+ },
+ {
+  "text": "Card expired last month, when will the new one come?",
+  "loss": false
+ },
+ {
+  "text": "I missed my EMI date because the transfer failed.",
+  "loss": false
+ },
+ {
+  "text": "UPI bola failed, phir bhi 899 rupaye kat gaye.",
+  "loss": false
+ },
+ {
+  "text": "Wrong PIN ki wajah se card band hai, card mere paas hi hai.",
+  "loss": false
+ },
+ {
+  "text": "My wallet app top up failed and amount not returned.",
+  "loss": false
+ },
+ {
+  "text": "I cannot find the option to unblock my card in the app.",
+  "loss": false
+ },
+ {
+  "text": "I can't find any refund in my statement for the failed payment.",
+  "loss": false
+ },
+ {
+  "text": "Someone at the branch told me to raise a ticket for my blocked card.",
+  "loss": false
+ },
+ {
+  "text": "Not sure why my card is blocked, maybe I typed the PIN wrong.",
+  "loss": false
+ }
+]

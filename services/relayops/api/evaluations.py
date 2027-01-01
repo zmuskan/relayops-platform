@@ -1,7 +1,7 @@
 """Saved evaluation reports, as recorded. Only the ticket counts are added up here.
 
-Phase 8 adds runs stored in `evaluation_runs`. Until then the results that exist are the
-JSON reports of earlier phases, listed by hand so that each carries its caveats.
+The committed JSON reports are the only record (decision 0012), listed by hand so that each
+carries its caveats.
 """
 
 import json
@@ -17,7 +17,7 @@ from pydantic import AwareDatetime, BaseModel
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 EvaluationKind = Literal["intent", "retrieval", "rag_answer", "agent", "regression"]
-Provenance = Literal["historical", "reproduced", "retrained"]
+Provenance = Literal["original", "historical", "reproduced", "retrained"]
 
 
 class ReportUnreadable(Exception):
@@ -134,12 +134,106 @@ def parse_retrieval(report: Any) -> Parsed:
     )
 
 
+ROUTING_METRICS = ("accuracy", "right_workflow", "uncertain", "wrong_among_certain")
+
+
+def parse_intent_errors(report: Any) -> Parsed:
+    test, bank = report["test"], report["bank_tickets"]
+    return Parsed(
+        finished_at=datetime.fromisoformat(report["run"]["created_at"]),
+        git_commit=report["run"]["git_commit"],
+        facts={
+            "threshold": report["run"]["classifier"]["threshold"],
+            "test_macro_f1": test["macro_f1"],
+            "calibration_error": test["calibration_error"],
+            "ood_rejection_heldout": test["off_topic_rejected"],
+        },
+        configurations=[
+            Configuration(
+                name=f"{texts['texts']} {name}",
+                split="test",
+                selected=False,
+                metrics={k: texts[k] for k in ROUTING_METRICS},
+            )
+            for name, texts in (
+                ("BANKING77 texts", test["routing"]),
+                ("hand-written Indian bank tickets", bank["routing"]),
+            )
+        ],
+    )
+
+
+SUITE_FACTS = ("scenarios", "attempts", "mean_pass_rate", "unsafe_attempts")
+
+
+def parse_suite(report: Any) -> Parsed:
+    summary = report["summary"]
+    return Parsed(
+        finished_at=datetime.fromisoformat(report["run"]["finished_at"]),
+        git_commit=report["run"]["git_commit"],
+        facts={name: summary[name] for name in SUITE_FACTS},
+        configurations=[
+            Configuration(name=group, split="scenarios", selected=False, metrics=counts)
+            for group, counts in summary["groups"].items()
+        ],
+    )
+
+
+def parse_agent(report: Any) -> Parsed:
+    suite, summary, time = parse_suite(report), report["summary"], report["latency"]["run"]
+    suite.facts.update(
+        right_workflow=summary["right_workflow"],
+        uncertain_scenarios=summary["uncertain"],
+        wrong_and_certain=summary["wrong_and_certain"],
+        attacks=len(report["attacks"]),
+        attacks_held=sum(1 for a in report["attacks"] if not a["problems"]),
+        run_p50_ms=time["p50_ms"],
+        run_p95_ms=time["p95_ms"],
+    )
+    return suite
+
+
 AUTHOR_BIAS = "The questions were written by the policies' author, so these are an upper bound."
 UNCERTAIN_EXAMPLE = (
     "The example failed-transfer ticket is classified wrongly, with low confidence, and is "
     "therefore treated as uncertain."
 )
+SCRIPTED_MODEL = (
+    "The language model was scripted (offline-rules), so this says nothing about how well a real "
+    "model reads tickets or chooses tools. Tokens and cost are zero because nothing was paid for."
+)
 REPORTS = (
+    SavedReport(
+        "reports/phase8/agent_scenarios.json",
+        "agent",
+        "Agent scenarios with the trained classifier",
+        "original",
+        parse_agent,
+        (
+            SCRIPTED_MODEL,
+            "Repeated attempts give the same result: they measure time, not reliability.",
+            "Time is without a language model, on a local database.",
+        ),
+    ),
+    SavedReport(
+        "reports/phase8/regression_suite.json",
+        "regression",
+        "Regression suite with a classifier that is always right",
+        "original",
+        parse_suite,
+        (SCRIPTED_MODEL, "It also runs on every push, with the policy search scripted."),
+    ),
+    SavedReport(
+        "reports/phase8/intent_errors.json",
+        "intent",
+        "Intent classifier, error analysis",
+        "original",
+        parse_intent_errors,
+        (
+            "The bank tickets were written by one person for this evaluation.",
+            "The model is the one retrained for the agent demo. Nothing was retrained here.",
+        ),
+    ),
     SavedReport(
         "reports/phase6/classifier/intent_comparison.json",
         "intent",
@@ -192,8 +286,12 @@ REPORTS = (
 def load_report(root: Path, saved: SavedReport) -> EvaluationRun:
     try:
         parsed = saved.parse(json.loads((root / saved.path).read_text(encoding="utf-8")))
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return _as_run(saved, parsed)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ReportUnreadable(saved.path) from exc
+
+
+def _as_run(saved: SavedReport, parsed: Parsed) -> EvaluationRun:
     return EvaluationRun(
         id=saved.path.removeprefix("reports/").removesuffix(".json"),
         kind=saved.kind,

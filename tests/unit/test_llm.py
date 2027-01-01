@@ -200,3 +200,13 @@ def test_temperature_is_sent_only_when_configured() -> None:
     client.complete_json("s", "u", SCHEMA, max_tokens=10)
 
     assert requests[0]["temperature"] == 0.0
+
+
+def test_the_connection_can_be_set_and_defaults_to_the_real_api() -> None:
+    usual = OpenAIClient(api_key="sk-x", model="m")._openai()
+    other = OpenAIClient("sk-x", "m", base_url="http://127.0.0.1:1/v1", timeout_seconds=1)._openai()
+
+    assert str(usual.base_url).startswith("https://api.openai.com")
+    assert (usual.timeout, usual.max_retries) == (30.0, 2)
+    assert str(other.base_url).startswith("http://127.0.0.1:1/")
+    assert other.timeout == 1

@@ -6,9 +6,10 @@ search among that customer's own debits; they can never reach another customer's
 
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Connection, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, Connection, and_, exists, func, or_, select, update
 
-from relayops.agent.rules import LOSS_INTENTS, reports_loss
+from relayops.agent.rules import gave_another_answer, loss_in_other_ticket, reports_loss
+from relayops.agent.runs import customer_messages
 from relayops.agent.state import (
     CardFact,
     ClosedProposal,
@@ -22,9 +23,12 @@ from relayops.core.calendar import IST
 from relayops.db.tables import (
     accounts,
     action_proposals,
+    agent_runs,
+    audit_events,
     cards,
     customers,
     disputes,
+    escalations,
     intents,
     ticket_messages,
     tickets,
@@ -132,15 +136,44 @@ def _contact(conn: Connection, ticket_id: int, opened_at: datetime, transaction_
 
 
 def loss_reported_since(conn: Connection, ticket_id: int, intent: str) -> bool:
-    """Is there any report of loss now, in this ticket or another unresolved one?"""
+    """Is there any sign of loss now? The words and the escalations are read again, by code."""
     subject = conn.execute(select(tickets.c.subject).where(tickets.c.id == ticket_id)).scalar_one()
-    return reports_loss(
-        intent, subject, ticket_messages_of(conn, ticket_id)
-    ) or loss_reported_elsewhere(conn, ticket_id)
+    return reports_loss(intent, subject, ticket_messages_of(conn, ticket_id)) or known_loss(
+        conn, ticket_id
+    )
 
 
-def loss_reported_elsewhere(conn: Connection, ticket_id: int) -> bool:
-    """Did this customer report loss or theft in another ticket that is not resolved yet?"""
+def customer_wrote_since_proposal(conn: Connection, proposal_id: int | None) -> bool:
+    """Has the customer written anything, in any ticket, that the proposal is not based on?
+
+    That includes a message the approver has read: nothing records which ones they had seen.
+
+    The run that made the proposal counted the messages when it started. Another run that waits
+    on the same proposal is judged by that count too: its approval is for the older evidence.
+    An unknown count is treated as a new message.
+    """
+    row = conn.execute(
+        select(tickets.c.customer_id, audit_events.c.payload)
+        .select_from(action_proposals)
+        .join(tickets, tickets.c.id == action_proposals.c.ticket_id)
+        .outerjoin(
+            audit_events,
+            and_(
+                audit_events.c.run_id == action_proposals.c.run_id,
+                audit_events.c.event_type == "run.started",
+            ),
+        )
+        .where(action_proposals.c.id == proposal_id)
+    ).one()
+    known = (row.payload or {}).get("customer_messages")
+    return bool(known != customer_messages(conn, row.customer_id))
+
+
+OtherTicket = tuple[str | None, str, list[TicketMessage]]  # intent, subject, messages
+
+
+def open_tickets_besides(conn: Connection, ticket_id: int) -> list[OtherTicket]:
+    """The customer's other tickets that are not resolved."""
     other = tickets.alias("other")
     rows = conn.execute(
         select(other.c.id, other.c.subject, intents.c.label)
@@ -148,13 +181,31 @@ def loss_reported_elsewhere(conn: Connection, ticket_id: int) -> bool:
         .outerjoin(intents, intents.c.id == other.c.intent_id)
         .where(tickets.c.id == ticket_id, other.c.id != ticket_id, other.c.status != "resolved")
     ).all()
-    return any(
-        # Only a loss intent counts here: the stricter unblock check is about its own ticket.
-        reports_loss(
-            r.label if r.label in LOSS_INTENTS else None, r.subject, ticket_messages_of(conn, r.id)
-        )
-        for r in rows
+    return [(r.label, r.subject, ticket_messages_of(conn, r.id)) for r in rows]
+
+
+def known_loss(conn: Connection, ticket_id: int) -> bool:
+    """Was a loss ever suspected for this customer, or does another open ticket report one?
+
+    A suspicion counts on any ticket, this one and resolved ones too. A later run in which the
+    model says "no" must not take it back, also when the first run broke off before escalating.
+    """
+    customer_id = select(tickets.c.customer_id).where(tickets.c.id == ticket_id).scalar_subquery()
+    to_fraud_team = exists().where(
+        escalations.c.ticket_id == tickets.c.id,
+        escalations.c.reason == "suspected_fraud",
+        tickets.c.customer_id == customer_id,
     )
+    by_a_model = exists().where(
+        audit_events.c.run_id == agent_runs.c.id,
+        audit_events.c.event_type == "node.understand",
+        audit_events.c.payload["fields"]["possible_loss"].as_boolean(),
+        agent_runs.c.ticket_id == tickets.c.id,
+        tickets.c.customer_id == customer_id,
+    )
+    if conn.execute(select(or_(to_fraud_team, by_a_model))).scalar_one():
+        return True
+    return any(loss_in_other_ticket(*t) for t in open_tickets_besides(conn, ticket_id))
 
 
 def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> Facts:
@@ -198,7 +249,11 @@ def gather_facts(conn: Connection, ticket_id: int, fields: ExtractedFields) -> F
             )
             for p in closed
         ],
-        loss_reported=loss_reported_elsewhere(conn, ticket_id),
+        loss_reported=known_loss(conn, ticket_id),
+        other_card_answer=any(
+            gave_another_answer(messages)
+            for _, _, messages in open_tickets_besides(conn, ticket_id)
+        ),
     )
 
 

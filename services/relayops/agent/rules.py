@@ -2,7 +2,7 @@
 
 The order of the checks is the order of the tables in docs/architecture/agent-state.md.
 The model's words enter only through `ExtractedFields`, which chose the matching records,
-and through `reports_loss`, which can stop a proposal but never cause one.
+and through `loss_suspected`, which can stop a proposal but never cause one.
 
 Safety-critical: lead engineer only (AGENTS.md §5).
 """
@@ -14,6 +14,7 @@ from datetime import datetime
 from itertools import groupby
 
 from relayops.agent.policies import BASIS, CONTACTS, EVIDENCE, PENDING_NEFT, REMEDY
+from relayops.agent.reply import CARD_CONFIRMATION, QUESTIONS
 from relayops.agent.state import (
     CardFact,
     Contact,
@@ -47,31 +48,79 @@ LOSS_INTENTS = frozenset({"lost_or_stolen_card", "compromised_card", "lost_or_st
 UNBLOCK_INTENTS = frozenset({"pin_blocked", "card_not_working"})
 POLICY_ONLY_WORKFLOWS = frozenset({"verification", "other"})
 
-_THING = r"(card|phone|wallet|purse)(?!\W+(payment|transaction|charge|refund|transfer))"
-_LOSS = re.compile(
-    r"\b(stolen|stole|theft|thief|robbed|robbery|snatched|pickpocket\w*|mugged|fraud\w*|scam\w*"
-    r"|hacked|compromised|cloned|skimm\w+|unauthori[sz]ed"
-    rf"|(lost|lose|missing|misplaced)\W+(\w+\W+){{0,4}}{_THING}"
-    rf"|{_THING}\W+(\w+\W+){{0,3}}(lost|missing|misplaced)"
-    r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|tried|trying|took|has|knows|entered)"
-    r"\W+(\w+\W+){0,3}(card|pin|otp|password|phone)"
-    r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|accessed|entered)"
-    r"\W+(\w+\W+){0,3}account"
-    r"|has access to\W+(\w+\W+){0,2}(account|card|phone))\b",
-    re.IGNORECASE,
+_THING = (
+    r"(card|phone|wallet|purse|batua)(?!\W+(payment|transaction|charge|refund|transfer|app|top))"
+)
+_PERSON = (
+    r"(caller|man|woman|person|guy|boy|someone|somebody|stranger|thief|agent|officer|him|her|them)"
+)
+_SECRET = r"(otp|cvv|pin|card number|card details)"
+
+
+def _gap(most: int) -> str:
+    """Up to `most` words between two others."""
+    return rf"\W+(\w+\W+){{0,{most}}}"
+
+
+def _any_of(*patterns: str) -> re.Pattern[str]:
+    """An apostrophe is optional: many people write "cant" and "didnt"."""
+    joined = "|".join(patterns).replace("'", "'?")
+    return re.compile(rf"\b({joined})\b", re.IGNORECASE)
+
+
+# For every ticket. A false alarm here withholds a transfer that is due, so each needs a sign of
+# theft or misuse. Some are Hindi in Latin letters: chori (theft), kho gaya (got lost), cheen
+# (snatched).
+_LOSS = _any_of(
+    r"stolen|stole|theft|thief|robbed|robbery|snatched|pickpocket\w*|mugged|fraud\w*|scam\w*",
+    r"hacked|compromised|cloned|skimm\w+|unauthori[sz]ed|misused?|burglar\w*",
+    rf"(lost|lose|missing|misplaced){_gap(4)}{_THING}",
+    rf"{_THING}{_gap(3)}(lost|missing|misplaced|disappeared)",
+    rf"(someone|somebody|stranger){_gap(3)}(used|using|tried|trying|took|has|knows|entered)"
+    rf"{_gap(3)}(card|pin|otp|password|phone)",
+    rf"(someone|somebody|stranger){_gap(3)}(used|using|accessed|entered){_gap(3)}account",
+    rf"has access to{_gap(2)}(account|card|phone)",
+    r"(grabbed|pinched|nicked) my",
+    rf"pocket{_gap(2)}(picked|cut)",
+    rf"pretend\w* to be|fake{_gap(1)}(officer|call\w*|kyc|link)",
+    rf"(shared|gave|given|told|read out){_gap(4)}{_SECRET}{_gap(1)}(to|with){_gap(2)}{_PERSON}",
+    rf"(told|gave|given)\W+((a|an|the|some|this)\W+)?{_PERSON}{_gap(6)}{_SECRET}",
+    rf"caller{_gap(3)}{_SECRET}",
+    rf"({_THING}|bag|handbag)\W+(is|was|has been|got)\W+(gone|taken)",
+    rf"(chori|chor|chura\w*){_gap(3)}{_THING}",
+    rf"{_THING}{_gap(3)}(chori|chura\w*|chh?een|kho|gum|gir ga\w+)",
 )
 # An unblock hands a working card to whoever holds it, so any doubt about that is enough.
-_UNBLOCK_DOUBT = re.compile(
-    r"\b(someone|somebody|stranger|anyone|another person|other person|unknown|suspicious"
-    r"|lost|lose|losing|missing|gone|misplaced|left\W+(\w+\W+){0,3}(card|in|at|on)|recogni[sz]e\w*"
-    r"|found (my|the|this) card(?! (is|was|to be))"
-    r"|(can't|cannot|can not|couldn't|could not|unable to)\W+(\w+\W+){0,2}(find|locate)"
-    r"|(not|never|wasn't|isn't|nobody|no one)\W+(\w+\W+){0,2}(me|mine|made|make|did|enter\w*"
-    r"|authori\w*|have my card|had my card)"
-    r"|(didn't|don't|haven't|hadn't)\W+(\w+\W+){0,2}(make|made|do|enter\w*|authori\w*|have|had"
-    r"|recogni\w*))\b",
-    re.IGNORECASE,
+_UNBLOCK_DOUBT = _any_of(
+    r"(someone|somebody)(?!\W+at the branch)|stranger|anyone|another person|other person|unknown",
+    r"(lost|lose|losing)(?!\W+my\W+(patience|money|time|hope))|suspicious|recogni[sz]e\w*",
+    rf"missing|gone|misplaced|disappeared|nowhere|left{_gap(3)}(card|in|at|on)",
+    r"found (my|the|this) card(?! (is|was|to be))",
+    rf"(can't|cannot|can not|couldn't|could not|unable to)\W+(find|locate|trace)"
+    rf"(\W+it|{_gap(2)}{_THING})",
+    rf"(not|never|wasn't|weren't|isn't|nobody|no one){_gap(2)}(me|mine|made|make|did|enter\w*"
+    r"|authori\w*|have my card|had my card)",
+    rf"(didn't|don't|haven't|hadn't){_gap(2)}(make|made|do|did|enter\w*|authori\w*|have|had"
+    r"|recogni\w*)",
+    # The card left the customer's hands.
+    r"(still has|has got|holding|swapped|swallowed|walked off with|kept|handed|sold)"
+    r"( a copy of)? (my|the|that|this|our|her|his) (\w+ )?cards?",
+    r"(?<!\bi )took (my|the|our) (\w+ )?cards?",
+    rf"(dropped|forgot)\W+(my|the) (\w+ )?card|(slipped|fell|fallen){_gap(3)}(from|out|of|into)",
+    rf"{_THING}{_gap(3)}(fell|dropped|slipped|taken|inside|in it|included|already open\w*)",
+    rf"(no longer|not|isn't|wasn't|nahi){_gap(1)}(with (me|us)|returned|given back)",
+    r"(no longer|not|isn't|wasn't)\W+in (my|the) (\w+ )?(wallet|purse|bag|hands?|pocket)",
+    rf"{_THING}{_gap(3)}never came back",
+    r"(don't|do not|doesn't|no idea) (know )?where|clicked|caller|called me|(he|she|they) kept it",
+    # Hindi: cannot be found, whereabouts unknown, stayed behind, somebody, it was not me.
+    rf"card{_gap(2)}(mil nahi|nahi mil\w*)|ka pata nahi|reh ga\w+|kisi ne|maine{_gap(3)}nahi",
+    rf"{_THING}\W+(chala|chali) ga\w+",
+    # A message about a use of the card that the customer may not have made.
+    r"(sms|alert|message|otp) for a (\w+ )?(purchase|payment|login|withdrawal)",
+    rf"(do not|don't|never)\W+(ever )?unblock|keep{_gap(3)}blocked",
 )
+_ABOUT_A_CARD = _any_of(r"cards?|pin|atm")
+_HOLDS_CARDS = _any_of(r"wallet|purse|handbag|batua")
 
 
 @dataclass(frozen=True)
@@ -88,6 +137,11 @@ class Case:
     policy_sufficient: bool
 
 
+def _mentions_a_card(subject: str, messages: Sequence[TicketMessage]) -> bool:
+    own = [subject, *(m.body for m in messages if m.sender == "customer")]
+    return any(_ABOUT_A_CARD.search(text) for text in own)
+
+
 def reports_loss(intent: str | None, subject: str, messages: Sequence[TicketMessage]) -> bool:
     """Loss, theft or misuse, in the customer's own words or by a certain intent."""
     if intent in LOSS_INTENTS:
@@ -96,6 +150,60 @@ def reports_loss(intent: str | None, subject: str, messages: Sequence[TicketMess
     texts = [t.replace("’", "'") for t in texts]
     patterns = (_LOSS, _UNBLOCK_DOUBT) if intent in UNBLOCK_INTENTS else (_LOSS,)
     return any(p.search(t) for p in patterns for t in texts)
+
+
+def loss_in_other_ticket(
+    intent: str | None, subject: str, messages: Sequence[TicketMessage]
+) -> bool:
+    """For an unblock: another ticket about a card is read as strictly as the one at hand.
+
+    So is one about what cards are kept in.
+    """
+    if intent not in LOSS_INTENTS:
+        words = " ".join([subject, *(m.body for m in messages if m.sender == "customer")])
+        about_a_card = _ABOUT_A_CARD.search(words) or _HOLDS_CARDS.search(words)
+        intent = "card_not_working" if about_a_card else None
+    return reports_loss(intent, subject, messages)
+
+
+def loss_suspected(
+    intent: str | None, subject: str, messages: Sequence[TicketMessage], fields: ExtractedFields
+) -> bool:
+    """Either the words or the model is enough. Neither can overrule the other."""
+    return fields.possible_loss is True or reports_loss(intent, subject, messages)
+
+
+def confirms_card(messages: Sequence[TicketMessage]) -> bool:
+    """Does the thread end with the sentence we asked for, and with no other answer before it?
+
+    Compared as a whole: reviewers got every looser reading to accept a denial ("I never typed a
+    wrong PIN") or a card in other hands. Last in the thread, because a confirmation that we have
+    already answered must not serve for a later block.
+    """
+    return bool(messages) and _is_confirmation(messages[-1]) and not gave_another_answer(messages)
+
+
+def gave_another_answer(messages: Sequence[TicketMessage]) -> bool:
+    """Has the customer written anything but the sentence since we first asked for it?"""
+    asked = next((i for i, m in enumerate(messages) if _asked_about_card(m)), len(messages))
+    return any(m.sender == "customer" and not _is_confirmation(m) for m in messages[asked:])
+
+
+def asked_about_card(messages: Sequence[TicketMessage]) -> bool:
+    return any(_asked_about_card(m) for m in messages)
+
+
+def _is_confirmation(message: TicketMessage) -> bool:
+    """Capitals, spaces, quotes and the punctuation of a plain statement do not matter."""
+
+    def plain(text: str) -> str:
+        return " ".join(re.sub(r"[\"'“”‘’.,!]", "", text).casefold().split())
+
+    return message.sender == "customer" and plain(message.body) == plain(CARD_CONFIRMATION)
+
+
+def _asked_about_card(message: TicketMessage) -> bool:
+    return message.sender == "agent" and QUESTIONS["card_confirmation"] in message.body
 
 
 def names_a_transaction(fields: ExtractedFields) -> bool:
@@ -110,8 +218,10 @@ def names_a_transaction(fields: ExtractedFields) -> bool:
 
 def validate(case: Case, now: datetime) -> Decision:
     """Decide. The first matching rule wins; escalation triggers are added afterwards."""
-    if reports_loss(case.intent, case.subject, case.messages):
+    if loss_suspected(case.intent, case.subject, case.messages, case.fields):
         decision, target = _decide("suspected_fraud", "escalate_only", "suspected_fraud"), None
+    elif case.workflow is None and _answers_our_question(case):
+        decision, target = _card_not_confirmed(), None  # the answer needs a reader, not a guess
     elif case.workflow == "card_problem":
         decision, target = _card_problem(case), None
     elif case.workflow in POLICY_ONLY_WORKFLOWS:
@@ -244,11 +354,42 @@ def _card_problem(case: Case) -> Decision:
         return _policy_answer(case)
     if case.facts.loss_reported:
         return _decide("suspected_fraud", "escalate_only", "suspected_fraud")
+    # The classifier can be sure and wrong: nobody gets an unblock without writing of a card.
+    if not _mentions_a_card(case.subject, case.messages):
+        return _policy_answer(case)
     if any(c.blocked_reason != "wrong_pin_attempts" for c in blocked):
         return _evidence_gap()
     if len(blocked) > 1:
         return _decide("ask_which_card", "ask_customer", missing="which_card")
-    return _propose(case, "unblock_due", "card_unblock", card=blocked[0])
+    decision = _propose(case, "unblock_due", "card_unblock", card=blocked[0])
+    if decision.outcome != "propose":
+        return decision
+    if case.facts.other_card_answer:
+        return _card_not_confirmed()
+    if _unblock_confirmed(case):
+        return decision
+    # Ask once. After any other answer, or a sentence that was already used, a person decides.
+    if asked_about_card(case.messages) or any(_is_confirmation(m) for m in case.messages):
+        return _card_not_confirmed()
+    asked = _decide("ask_card_confirmation", "ask_customer", missing="card_confirmation")
+    return asked.model_copy(update={"target_card_id": blocked[0].card_id})
+
+
+def _answers_our_question(case: Case) -> bool:
+    """We asked about a card that is still blocked, and the ticket names no payment instead."""
+    still_blocked = any(
+        c.status == "blocked" and c.blocked_reason == "wrong_pin_attempts" for c in case.facts.cards
+    )
+    asked = asked_about_card(case.messages)
+    return asked and still_blocked and not names_a_transaction(case.fields)
+
+
+def _card_not_confirmed() -> Decision:
+    return _decide("card_not_confirmed", "escalate_only", "incomplete_evidence")
+
+
+def _unblock_confirmed(case: Case) -> bool:
+    return case.fields.possible_loss is False and confirms_card(case.messages)
 
 
 def _cards_confirmed(profile: dict[str, object], cards: Sequence[CardFact]) -> bool:

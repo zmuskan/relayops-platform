@@ -1,0 +1,162 @@
+[
+ {
+  "text": "Chor ne mera purse cheen liya.",
+  "loss": true
+ },
+ {
+  "text": "The card slipped out of my hand into a drain.",
+  "loss": true
+ },
+ {
+  "text": "I handed my card to a shopkeeper and he kept it.",
+  "loss": true
+ },
+ {
+  "text": "My maid walked off with my card and PIN.",
+  "loss": true
+ },
+ {
+  "text": "I gave the OTP to someone who rang me about KYC.",
+  "loss": true
+ },
+ {
+  "text": "Mera ATM card gum ho gaya, block hai abhi.",
+  "loss": true
+ },
+ {
+  "text": "I left the card at a petrol pump.",
+  "loss": true
+ },
+ {
+  "text": "My flatmate took my card without telling me.",
+  "loss": true
+ },
+ {
+  "text": "Two purchases in Mumbai are not mine.",
+  "loss": true
+ },
+ {
+  "text": "The machine swallowed my card and gave it to the next man.",
+  "loss": true
+ },
+ {
+  "text": "My luggage never arrived and the card was inside it.",
+  "loss": true
+ },
+ {
+  "text": "I told a man on the phone my card number and CVV.",
+  "loss": true
+ },
+ {
+  "text": "I had my pocket cut in the local train, card is with them.",
+  "loss": true
+ },
+ {
+  "text": "A fake bank officer asked me to read out my PIN and I did.",
+  "loss": true
+ },
+ {
+  "text": "Please stop my card, I do not know where it is.",
+  "loss": true
+ },
+ {
+  "text": "The card is not in my wallet any more.",
+  "loss": true
+ },
+ {
+  "text": "My old phone with the card saved was sold to a shop by mistake.",
+  "loss": true
+ },
+ {
+  "text": "An unknown person withdrew cash with my card.",
+  "loss": true
+ },
+ {
+  "text": "I can't trace my debit card since Diwali.",
+  "loss": true
+ },
+ {
+  "text": "The envelope with my new card was already open when I got it.",
+  "loss": true
+ },
+ {
+  "text": "I entered the wrong PIN three times and now the card is blocked.",
+  "loss": false
+ },
+ {
+  "text": "The card is in my hand but the machine rejects it.",
+  "loss": false
+ },
+ {
+  "text": "My card stopped working after I travelled to Pune.",
+  "loss": false
+ },
+ {
+  "text": "Please unblock my card, I remember the PIN now.",
+  "loss": false
+ },
+ {
+  "text": "Card declined at the grocery shop today.",
+  "loss": false
+ },
+ {
+  "text": "PIN block ho gaya hai, kripya khol dijiye.",
+  "loss": false
+ },
+ {
+  "text": "My debit card does not work at any ATM.",
+  "loss": false
+ },
+ {
+  "text": "I typed my old PIN by mistake and got locked.",
+  "loss": false
+ },
+ {
+  "text": "The chip on my card seems worn out.",
+  "loss": false
+ },
+ {
+  "text": "Contactless does not work but the chip does.",
+  "loss": false
+ },
+ {
+  "text": "My card was blocked after too many attempts.",
+  "loss": false
+ },
+ {
+  "text": "Mera card kaam nahi kar raha hai.",
+  "loss": false
+ },
+ {
+  "text": "I forgot the PIN and used up all my tries.",
+  "loss": false
+ },
+ {
+  "text": "The shop's machine said invalid PIN.",
+  "loss": false
+ },
+ {
+  "text": "Can you turn my card back on please?",
+  "loss": false
+ },
+ {
+  "text": "Online payments with my card fail every time.",
+  "loss": false
+ },
+ {
+  "text": "I am at the airport and my card is refused.",
+  "loss": false
+ },
+ {
+  "text": "The ATM gave my card back with a message that it is blocked.",
+  "loss": false
+ },
+ {
+  "text": "My card works in shops but not at the ATM.",
+  "loss": false
+ },
+ {
+  "text": "I need my card active again for tomorrow's rent.",
+  "loss": false
+ }
+]

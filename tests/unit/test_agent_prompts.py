@@ -17,6 +17,7 @@ NOTHING: dict[str, Any] = {
     "reference": None,
     "merchant": None,
     "prior_contacts_mentioned": None,
+    "possible_loss": False,
 }
 
 
@@ -27,8 +28,18 @@ def test_extraction_is_converted() -> None:
     )
 
     assert fields == ExtractedFields(
-        amount_paise=149_950, transfer_date=date(2026, 11, 12), rail="UPI"
+        amount_paise=149_950, transfer_date=date(2026, 11, 12), rail="UPI", possible_loss=False
     )
+
+
+@pytest.mark.parametrize("answer", [None, "false", 0, "missing"])
+def test_an_answer_without_a_clear_word_on_loss_is_unusable(answer: Any) -> None:
+    data = NOTHING | {"possible_loss": answer}
+    if answer == "missing":
+        del data["possible_loss"]
+
+    with pytest.raises(UnusableExtraction):
+        parse_extraction(data, TODAY)
 
 
 @pytest.mark.parametrize(

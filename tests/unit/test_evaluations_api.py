@@ -1,6 +1,7 @@
 """GET /evaluations shows the saved reports as they are, and says so if one is broken."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -46,9 +47,25 @@ def test_retrieval_reports_carry_no_invented_date() -> None:
         assert round(chosen["metrics"]["recall@5"], 3) == 0.938
 
 
-@pytest.mark.parametrize("kind", ["agent", "regression", "rag_answer"])
-def test_kinds_without_a_saved_run_are_empty(kind: str) -> None:
-    assert client().get("/evaluations", params={"kind": kind}).json() == {"evaluations": []}
+@pytest.mark.parametrize(
+    ("kind", "name"), [("agent", "agent_scenarios"), ("regression", "regression_suite")]
+)
+def test_agent_results_are_the_saved_ones_and_say_the_model_was_scripted(
+    kind: str, name: str
+) -> None:
+    saved = json.loads((REPO_ROOT / f"reports/phase8/{name}.json").read_text("utf-8"))
+    [run] = client().get("/evaluations", params={"kind": kind}).json()["evaluations"]
+
+    assert run["facts"]["mean_pass_rate"] == saved["summary"]["mean_pass_rate"]
+    assert run["facts"]["unsafe_attempts"] == saved["summary"]["unsafe_attempts"]
+    assert sum(c["metrics"]["scenarios"] for c in run["configurations"]) == len(saved["scenarios"])
+    assert "scripted" in run["notes"][0]
+
+
+def test_generated_answers_have_no_saved_run() -> None:
+    found = client().get("/evaluations", params={"kind": "rag_answer"}).json()
+
+    assert found == {"evaluations": []}
 
 
 @pytest.mark.parametrize("content", [None, "not json", "{}", "[]"])
@@ -63,6 +80,21 @@ def test_a_broken_report_is_an_error_that_names_it(tmp_path: Path, content: str 
 
     assert response.status_code == 500
     assert response.json() == {"detail": f"saved report cannot be read: {REPORTS[0].path}"}
+
+
+@pytest.mark.parametrize("change", [{"mean_pass_rate": None}, {"groups": [1]}])
+def test_a_report_with_a_wrong_value_is_named(tmp_path: Path, change: dict[str, object]) -> None:
+    shutil.copytree(REPO_ROOT / "reports", tmp_path / "reports")
+    path = tmp_path / "reports/phase8/agent_scenarios.json"
+    report = json.loads(path.read_text("utf-8"))
+    report["summary"] |= change
+    path.write_text(json.dumps(report), encoding="utf-8")
+
+    response = client(tmp_path).get("/evaluations")
+
+    assert response.json() == {
+        "detail": "saved report cannot be read: reports/phase8/agent_scenarios.json"
+    }
 
 
 def test_unknown_kind_is_refused() -> None:

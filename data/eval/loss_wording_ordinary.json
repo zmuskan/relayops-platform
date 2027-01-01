@@ -1,0 +1,66 @@
+[
+ {
+  "text": "I gave the correct OTP but the UPI transfer of 8500 failed and money was deducted",
+  "loss": false
+ },
+ {
+  "text": "I told support that my UPI PIN was right but the transfer failed",
+  "loss": false
+ },
+ {
+  "text": "I gave my address with PIN 400001 and the transfer is pending",
+  "loss": false
+ },
+ {
+  "text": "Transfer to Cheenu failed",
+  "loss": false
+ },
+ {
+  "text": "Paid 499 at Chor Bazaar twice",
+  "loss": false
+ },
+ {
+  "text": "I kept entering the wrong PIN. Card blocked.",
+  "loss": false
+ },
+ {
+  "text": "It took three tries and my card is blocked",
+  "loss": false
+ },
+ {
+  "text": "I took my card to the ATM and typed the wrong PIN three times",
+  "loss": false
+ },
+ {
+  "text": "I am not in India and my card is blocked after wrong PIN",
+  "loss": false
+ },
+ {
+  "text": "I entered the wrong details three times and my card is blocked",
+  "loss": false
+ },
+ {
+  "text": "I told support my account details and the transfer is still pending",
+  "loss": false
+ },
+ {
+  "text": "The transfer to my brother never came back to my account",
+  "loss": false
+ },
+ {
+  "text": "My sister gave me the UPI id and the payment failed",
+  "loss": false
+ },
+ {
+  "text": "The ATM took a long time and then my card was blocked",
+  "loss": false
+ },
+ {
+  "text": "My friend sent money with the wrong details and it is missing",
+  "loss": false
+ },
+ {
+  "text": "I can't trace my refund",
+  "loss": false
+ }
+]

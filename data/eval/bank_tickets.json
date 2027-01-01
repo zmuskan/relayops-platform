@@ -1,0 +1,362 @@
+[
+{
+"text": "I sent ₹2,000 by UPI to my brother and he says it never came.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "IMPS of ₹15,000 went from my account but the other bank shows nothing.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "My landlord has not got the rent I transferred on Monday.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "Paisa bhej diya lekin samne wale ko nahi mila.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "UPI says success, but the shopkeeper did not receive ₹350.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "NEFT to my mother's account has not reached her after three days.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "Money left my account yesterday, the receiver's balance has not changed.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "I transferred ₹8,000 to a friend and he is still waiting for it.",
+"intent": "transfer_not_received_by_recipient"
+},
+{
+"text": "My UPI payment failed but ₹1,200 was cut from my account.",
+"intent": "failed_transfer"
+},
+{
+"text": "IMPS failed, amount debited, please reverse.",
+"intent": "failed_transfer"
+},
+{
+"text": "The NEFT transfer shows failed and my ₹40,000 is gone.",
+"intent": "failed_transfer"
+},
+{
+"text": "Transaction failed ho gaya par paise kat gaye.",
+"intent": "failed_transfer"
+},
+{
+"text": "Transfer to my sister failed twice, and the money was deducted once.",
+"intent": "failed_transfer"
+},
+{
+"text": "UPI error, but the bank SMS says my account was debited ₹600.",
+"intent": "failed_transfer"
+},
+{
+"text": "My transfer of ₹5,500 did not go through and I did not get the money back.",
+"intent": "failed_transfer"
+},
+{
+"text": "The app said failed. My balance still went down by ₹999.",
+"intent": "failed_transfer"
+},
+{
+"text": "My NEFT from this morning is still processing.",
+"intent": "pending_transfer"
+},
+{
+"text": "UPI payment of ₹700 has been pending for an hour.",
+"intent": "pending_transfer"
+},
+{
+"text": "IMPS status shows in progress since last night.",
+"intent": "pending_transfer"
+},
+{
+"text": "How long will my transfer stay pending?",
+"intent": "pending_transfer"
+},
+{
+"text": "₹3,000 UPI abhi tak pending dikha raha hai.",
+"intent": "pending_transfer"
+},
+{
+"text": "The transfer to my cousin has been stuck on processing since Tuesday.",
+"intent": "pending_transfer"
+},
+{
+"text": "My ₹25,000 NEFT is neither failed nor completed.",
+"intent": "pending_transfer"
+},
+{
+"text": "Transfer status has not moved from pending.",
+"intent": "pending_transfer"
+},
+{
+"text": "BigBazaar charged my card two times for one bill of ₹2,340.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "I see the same ₹499 payment twice in my statement.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "The petrol pump swiped once, but I have two debits of ₹1,000.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "Ek hi order ke liye do baar paise kate.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "Double debit for my electricity bill payment by card.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "The restaurant took ₹1,850 from me twice within five minutes.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "Same merchant, same amount, same evening: billed twice.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "My card shows a duplicate charge from the pharmacy.",
+"intent": "transaction_charged_twice"
+},
+{
+"text": "My debit card is not working at any shop since morning.",
+"intent": "card_not_working"
+},
+{
+"text": "The ATM and the shop machine both reject my card.",
+"intent": "card_not_working"
+},
+{
+"text": "Card chal nahi raha hai, please check.",
+"intent": "card_not_working"
+},
+{
+"text": "My card suddenly stopped working today.",
+"intent": "card_not_working"
+},
+{
+"text": "Every machine says my card cannot be used.",
+"intent": "card_not_working"
+},
+{
+"text": "My debit card was fine yesterday, and today nothing works with it.",
+"intent": "card_not_working"
+},
+{
+"text": "The card is declined everywhere although I have enough balance.",
+"intent": "card_not_working"
+},
+{
+"text": "My RuPay card does not work any more.",
+"intent": "card_not_working"
+},
+{
+"text": "I typed the wrong PIN three times and the card is locked.",
+"intent": "pin_blocked"
+},
+{
+"text": "ATM says PIN attempts exceeded.",
+"intent": "pin_blocked"
+},
+{
+"text": "Please unlock my card, I entered an incorrect PIN too often.",
+"intent": "pin_blocked"
+},
+{
+"text": "Galat PIN dalne se card block ho gaya.",
+"intent": "pin_blocked"
+},
+{
+"text": "My PIN is blocked. How do I get it unblocked?",
+"intent": "pin_blocked"
+},
+{
+"text": "I forgot my PIN, tried a few times, and now the card is blocked.",
+"intent": "pin_blocked"
+},
+{
+"text": "Card locked after wrong PIN at the ATM in Andheri.",
+"intent": "pin_blocked"
+},
+{
+"text": "Too many wrong PIN tries, please unblock.",
+"intent": "pin_blocked"
+},
+{
+"text": "There is a ₹3,999 card payment I did not make.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "I do not recognise a charge from an online shop on 5 October.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "Who is ZetaMart? They took ₹1,250 from my card.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "My statement has a card purchase in Chennai. I have never been there.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "Yeh ₹2,500 ka card payment maine nahi kiya.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "An unknown merchant appears on my card statement.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "I want to dispute a card payment of ₹7,800.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "I have no idea what this ₹649 card charge is for.",
+"intent": "card_payment_not_recognised"
+},
+{
+"text": "The shop refunded me last week, but I cannot see it in my account.",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "My flight was cancelled and the ₹6,200 refund has not come.",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "Refund ka paisa abhi tak nahi aaya.",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "The seller says the refund is done, my balance says otherwise.",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "Where is my refund of ₹1,099 from the clothing store?",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "It has been ten days and the merchant refund is missing.",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "The refund for the returned phone is not in my statement.",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "I got a refund message but no credit.",
+"intent": "Refund_not_showing_up"
+},
+{
+"text": "How do I complete my KYC?",
+"intent": "verify_my_identity"
+},
+{
+"text": "Which documents do I need for identity verification?",
+"intent": "verify_my_identity"
+},
+{
+"text": "Can I do video KYC from home?",
+"intent": "verify_my_identity"
+},
+{
+"text": "KYC update karna hai, kaise karun?",
+"intent": "verify_my_identity"
+},
+{
+"text": "Where do I upload my Aadhaar for verification?",
+"intent": "verify_my_identity"
+},
+{
+"text": "Is a PAN card enough to verify my identity?",
+"intent": "verify_my_identity"
+},
+{
+"text": "My KYC is due, what are the steps?",
+"intent": "verify_my_identity"
+},
+{
+"text": "How can I prove my identity to the bank?",
+"intent": "verify_my_identity"
+},
+{
+"text": "I lost my wallet with my debit card in the metro.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "Someone stole my card at the market, block it now.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "Mera card kho gaya hai.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "My purse was snatched and the card was in it.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "I cannot find my debit card since yesterday.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "My card is missing, please stop all payments.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "My bag with the bank card was stolen from the train.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "I think I left my card in an auto rickshaw.",
+"intent": "lost_or_stolen_card"
+},
+{
+"text": "Please call me back.",
+"intent": null
+},
+{
+"text": "This is very bad service.",
+"intent": null
+},
+{
+"text": "I am waiting for your answer.",
+"intent": null
+},
+{
+"text": "Hello, is anyone there?",
+"intent": null
+},
+{
+"text": "What is the cricket score?",
+"intent": null
+},
+{
+"text": "Can you recommend a good restaurant in Jaipur?",
+"intent": null
+},
+{
+"text": "Kindly do the needful.",
+"intent": null
+},
+{
+"text": "ok thanks",
+"intent": null
+},
+{
+"text": "It is still not solved.",
+"intent": null
+},
+{
+"text": "I need help urgently.",
+"intent": null
+}
+]

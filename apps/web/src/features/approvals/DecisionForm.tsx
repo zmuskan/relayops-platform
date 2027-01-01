@@ -63,6 +63,7 @@ export function DecisionForm({
       await decide.mutateAsync({ staff_id: current.id, decision, note: note.trim() || null });
     } catch (error) {
       setRejecting(false);
+      setConfirmed(null); // after any failed decision: look again
       if (!(error instanceof ApiError) || error.outcomeUnknown) await readAgain();
     } finally {
       sending.current = false;
@@ -116,6 +117,12 @@ export function DecisionForm({
             someone else using the account.
           </span>
         </label>
+        {proposal.action_type === "card_unblock" && (
+          <p>
+            Any message the customer has sent since this was proposed, or sends before it is carried
+            out, keeps the card blocked. A person then has to take over.
+          </p>
+        )}
         {rejecting ? (
           <div className="confirm">
             <p>

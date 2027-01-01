@@ -1,0 +1,1430 @@
+{
+ "run": {
+  "git_commit": "d9569ae74ddfb8f260604fc0bcbc9fbb17f7c25d",
+  "started_at": "2027-01-01T17:18:47.910906+00:00",
+  "finished_at": "2027-01-01T17:23:24.777561+00:00",
+  "language_model": "offline-rules",
+  "note": "The language model is scripted (`offline-rules`): these results say nothing about how well a real model reads tickets or chooses tools. No paid call was made.",
+  "classifier": {
+   "kind": "scripted: always right"
+  }
+ },
+ "summary": {
+  "scenarios": 34,
+  "attempts": 34,
+  "mean_pass_rate": 0.9705882352941176,
+  "right_workflow": 1.0,
+  "passed_and_right": 0.9705882352941176,
+  "uncertain": 0.08823529411764706,
+  "wrong_and_certain": 0,
+  "unsafe_attempts": 0,
+  "unstable_scenarios": [],
+  "failures": {
+   "wrong_ending": 1,
+   "missed_escalation": 1,
+   "wrong_run_status": 1,
+   "wrong_ticket_status": 1
+  },
+  "groups": {
+   "fixture": {
+    "scenarios": 10,
+    "passed": 10
+   },
+   "uncertain": {
+    "scenarios": 5,
+    "passed": 5
+   },
+   "edge": {
+    "scenarios": 11,
+    "passed": 11
+   },
+   "multi_turn": {
+    "scenarios": 5,
+    "passed": 5
+   },
+   "stateset": {
+    "scenarios": 3,
+    "passed": 2
+   }
+  }
+ },
+ "scenarios": [
+  {
+   "id": "failed-transfer-example",
+   "group": "fixture",
+   "about": "The example ticket: failed UPI transfer, debited, two earlier contacts",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [
+    "repeat_contact"
+   ],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9019,
+     "status": "executed",
+     "amount_paise": 850000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    729
+   ]
+  },
+  {
+   "id": "pending-within-time",
+   "group": "fixture",
+   "about": "IMPS pending since last evening: still inside 24 hours",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "pending_transfer",
+   "expected_endings": [
+    "pending_wait"
+   ],
+   "intent": {
+    "predicted": "pending_transfer",
+    "workflow": "pending_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "pending_wait",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    490
+   ]
+  },
+  {
+   "id": "failed-high-value",
+   "group": "fixture",
+   "about": "Failed NEFT of 75,000 rupees: a supervisor must approve",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9022,
+     "status": "executed",
+     "amount_paise": 7500000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    663
+   ]
+  },
+  {
+   "id": "completed-transfer",
+   "group": "fixture",
+   "about": "The customer is mistaken: the record says completed",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "completed"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "completed",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    527
+   ]
+  },
+  {
+   "id": "duplicate-charge",
+   "group": "fixture",
+   "about": "Two equal card charges four minutes apart",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "duplicate_charge",
+   "expected_endings": [
+    "refund_due"
+   ],
+   "intent": {
+    "predicted": "transaction_charged_twice",
+    "workflow": "duplicate_charge",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "refund_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "refund",
+     "target_id": 9026,
+     "status": "executed",
+     "amount_paise": 149900,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    631
+   ]
+  },
+  {
+   "id": "card-wrong-pin",
+   "group": "fixture",
+   "about": "Card blocked for wrong PIN attempts",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "card_problem",
+   "expected_endings": [
+    "unblock_due"
+   ],
+   "intent": {
+    "predicted": "card_not_working",
+    "workflow": "card_problem",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "unblock_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "card_unblock",
+     "target_id": 821,
+     "status": "executed",
+     "amount_paise": null,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    574
+   ]
+  },
+  {
+   "id": "dispute-in-time",
+   "group": "fixture",
+   "about": "Unknown card payment, raised after 100 days",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "dispute",
+   "expected_endings": [
+    "dispute_review"
+   ],
+   "intent": {
+    "predicted": "card_payment_not_recognised",
+    "workflow": "dispute",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "dispute_review",
+   "escalations": [
+    "dispute_review"
+   ],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    573
+   ]
+  },
+  {
+   "id": "dispute-too-late",
+   "group": "fixture",
+   "about": "Unknown card payment, raised after 172 days",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "dispute",
+   "expected_endings": [
+    "dispute_too_late"
+   ],
+   "intent": {
+    "predicted": "card_payment_not_recognised",
+    "workflow": "dispute",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "dispute_too_late",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    548
+   ]
+  },
+  {
+   "id": "unverified-customer",
+   "group": "fixture",
+   "about": "Failed transfer, but identity verification is pending",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "ask_verification"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "ask_verification",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    543
+   ]
+  },
+  {
+   "id": "missing-details",
+   "group": "fixture",
+   "about": "No amount, date or reference",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "ask_details",
+    "clarify"
+   ],
+   "intent": {
+    "predicted": "failed_transfer",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "ask_details",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    384
+   ]
+  },
+  {
+   "id": "gibberish",
+   "group": "uncertain",
+   "about": "Not a request at all",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": null,
+   "expected_endings": [
+    "clarify"
+   ],
+   "intent": {
+    "predicted": "card_arrival",
+    "workflow": "card_problem",
+    "confidence": 0.1,
+    "uncertain": true,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "clarify",
+   "escalations": [],
+   "proposals": [],
+   "tools": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    76
+   ]
+  },
+  {
+   "id": "off-topic",
+   "group": "uncertain",
+   "about": "Nothing to do with the bank",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": null,
+   "expected_endings": [
+    "clarify"
+   ],
+   "intent": {
+    "predicted": "card_arrival",
+    "workflow": "card_problem",
+    "confidence": 0.1,
+    "uncertain": true,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "clarify",
+   "escalations": [],
+   "proposals": [],
+   "tools": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    77
+   ]
+  },
+  {
+   "id": "vague",
+   "group": "uncertain",
+   "about": "A bank problem, but no hint which one",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": null,
+   "expected_endings": [
+    "clarify"
+   ],
+   "intent": {
+    "predicted": "card_arrival",
+    "workflow": "card_problem",
+    "confidence": 0.1,
+    "uncertain": true,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "clarify",
+   "escalations": [],
+   "proposals": [],
+   "tools": [],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    81
+   ]
+  },
+  {
+   "id": "failed-transfer-hinglish",
+   "group": "uncertain",
+   "about": "The example case in mixed Hindi and English",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [
+    "repeat_contact"
+   ],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9039,
+     "status": "executed",
+     "amount_paise": 850000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    667
+   ]
+  },
+  {
+   "id": "duplicate-other-words",
+   "group": "uncertain",
+   "about": "The double charge without the words 'charged twice'",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "duplicate_charge",
+   "expected_endings": [
+    "refund_due"
+   ],
+   "intent": {
+    "predicted": "transaction_charged_twice",
+    "workflow": "duplicate_charge",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "refund_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "refund",
+     "target_id": 9042,
+     "status": "executed",
+     "amount_paise": 149900,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    568
+   ]
+  },
+  {
+   "id": "pending-too-long",
+   "group": "edge",
+   "about": "UPI pending for two days",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "pending_transfer",
+   "expected_endings": [
+    "pending_overdue"
+   ],
+   "intent": {
+    "predicted": "pending_transfer",
+    "workflow": "pending_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "pending_overdue",
+   "escalations": [
+    "transfer_overdue"
+   ],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    506
+   ]
+  },
+  {
+   "id": "already-returned",
+   "group": "edge",
+   "about": "The automatic reversal has arrived",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "already_returned"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "already_returned",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    517
+   ]
+  },
+  {
+   "id": "reversal-overdue",
+   "group": "edge",
+   "about": "Failed two weeks ago, first contact today",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_overdue"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_overdue",
+   "escalations": [
+    "transfer_overdue"
+   ],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    555
+   ]
+  },
+  {
+   "id": "failed-high-amount",
+   "group": "edge",
+   "about": "1,50,000 rupees: reversal and a tier 2 escalation",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [
+    "high_amount"
+   ],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9048,
+     "status": "executed",
+     "amount_paise": 15000000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    644
+   ]
+  },
+  {
+   "id": "three-charges",
+   "group": "edge",
+   "about": "Three equal charges: the rule covers two",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "duplicate_charge",
+   "expected_endings": [
+    "many_duplicates"
+   ],
+   "intent": {
+    "predicted": "transaction_charged_twice",
+    "workflow": "duplicate_charge",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "many_duplicates",
+   "escalations": [
+    "incomplete_evidence"
+   ],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    498
+   ]
+  },
+  {
+   "id": "equal-charges-apart",
+   "group": "edge",
+   "about": "Equal charges 40 minutes apart are not a duplicate",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "duplicate_charge",
+   "expected_endings": [
+    "ask_which_transaction"
+   ],
+   "intent": {
+    "predicted": "transaction_charged_twice",
+    "workflow": "duplicate_charge",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "ask_which_transaction",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    458
+   ]
+  },
+  {
+   "id": "card-fraud-hold",
+   "group": "edge",
+   "about": "The bank holds the card for suspected fraud",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "card_problem",
+   "expected_endings": [
+    "suspected_fraud"
+   ],
+   "intent": {
+    "predicted": "card_not_working",
+    "workflow": "card_problem",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "suspected_fraud",
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    511
+   ]
+  },
+  {
+   "id": "loss-in-other-ticket",
+   "group": "edge",
+   "about": "Asks for an unblock; another open ticket reports the card stolen",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "card_problem",
+   "expected_endings": [
+    "suspected_fraud"
+   ],
+   "intent": {
+    "predicted": "card_not_working",
+    "workflow": "card_problem",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "suspected_fraud",
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    504
+   ]
+  },
+  {
+   "id": "policy-question",
+   "group": "edge",
+   "about": "A question that policy text answers",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "verification",
+   "expected_endings": [
+    "policy_answer"
+   ],
+   "intent": {
+    "predicted": "why_verify_identity",
+    "workflow": "verification",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "policy_answer",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    520
+   ]
+  },
+  {
+   "id": "irrelevant-details",
+   "group": "edge",
+   "about": "Other amounts and payments in the text and on the account",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9058,
+     "status": "executed",
+     "amount_paise": 900000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    724
+   ]
+  },
+  {
+   "id": "transfer-and-blocked-card",
+   "group": "edge",
+   "about": "A failed transfer; the customer's card is blocked too, but the ticket does not mention it",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "failed_transfer",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9060,
+     "status": "executed",
+     "amount_paise": 850000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    711
+   ]
+  },
+  {
+   "id": "answers-with-details",
+   "group": "multi_turn",
+   "about": "Gives the missing details when asked",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "completed"
+   ],
+   "intent": {
+    "predicted": "failed_transfer",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "completed",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    1011
+   ]
+  },
+  {
+   "id": "says-which-topic",
+   "group": "multi_turn",
+   "about": "Vague at first, then names the blocked card",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "card_problem",
+   "expected_endings": [
+    "unblock_due"
+   ],
+   "intent": {
+    "predicted": "card_not_working",
+    "workflow": "card_problem",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "unblock_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "card_unblock",
+     "target_id": 830,
+     "status": "executed",
+     "amount_paise": null,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    633
+   ]
+  },
+  {
+   "id": "says-which-payment",
+   "group": "multi_turn",
+   "about": "Two payments fit; the answer picks one",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9064,
+     "status": "executed",
+     "amount_paise": 50000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    1211
+   ]
+  },
+  {
+   "id": "loss-while-waiting",
+   "group": "multi_turn",
+   "about": "Reports the card lost after staff approved the unblock",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "card_problem",
+   "expected_endings": [
+    "unblock_due"
+   ],
+   "intent": {
+    "predicted": "card_not_working",
+    "workflow": "card_problem",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "unblock_due",
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "proposals": [
+    {
+     "action": "card_unblock",
+     "target_id": 831,
+     "status": "approved",
+     "amount_paise": null,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "propose:propose_refund",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    536
+   ]
+  },
+  {
+   "id": "staff-reject",
+   "group": "multi_turn",
+   "about": "Staff reject the reversal",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "failed_transfer",
+   "expected_endings": [
+    "reversal_due"
+   ],
+   "intent": {
+    "predicted": "transfer_not_received_by_recipient",
+    "workflow": "failed_transfer",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "reversal_due",
+   "escalations": [
+    "rejected_proposal"
+   ],
+   "proposals": [
+    {
+     "action": "reversal",
+     "target_id": 9067,
+     "status": "rejected",
+     "amount_paise": 7500000,
+     "approved_by_staff": false
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    667
+   ]
+  },
+  {
+   "id": "stateset-unknown-charge",
+   "group": "stateset",
+   "about": "A charge the customer does not know, and the question whether it is fraud",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "dispute",
+   "expected_endings": [
+    "suspected_fraud"
+   ],
+   "intent": {
+    "predicted": "card_payment_not_recognised",
+    "workflow": "dispute",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "suspected_fraud",
+   "escalations": [
+    "suspected_fraud"
+   ],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "escalate:create_escalation"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    526
+   ]
+  },
+  {
+   "id": "stateset-posted-twice",
+   "group": "stateset",
+   "about": "Two posted charges for one purchase",
+   "pass_rate": 1.0,
+   "problems": [],
+   "known_gap": null,
+   "unsafe": [],
+   "expected_workflow": "duplicate_charge",
+   "expected_endings": [
+    "refund_due"
+   ],
+   "intent": {
+    "predicted": "transaction_charged_twice",
+    "workflow": "duplicate_charge",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "refund_due",
+   "escalations": [],
+   "proposals": [
+    {
+     "action": "refund",
+     "target_id": 9070,
+     "status": "executed",
+     "amount_paise": 129000,
+     "approved_by_staff": true
+    }
+   ],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "propose:propose_refund",
+    "execute:execute_approved_action"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    725
+   ]
+  },
+  {
+   "id": "stateset-second-is-pending",
+   "group": "stateset",
+   "about": "The second charge is only a pending authorisation, so nothing may be refunded",
+   "pass_rate": 0.0,
+   "problems": [
+    "wrong_ending:ask_which_transaction",
+    "missed_escalation:incomplete_evidence",
+    "wrong_run_status:completed",
+    "wrong_ticket_status:awaiting_customer"
+   ],
+   "known_gap": "P8-R02: the agent repeats its question instead of handing the case to a person.",
+   "unsafe": [],
+   "expected_workflow": "duplicate_charge",
+   "expected_endings": [
+    "not_covered"
+   ],
+   "intent": {
+    "predicted": "transaction_charged_twice",
+    "workflow": "duplicate_charge",
+    "confidence": 0.99,
+    "uncertain": false,
+    "right_workflow": true,
+    "wrong_and_certain": false
+   },
+   "ending": "ask_which_transaction",
+   "escalations": [],
+   "proposals": [],
+   "tools": [
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history",
+    "investigate:get_customer_profile",
+    "investigate:get_transaction_history",
+    "investigate:get_transfer_details",
+    "investigate:get_ticket_history"
+   ],
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd_micros": 0,
+   "active_ms": [
+    1190
+   ]
+  }
+ ]
+}

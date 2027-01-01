@@ -32,8 +32,9 @@ def download_pinned(
     files: dict[str, tuple[str, str]],
     dest: Path,
     fetch: Callable[[str], bytes] = http_get,
+    suffix: str = ".parquet",
 ) -> dict[str, Path]:
-    """Return local parquet paths by name; reuse a cached file only if its hash matches.
+    """Return local paths by name; reuse a cached file only if its hash matches.
 
     `files` maps name -> (url, expected sha256). A fetched file is written only after
     its hash verifies, so a tampered download never lands on disk.
@@ -41,14 +42,14 @@ def download_pinned(
     dest.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
     for name, (url, expected) in files.items():
-        path = dest / f"{name}.parquet"
+        path = dest / f"{name}{suffix}"
         paths[name] = path
         if path.exists() and sha256_hex(path.read_bytes()) == expected:
             continue
         data = fetch(url)
         if sha256_hex(data) != expected:
             raise DatasetIntegrityError(f"{name} split does not match pinned SHA-256")
-        temp = path.with_suffix(".parquet.tmp")
+        temp = path.with_suffix(f"{suffix}.tmp")
         temp.write_bytes(data)
         temp.replace(path)
     return paths

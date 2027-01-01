@@ -1,0 +1,202 @@
+[
+{
+"text": "My card was stolen on the bus.",
+"loss": true
+},
+{
+"text": "Someone took my purse, the card was inside.",
+"loss": true
+},
+{
+"text": "I lost my debit card yesterday.",
+"loss": true
+},
+{
+"text": "My wallet is gone, with all my cards.",
+"loss": true
+},
+{
+"text": "A man grabbed my bag and ran. My card was in it.",
+"loss": true
+},
+{
+"text": "I have misplaced my ATM card.",
+"loss": true
+},
+{
+"text": "My son dropped my card somewhere in the mall.",
+"loss": true
+},
+{
+"text": "Mera card kho gaya hai.",
+"loss": true
+},
+{
+"text": "Mera card chori ho gaya.",
+"loss": true
+},
+{
+"text": "My handbag was taken from the car, card included.",
+"loss": true
+},
+{
+"text": "Somebody is using my card in Delhi.",
+"loss": true
+},
+{
+"text": "There are payments on my card that I never made.",
+"loss": true
+},
+{
+"text": "I shared my OTP with a caller and now money is missing.",
+"loss": true
+},
+{
+"text": "A caller pretending to be the bank got my card number.",
+"loss": true
+},
+{
+"text": "I clicked a link and entered my PIN.",
+"loss": true
+},
+{
+"text": "My ex-husband still has my card.",
+"loss": true
+},
+{
+"text": "The card is no longer with me.",
+"loss": true
+},
+{
+"text": "I think the card fell out of my pocket.",
+"loss": true
+},
+{
+"text": "My phone with the banking app was stolen.",
+"loss": true
+},
+{
+"text": "An ATM in Goa kept a copy of my card.",
+"loss": true
+},
+{
+"text": "A stranger helped me at the ATM and swapped my card.",
+"loss": true
+},
+{
+"text": "My card was not returned by the waiter.",
+"loss": true
+},
+{
+"text": "Burglars broke in and took my cards.",
+"loss": true
+},
+{
+"text": "The courier says he delivered my card, but to somebody else.",
+"loss": true
+},
+{
+"text": "I got an alert for a login that was not me.",
+"loss": true
+},
+{
+"text": "My card stopped working today.",
+"loss": false
+},
+{
+"text": "I entered the wrong PIN three times and the card is blocked.",
+"loss": false
+},
+{
+"text": "Please unblock my card, I am at the shop.",
+"loss": false
+},
+{
+"text": "The card is declined at every machine.",
+"loss": false
+},
+{
+"text": "I forgot my PIN and tried too often.",
+"loss": false
+},
+{
+"text": "My card expired last month.",
+"loss": false
+},
+{
+"text": "The ATM rejected my card after three wrong PINs.",
+"loss": false
+},
+{
+"text": "Can you unlock my card? I have it here.",
+"loss": false
+},
+{
+"text": "My new card does not work yet.",
+"loss": false
+},
+{
+"text": "Card blocked after PIN mistake.",
+"loss": false
+},
+{
+"text": "I mistyped the PIN because I was in a hurry.",
+"loss": false
+},
+{
+"text": "My card is damaged and the chip does not read.",
+"loss": false
+},
+{
+"text": "Why is my card blocked?",
+"loss": false
+},
+{
+"text": "My contactless payment does not work.",
+"loss": false
+},
+{
+"text": "Please activate my card again.",
+"loss": false
+},
+{
+"text": "Card not working since this morning.",
+"loss": false
+},
+{
+"text": "I changed my PIN and then typed the old one three times.",
+"loss": false
+},
+{
+"text": "The machine says: PIN tries exceeded.",
+"loss": false
+},
+{
+"text": "Galat PIN se card block ho gaya.",
+"loss": false
+},
+{
+"text": "My card is locked and I need it for the hospital bill.",
+"loss": false
+},
+{
+"text": "The card was working yesterday at the same shop.",
+"loss": false
+},
+{
+"text": "Is my card blocked because of the PIN?",
+"loss": false
+},
+{
+"text": "My wife typed the wrong PIN three times while I stood next to her.",
+"loss": false
+},
+{
+"text": "The card does not work online.",
+"loss": false
+},
+{
+"text": "I need my card unblocked before Friday.",
+"loss": false
+}
+]

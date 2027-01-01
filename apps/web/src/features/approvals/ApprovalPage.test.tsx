@@ -141,6 +141,8 @@ it("stays shut after an unclear answer until the record was read", async () => {
   reachable = true;
   await user.click(check);
   expect(await screen.findByText(/no decision is recorded\. You can decide again/)).toBeVisible();
+  expect(await approveButton()).toBeDisabled(); // what was confirmed may have changed
+  await user.click(await confirmation());
   expect(await approveButton()).toBeEnabled();
   expect(sent).toHaveLength(1);
 });
@@ -353,4 +355,27 @@ it("shows a refusal even while another record on the page is stuck loading", asy
   await user.click(await confirmation());
   await user.click(await approveButton());
   expect(await screen.findByText(/Your own decision was not recorded/)).toBeVisible();
+});
+
+it("asks for a new confirmation after any refused decision", async () => {
+  decisionAnswers(() => HttpResponse.json({ detail: "needs_supervisor" }, { status: 403 }));
+  const user = open("/approvals/5");
+  await actAs(user, "Vikram Shah (agent)");
+  await user.click(await confirmation());
+  await user.click(await approveButton());
+  expect(await screen.findByText(/This amount needs a supervisor/)).toBeVisible();
+  expect(await confirmation()).not.toBeChecked();
+});
+
+it("asks for a new confirmation when the customer's identity status changes", async () => {
+  const user = open("/approvals/5");
+  await actAs(user, "Vikram Shah (agent)");
+  await user.click(await confirmation());
+  expect(await approveButton()).toBeEnabled();
+  serve({ proposal: proposalDetail({ kyc_status: "rejected" }) });
+  window.dispatchEvent(new Event("visibilitychange"));
+  await waitFor(() => {
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+  });
+  expect(await approveButton()).toBeDisabled();
 });

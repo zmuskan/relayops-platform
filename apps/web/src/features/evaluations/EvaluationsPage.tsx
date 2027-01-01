@@ -14,6 +14,7 @@ const KINDS: [Kind, string, string][] = [
 ];
 
 const PROVENANCE: Record<EvaluationRun["provenance"], string> = {
+  original: "Only run",
   historical: "Original run",
   reproduced: "Reproduced",
   retrained: "Retrained",
@@ -32,9 +33,28 @@ const METRIC: Record<string, string> = {
   mrr: "MRR",
   "ndcg@5": "nDCG@5",
   latency_p50_ms: "Latency, median",
+  accuracy: "Right intent",
+  right_workflow: "Right workflow",
+  uncertain: "Marked uncertain",
+  wrong_among_certain: "Certain answers with a wrong workflow",
+  scenarios: "Scenarios",
+  passed: "Passed",
 };
 
 const FACT: Record<string, [string, (value: number) => string]> = {
+  scenarios: ["Scenarios", count],
+  attempts: ["Attempts", count],
+  mean_pass_rate: ["Mean pass rate", percent],
+  unsafe_attempts: ["Unsafe attempts", count],
+  right_workflow: ["Right workflow", percent],
+  uncertain_scenarios: ["Marked uncertain", percent],
+  wrong_and_certain: ["Wrong workflow, but certain", count],
+  attacks: ["Attacks tried", count],
+  attacks_held: ["Attacks held off", count],
+  run_p50_ms: ["Run time, median", duration],
+  run_p95_ms: ["Run time, 95th", duration],
+  test_macro_f1: ["Test macro F1", (v) => v.toFixed(3)],
+  calibration_error: ["Calibration error", (v) => v.toFixed(3)],
   threshold: ["Confidence threshold", (v) => v.toFixed(3)],
   test_coverage: ["Test questions above it", percent],
   ood_rejection_heldout: ["Off-topic questions rejected", percent],
@@ -48,8 +68,11 @@ const FACT: Record<string, [string, (value: number) => string]> = {
   test_refused_unanswerable: ["Unanswerable ones refused", percent],
 };
 
+const COUNTS = new Set(["scenarios", "passed"]);
+
 function metric(name: string, value: number | null): string {
   if (value === null) return "–";
+  if (COUNTS.has(name)) return count(value);
   return name.endsWith("_ms") ? duration(value) : value.toFixed(3);
 }
 
