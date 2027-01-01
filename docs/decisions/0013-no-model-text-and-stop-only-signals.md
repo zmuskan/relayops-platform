@@ -37,7 +37,8 @@ The database gate, the grants, the tool allow-list, the classifier and its thres
 - A harmless "thank you" also holds the unblock, even one that the approver has read, because nothing records which messages they saw. The proposal then expires, and under the current policy (P5-R01) a person has to help with that card from then on. The approval page says so.
 - If the lists and the model both miss a sign of loss in the first message and the customer then sends the sentence, an unblock is proposed. Only the person who approves is left then.
 - A confirmation in a ticket that nobody has worked on can serve after the card was unblocked through another ticket and blocked again. It still needs a person's approval.
-- Nothing lifts a fraud escalation yet, so point 3 is permanent within the agent. That includes false alarms: the lists stop 8 of 50 and 2 of 60 harmless sentences in the two sets they were not tuned on.
+- A denial that the customer sends as a new ticket, and not as an answer, is judged by the word lists and the model only. The approver of another ticket's proposal is not shown it.
+- Staff cannot resolve a ticket or lift an escalation yet, so points 1 and 3 are permanent within the agent once they apply. That includes false alarms: the lists stop 8 of 50 and 2 of 60 harmless sentences in the two sets they were not tuned on.
 - A message that arrives in the milliseconds between the check and the execution is not seen.
 - A policy edit makes a unit test fail until its answer has been checked again.
 - The model's flag is tested with scripted models only. How well a real one recognises a loss is not known.

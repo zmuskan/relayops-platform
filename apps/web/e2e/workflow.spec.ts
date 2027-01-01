@@ -57,7 +57,10 @@ test("a rejected proposal changes nothing and goes to people", async ({ page }) 
   await expect(page.getByRole("row", { name: /Kavita Shah/ })).toContainText("Rejected");
 });
 
-test("a high amount needs a supervisor, whatever the page allows", async ({ page, request }) => {
+test("a high amount needs a supervisor, and a second decision from an old page is refused", async ({
+  page,
+  request,
+}) => {
   const id = await proposalFor(page, "CUST-9003", "NEFT ₹75,000 still not returned");
   const { staff } = (await (await request.get("/api/staff")).json()) as { staff: StaffMember[] };
   const agent = staff.find((s) => s.role === "agent");
@@ -76,17 +79,15 @@ test("a high amount needs a supervisor, whatever the page allows", async ({ page
   expect(await refused.json()).toEqual({ detail: "needs_supervisor" });
   await page.reload();
   await expect(page.getByText("Needs a decision").first()).toBeVisible();
-});
 
-test("a second decision from an old page is refused and shown", async ({ page, request }) => {
-  const id = await proposalFor(page, "CUST-9006", "Card not working");
-  await page.getByLabel("Decide as").selectOption({ index: 1 });
+  const supervisor = staff.find((s) => s.role === "supervisor");
+  if (!supervisor) throw new Error("the demo data has no supervisor");
+  await page.getByLabel("Decide as").selectOption(String(supervisor.id));
   await page.getByRole("checkbox").check();
-  const staffId = Number(await page.getByLabel("Decide as").inputValue());
   // This page does not hear of the other decision until it has tried its own.
   await page.route("**/api/proposals/*", (route) => route.abort());
   const first = await request.post(`/api/proposals/${id}/decision`, {
-    data: { staff_id: staffId, decision: "reject", note: null },
+    data: { staff_id: supervisor.id, decision: "reject", note: null },
   });
   expect(first.ok()).toBe(true);
 
@@ -99,6 +100,19 @@ test("a second decision from an old page is refused and shown", async ({ page, r
   });
   await expect(page.getByText(/^Rejected by/)).toBeVisible();
   await expect(page.getByText("Not executed", { exact: true })).toBeVisible();
+});
+
+test("a card is not unblocked before the customer confirms having it", async ({ page }) => {
+  await openTicket(page, "CUST-9006", "Card not working");
+  await investigate(page);
+  await expect(page.getByRole("region", { name: "Reply to the customer" })).toContainText(
+    "I have my card with me and I entered the wrong PIN",
+  );
+  await expect(page.getByRole("region", { name: "Finding" })).toContainText("Ask the customer");
+  await expect(
+    page.getByRole("region", { name: "Timeline" }).getByRole("link", { name: /^Proposal/ }),
+  ).toHaveCount(0);
+  await expectAccessible(page);
 });
 
 test("a question without an action is answered and appears in the run history", async ({

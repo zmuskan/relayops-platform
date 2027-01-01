@@ -516,13 +516,17 @@ def test_an_answered_confirmation_does_not_serve_for_a_later_block() -> None:
 
 def test_an_answer_about_the_card_needs_a_reader_when_the_intent_is_unsure() -> None:
     thread = (("agent", QUESTIONS["card_confirmation"]), ("customer", "My cousin has it."))
-    decision = decide(workflow=None, fields=ExtractedFields(possible_loss=False), later=thread)
+    nothing = ExtractedFields(possible_loss=False)
+    decision = decide(workflow=None, fields=nothing, later=thread, cards=(card(),))
 
     assert summary(decision) == (
         "card_not_confirmed",
         "escalate_only",
         ["incomplete_evidence", "low_confidence"],
     )
+    unblocked = decide(workflow=None, fields=nothing, later=thread, cards=(card(7, None),))
+    assert unblocked.rule == "ask_details"
+    assert decide(txn(), workflow=None, later=thread, cards=(card(),)).rule == "reversal_due"
 
 
 @pytest.mark.parametrize("ending", ["?", " 😡", " (not)", " - no"])

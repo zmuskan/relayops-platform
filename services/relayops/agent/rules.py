@@ -220,7 +220,7 @@ def validate(case: Case, now: datetime) -> Decision:
     """Decide. The first matching rule wins; escalation triggers are added afterwards."""
     if loss_suspected(case.intent, case.subject, case.messages, case.fields):
         decision, target = _decide("suspected_fraud", "escalate_only", "suspected_fraud"), None
-    elif case.workflow is None and asked_about_card(case.messages):
+    elif case.workflow is None and _answers_our_question(case):
         decision, target = _card_not_confirmed(), None  # the answer needs a reader, not a guess
     elif case.workflow == "card_problem":
         decision, target = _card_problem(case), None
@@ -373,6 +373,15 @@ def _card_problem(case: Case) -> Decision:
         return _card_not_confirmed()
     asked = _decide("ask_card_confirmation", "ask_customer", missing="card_confirmation")
     return asked.model_copy(update={"target_card_id": blocked[0].card_id})
+
+
+def _answers_our_question(case: Case) -> bool:
+    """We asked about a card that is still blocked, and the ticket names no payment instead."""
+    still_blocked = any(
+        c.status == "blocked" and c.blocked_reason == "wrong_pin_attempts" for c in case.facts.cards
+    )
+    asked = asked_about_card(case.messages)
+    return asked and still_blocked and not names_a_transaction(case.fields)
 
 
 def _card_not_confirmed() -> Decision:
