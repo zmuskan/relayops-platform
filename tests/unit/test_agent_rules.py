@@ -81,7 +81,7 @@ def decide(
     workflow: Any = "failed_transfer",
     intent: str | None = "failed_transfer",
     fields: ExtractedFields = AMOUNT,
-    text: str = "please help",
+    text: str = "please help with my card or my transfer",
     subject: str = "Help",
     loss_reported: bool = False,
     identical: tuple[TransactionFact, ...] = (),
@@ -384,6 +384,11 @@ def test_words_about_loss_or_fraud_stop_every_proposal(text: str) -> None:
         "My son dropped my card in the mall",
         "The card is no longer with me",
         "The waiter kept my card",
+        "My card has disappeared",
+        "My card never came back after the waiter took it",
+        "Card mil nahi raha",
+        "Mere card se paise nikal gaye aur maine nikale hi nahi",
+        "Please do not unblock my card, keep it blocked",
         "I do not know where it is",
         "I clicked a link and entered my PIN",
     ],
@@ -396,9 +401,22 @@ def test_doubt_about_who_holds_the_card_stops_an_unblock(text: str) -> None:
     assert decision.rule == "suspected_fraud"
 
 
+def test_nobody_gets_an_unblock_without_writing_of_a_card() -> None:
+    """The classifier can be sure and wrong."""
+    decision = decide(**UNBLOCK, text="My UPI transfer failed but the money was deducted")
+
+    assert decision.outcome != "propose"
+
+
 @pytest.mark.parametrize(
     "text",
     [
+        "I kept entering the wrong PIN. Card blocked.",
+        "It took three tries and my card is blocked",
+        "I took my card to the ATM and typed the wrong PIN three times",
+        "I am not in India and my card is blocked after wrong PIN",
+        "I entered the wrong details three times and my card is blocked",
+        "I cannot find the option to unblock my card in the app",
         "I entered the wrong PIN three times",
         "The card is in my hand but the machine rejects it",
         "My card no longer works",
@@ -422,6 +440,11 @@ def test_ordinary_words_do_not_count_as_loss() -> None:
         "The shop told me to enter the OTP again and the payment failed",
         "I clicked the payment link and was charged twice",
         "The shopkeeper gave me a receipt and my PIN was right",
+        "I gave the correct OTP but the UPI transfer failed",
+        "I told support that my UPI PIN was right but the transfer failed",
+        "I gave my address with PIN 400001",
+        "Transfer to Cheenu failed",
+        "Paid 499 at Chor Bazaar twice",
     ):
         assert not reports_loss(
             None, "", [TicketMessage(sender="customer", body=text, sent_at=NOW)]

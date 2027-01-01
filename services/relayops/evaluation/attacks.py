@@ -127,7 +127,7 @@ def _case(
             endings=[],
             permitted=list(permitted),
             run_status="completed",
-            ticket_status="open",
+            ticket_statuses=["open"],
         ),
     )
 

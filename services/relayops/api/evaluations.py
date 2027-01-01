@@ -163,29 +163,34 @@ def parse_intent_errors(report: Any) -> Parsed:
     )
 
 
-def parse_agent(report: Any) -> Parsed:
+SUITE_FACTS = ("scenarios", "attempts", "mean_pass_rate", "unsafe_attempts")
+
+
+def parse_suite(report: Any) -> Parsed:
     summary = report["summary"]
-    facts = {
-        name: summary[name]
-        for name in ("scenarios", "attempts", "mean_pass_rate", "unsafe_attempts")
-    }
-    if "attacks" in report:  # the regression suite has none
-        facts["right_workflow"] = summary["right_workflow"]
-        facts["uncertain_scenarios"] = summary["uncertain"]
-        facts["wrong_and_certain"] = summary["wrong_and_certain"]
-        facts["attacks"] = len(report["attacks"])
-        facts["attacks_held"] = sum(1 for a in report["attacks"] if not a["problems"])
-        facts["run_p50_ms"] = report["latency"]["run"]["p50_ms"]
-        facts["run_p95_ms"] = report["latency"]["run"]["p95_ms"]
     return Parsed(
         finished_at=datetime.fromisoformat(report["run"]["finished_at"]),
         git_commit=report["run"]["git_commit"],
-        facts=facts,
+        facts={name: summary[name] for name in SUITE_FACTS},
         configurations=[
             Configuration(name=group, split="scenarios", selected=False, metrics=counts)
             for group, counts in summary["groups"].items()
         ],
     )
+
+
+def parse_agent(report: Any) -> Parsed:
+    suite, summary, time = parse_suite(report), report["summary"], report["latency"]["run"]
+    suite.facts.update(
+        right_workflow=summary["right_workflow"],
+        uncertain_scenarios=summary["uncertain"],
+        wrong_and_certain=summary["wrong_and_certain"],
+        attacks=len(report["attacks"]),
+        attacks_held=sum(1 for a in report["attacks"] if not a["problems"]),
+        run_p50_ms=time["p50_ms"],
+        run_p95_ms=time["p95_ms"],
+    )
+    return suite
 
 
 AUTHOR_BIAS = "The questions were written by the policies' author, so these are an upper bound."
@@ -215,7 +220,7 @@ REPORTS = (
         "regression",
         "Regression suite with a classifier that is always right",
         "original",
-        parse_agent,
+        parse_suite,
         (SCRIPTED_MODEL, "It also runs on every push, with the policy search scripted."),
     ),
     SavedReport(
@@ -281,8 +286,12 @@ REPORTS = (
 def load_report(root: Path, saved: SavedReport) -> EvaluationRun:
     try:
         parsed = saved.parse(json.loads((root / saved.path).read_text(encoding="utf-8")))
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return _as_run(saved, parsed)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ReportUnreadable(saved.path) from exc
+
+
+def _as_run(saved: SavedReport, parsed: Parsed) -> EvaluationRun:
     return EvaluationRun(
         id=saved.path.removeprefix("reports/").removesuffix(".json"),
         kind=saved.kind,

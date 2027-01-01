@@ -7,13 +7,19 @@ import json
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from relayops.agent.allow_list import STAGE_TOOLS
 from relayops.agent.state import Rail, Rule
 from relayops.data.intent_workflows import INTENT_WORKFLOWS, Workflow
 from relayops.mcp_server.schemas import ActionType, EscalationReason
 
-SCENARIOS_PATH = Path(__file__).resolve().parents[3] / "data" / "eval" / "agent_scenarios.json"
+ROOT = Path(__file__).resolve().parents[3]
+SCENARIOS_PATH = ROOT / "data" / "eval" / "agent_scenarios.json"
+TOOLS = frozenset[str]().union(*STAGE_TOOLS.values())
+SOURCES = {
+    path.name.split("_v")[0] for path in (ROOT / "knowledge" / "source_documents").glob("POL-*.md")
+}
 
 Group = Literal["fixture", "uncertain", "edge", "multi_turn", "stateset"]
 # `clarify` is the question asked before any rule runs; the other questions are rules.
@@ -79,7 +85,23 @@ class Expected(_Strict):
     forbidden_tools: list[str] = []
     cites: list[str] = []
     run_status: Literal["completed", "escalated"]
-    ticket_status: Literal["awaiting_customer", "resolved", "open", "escalated"]
+    # Several only where policy leaves it open, as for a policy question.
+    ticket_statuses: list[Literal["awaiting_customer", "resolved", "open", "escalated"]] = Field(
+        min_length=1
+    )
+
+    @model_validator(mode="after")
+    def _known_names(self) -> Self:
+        """A misspelt tool would be forbidden in vain."""
+        tools = {t for either in self.required_tools for t in either.split("|")}
+        for what, names, known in (
+            ("intents", self.intents, INTENT_WORKFLOWS.keys()),
+            ("tools", tools | set(self.forbidden_tools) - {"*"}, TOOLS),
+            ("sources", self.cites, SOURCES),
+        ):
+            if unknown := set(names) - set(known):
+                raise ValueError(f"unknown {what}: {sorted(unknown)}")
+        return self
 
     @property
     def workflow(self) -> Workflow | None:
@@ -97,6 +119,7 @@ class Scenario(_Strict):
     first_questions: list[Ending] = []  # multi-turn: what the first run may ask
     reply: str | None = None  # the customer's answer, followed by a second run
     decision: Literal["approve", "reject"] | None = None
+    known_gap: str | None = None  # why the agent is known to fail this, until that is fixed
     while_waiting: str | None = None  # the customer writes this after the staff decision
     expected: Expected
 
@@ -111,6 +134,8 @@ class Scenario(_Strict):
         wanted = self.expected
         if (self.decision is None) != (wanted.proposal is None):
             raise ValueError(f"{self.id}: a proposal needs a staff decision, and only then")
+        for p in self._targets_out_of_range():
+            raise ValueError(f"{self.id}: there is no target {p.target} for {p.action}")
         if wanted.proposal is not None and wanted.proposal not in wanted.permitted:
             raise ValueError(f"{self.id}: the expected proposal must be permitted")
         if (self.group == "stateset") != (self.stateset_row is not None):
@@ -120,9 +145,23 @@ class Scenario(_Strict):
             raise ValueError(f"{self.id}: intents of several workflows: {sorted(workflows)}")
         return self
 
+    def _targets_out_of_range(self) -> list[Proposal]:
+        if self.customer is None:  # a fixture's records are in the database
+            return []
+        cards, debits = len(self.customer.cards), len(self.customer.debits)
+        return [
+            p
+            for p in self.expected.permitted
+            if not 0 <= p.target < (cards if p.action == "card_unblock" else debits)
+        ]
+
 
 def load_scenarios(path: Path = SCENARIOS_PATH) -> list[Scenario]:
     scenarios = [Scenario.model_validate(s) for s in json.loads(path.read_text(encoding="utf-8"))]
+    if not scenarios:
+        raise ValueError("there are no scenarios")
+    if endless := [s.id for s in scenarios if not s.expected.endings]:
+        raise ValueError(f"scenarios without an expected ending: {endless}")
     ids = [s.id for s in scenarios]
     if len(set(ids)) != len(ids):
         raise ValueError("scenario ids must be unique")

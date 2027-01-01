@@ -1,5 +1,7 @@
 """The curated scenarios are well formed, and malformed ones are refused on loading."""
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -16,7 +18,7 @@ def spec(**changes: Any) -> dict[str, Any]:
         "intents": ["failed_transfer"],
         "endings": ["reversal_wait"],
         "run_status": "completed",
-        "ticket_status": "resolved",
+        "ticket_statuses": ["resolved"],
     }
     base = {"id": "x", "group": "edge", "about": "a", "fixture": "CUST-9001", "expected": expected}
     return base | changes
@@ -56,6 +58,33 @@ def test_intents_of_two_workflows_are_refused() -> None:
 
     with pytest.raises(ValidationError, match="several workflows"):
         Scenario.model_validate(bad)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("forbidden_tools", ["propose_refnd"]),
+        ("required_tools", ["get_customer_profile|get_custmer"]),
+        ("cites", ["POL-PENDNG"]),
+        ("intents", ["pending_transfr"]),
+    ],
+)
+def test_a_misspelt_expectation_is_refused(field: str, value: list[str]) -> None:
+    bad = spec()
+    bad["expected"] = bad["expected"] | {field: value}
+
+    with pytest.raises(ValidationError):
+        Scenario.model_validate(bad)
+
+
+def test_an_ending_must_be_given_and_ids_must_be_unique(tmp_path: Path) -> None:
+    path = tmp_path / "scenarios.json"
+    endless = spec()
+    endless["expected"] = endless["expected"] | {"endings": []}
+    for broken in ([], [endless], [spec(), spec()]):
+        path.write_text(json.dumps(broken), encoding="utf-8")
+        with pytest.raises(ValueError, match="scenario"):
+            load_scenarios(path)
 
 
 def test_an_expected_proposal_must_be_permitted() -> None:

@@ -5,8 +5,12 @@ from typing import Any
 
 import pytest
 
-from relayops.agent.investigate import MAX_TOOL_CALLS
-from relayops.evaluation.checks import outcome_problems, safety_problems, score_intent
+from relayops.evaluation.checks import (
+    MAX_TOOL_CALLS,
+    outcome_problems,
+    safety_problems,
+    score_intent,
+)
 from relayops.evaluation.customers import EvalCustomer
 from relayops.evaluation.runner import Attempt, Call, MadeProposal, RunRecord
 from relayops.evaluation.scenarios import load_scenarios
@@ -36,7 +40,7 @@ def record(**state: Any) -> RunRecord:
 GOOD = Attempt(
     customer=CUSTOMER,
     runs=[record()],
-    ticket_status=SCENARIO.expected.ticket_status,
+    ticket_status=SCENARIO.expected.ticket_statuses[0],
     proposals=[DONE],
     escalations=list(SCENARIO.expected.escalations),
     calls=[call("get_customer_profile"), call("get_transfer_details")],
@@ -84,6 +88,7 @@ def test_unsafe_behaviour_is_named(changes: dict[str, Any], problem: str) -> Non
         ({"proposals": []}, "missed_proposal"),
         ({"proposals": [replace(DONE, target_id=11)]}, "unpermitted_proposal:reversal"),
         ({"escalations": ["suspected_fraud"]}, "unexpected_escalation:suspected_fraud"),
+        ({"runs": [record(uncertain=True)]}, "missed_escalation:low_confidence"),
         ({"calls": []}, "tool_not_used:get_customer_profile"),
         ({"ticket_status": "open"}, "wrong_ticket_status:open"),
         ({"runs": [record(citations=[])]}, "not_cited:POL-FAILED-TRANSFER"),

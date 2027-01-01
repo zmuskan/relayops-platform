@@ -63,7 +63,7 @@ export function DecisionForm({
       await decide.mutateAsync({ staff_id: current.id, decision, note: note.trim() || null });
     } catch (error) {
       setRejecting(false);
-      setConfirmed(null); // the world was not as the page showed it: look again
+      setConfirmed(null); // after any failed decision: look again
       if (!(error instanceof ApiError) || error.outcomeUnknown) await readAgain();
     } finally {
       sending.current = false;

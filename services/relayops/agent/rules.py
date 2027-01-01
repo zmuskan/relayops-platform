@@ -47,46 +47,76 @@ LOSS_INTENTS = frozenset({"lost_or_stolen_card", "compromised_card", "lost_or_st
 UNBLOCK_INTENTS = frozenset({"pin_blocked", "card_not_working"})
 POLICY_ONLY_WORKFLOWS = frozenset({"verification", "other"})
 
-_THING = r"(card|phone|wallet|purse)(?!\W+(payment|transaction|charge|refund|transfer))"
-_LOSS = re.compile(
-    r"\b(stolen|stole|theft|thief|robbed|robbery|snatched|pickpocket\w*|mugged|fraud\w*|scam\w*"
-    r"|hacked|compromised|cloned|skimm\w+|unauthori[sz]ed"
-    rf"|(lost|lose|missing|misplaced)\W+(\w+\W+){{0,4}}{_THING}"
-    rf"|{_THING}\W+(\w+\W+){{0,3}}(lost|missing|misplaced)"
-    r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|tried|trying|took|has|knows|entered)"
-    r"\W+(\w+\W+){0,3}(card|pin|otp|password|phone)"
-    r"|(someone|somebody|stranger)\W+(\w+\W+){0,3}(used|using|accessed|entered)"
-    r"\W+(\w+\W+){0,3}account"
-    r"|has access to\W+(\w+\W+){0,2}(account|card|phone)"
-    r"|burglar\w*|grabbed my|pretend\w* to be"
-    r"|i\W+(have\W+)?(shared|gave|given|told|read out)\W+(\w+\W+){0,6}(otp|cvv|pin)"
-    rf"|({_THING}|bag|handbag)\W+(is|was|has been|got)\W+(gone|taken)"
-    # Hindi in Latin letters: stolen, thief, snatched, got lost.
-    r"|chori|chura\w*|chor|che?een\w*"
-    rf"|{_THING}\W+(\w+\W+){{0,2}}(kho|gum))\b",
-    re.IGNORECASE,
+_THING = (
+    r"(card|phone|wallet|purse|batua)(?!\W+(payment|transaction|charge|refund|transfer|app|top))"
+)
+_PERSON = (
+    r"(caller|man|woman|person|guy|boy|someone|somebody|stranger|thief|agent|officer|him|her|them)"
+)
+_SECRET = r"(otp|cvv|pin|card number|card details)"
+
+
+def _gap(most: int) -> str:
+    """Up to `most` words between two others."""
+    return rf"\W+(\w+\W+){{0,{most}}}"
+
+
+def _any_of(*patterns: str) -> re.Pattern[str]:
+    return re.compile(rf"\b({'|'.join(patterns)})\b", re.IGNORECASE)
+
+
+# For every ticket. A false alarm here withholds a transfer that is due, so each needs a sign of
+# theft or misuse. Some are Hindi in Latin letters: chori (theft), kho gaya (got lost), cheen
+# (snatched).
+_LOSS = _any_of(
+    r"stolen|stole|theft|thief|robbed|robbery|snatched|pickpocket\w*|mugged|fraud\w*|scam\w*",
+    r"hacked|compromised|cloned|skimm\w+|unauthori[sz]ed|misused?|burglar\w*",
+    rf"(lost|lose|missing|misplaced){_gap(4)}{_THING}",
+    rf"{_THING}{_gap(3)}(lost|missing|misplaced|disappeared)",
+    rf"(someone|somebody|stranger){_gap(3)}(used|using|tried|trying|took|has|knows|entered)"
+    rf"{_gap(3)}(card|pin|otp|password|phone)",
+    rf"(someone|somebody|stranger){_gap(3)}(used|using|accessed|entered){_gap(3)}account",
+    rf"has access to{_gap(2)}(account|card|phone)",
+    r"(grabbed|pinched|nicked) my",
+    rf"pocket{_gap(2)}(picked|cut)",
+    rf"pretend\w* to be|fake{_gap(1)}(officer|call\w*|kyc|link)",
+    rf"(shared|gave|given|told|read out){_gap(4)}{_SECRET}{_gap(1)}(to|with){_gap(2)}{_PERSON}",
+    rf"(told|gave|given)\W+((a|an|the|some|this)\W+)?{_PERSON}{_gap(6)}{_SECRET}",
+    rf"caller{_gap(3)}{_SECRET}",
+    rf"({_THING}|bag|handbag)\W+(is|was|has been|got)\W+(gone|taken)",
+    rf"(chori|chor|chura\w*){_gap(3)}{_THING}",
+    rf"{_THING}{_gap(3)}(chori|chura\w*|chh?een|kho|gum|gir ga\w+)",
 )
 # An unblock hands a working card to whoever holds it, so any doubt about that is enough.
-_UNBLOCK_DOUBT = re.compile(
-    r"\b(someone|somebody|stranger|anyone|another person|other person|unknown|suspicious"
-    r"|lost|lose|losing|missing|gone|misplaced|left\W+(\w+\W+){0,3}(card|in|at|on)|recogni[sz]e\w*"
-    r"|found (my|the|this) card(?! (is|was|to be))"
-    r"|(can't|cannot|can not|couldn't|could not|unable to)\W+(\w+\W+){0,2}(find|locate)"
-    r"|(not|never|wasn't|isn't|nobody|no one)\W+(\w+\W+){0,2}(me|mine|made|make|did|enter\w*"
-    r"|authori\w*|have my card|had my card)"
-    r"|(didn't|don't|haven't|hadn't)\W+(\w+\W+){0,2}(make|made|do|enter\w*|authori\w*|have|had"
-    r"|recogni\w*)"
-    # The card left the customer's hands, or its details did.
-    r"|(still has|has got|kept|took|swapped|swallowed|walked off with|handed|sold)"
-    r"\W+(\w+\W+){0,4}cards?"
-    r"|(dropped|fell|fallen|slipped|taken)\W+(\w+\W+){0,4}(card|out|from|by|into)"
-    rf"|{_THING}\W+(\w+\W+){{0,3}}(fell|dropped|slipped|taken|inside|in it|included)"
-    r"|(no longer|not|isn't|wasn't)\W+(with|in|returned|given back)"
-    r"|(don't|do not|doesn't|no idea)\W+(\w+\W+){0,1}where"
-    r"|trace|clicked|caller|called me|already open\w*"
-    r"|(gave|given|told|shared|entered)\W+(\w+\W+){0,6}(card number|details|link))\b",
-    re.IGNORECASE,
+_UNBLOCK_DOUBT = _any_of(
+    r"(someone|somebody)(?!\W+at the branch)|stranger|anyone|another person|other person|unknown",
+    r"(lost|lose|losing)(?!\W+my\W+(patience|money|time|hope))|suspicious|recogni[sz]e\w*",
+    rf"missing|gone|misplaced|disappeared|nowhere|left{_gap(3)}(card|in|at|on)",
+    r"found (my|the|this) card(?! (is|was|to be))",
+    rf"(can't|cannot|can not|couldn't|could not|unable to)\W+(find|locate|trace)"
+    rf"(\W+it|{_gap(2)}{_THING})",
+    rf"(not|never|wasn't|weren't|isn't|nobody|no one){_gap(2)}(me|mine|made|make|did|enter\w*"
+    r"|authori\w*|have my card|had my card)",
+    rf"(didn't|don't|haven't|hadn't){_gap(2)}(make|made|do|did|enter\w*|authori\w*|have|had"
+    r"|recogni\w*)",
+    # The card left the customer's hands.
+    r"(still has|has got|holding|swapped|swallowed|walked off with|kept|handed|sold)"
+    r"( a copy of)? (my|the|that|this|our|her|his) (\w+ )?cards?",
+    r"(?<!\bi )took (my|the|our) (\w+ )?cards?",
+    rf"(dropped|forgot)\W+(my|the) (\w+ )?card|(slipped|fell|fallen){_gap(3)}(from|out|of|into)",
+    rf"{_THING}{_gap(3)}(fell|dropped|slipped|taken|inside|in it|included|already open\w*)",
+    rf"(no longer|not|isn't|wasn't|nahi){_gap(1)}(with (me|us)|returned|given back)",
+    r"(no longer|not|isn't|wasn't)\W+in (my|the) (\w+ )?(wallet|purse|bag|hands?|pocket)",
+    rf"{_THING}{_gap(3)}never came back",
+    r"(don't|do not|doesn't|no idea) (know )?where|clicked|caller|called me|(he|she|they) kept it",
+    # Hindi: cannot be found, whereabouts unknown, stayed behind, somebody, it was not me.
+    rf"card{_gap(2)}(mil nahi|nahi mil\w*)|ka pata nahi|reh ga\w+|kisi ne|maine{_gap(3)}nahi",
+    rf"{_THING}\W+(chala|chali) ga\w+",
+    # A message about a use of the card that the customer may not have made.
+    r"(sms|alert|message|otp) for a (\w+ )?(purchase|payment|login|withdrawal)",
+    rf"(do not|don't|never)\W+(ever )?unblock|keep{_gap(3)}blocked",
 )
+_ABOUT_A_CARD = _any_of(r"cards?|pin|atm")
 
 
 @dataclass(frozen=True)
@@ -101,6 +131,12 @@ class Case:
     evidence: Sequence[Evidence]
     facts: Facts
     policy_sufficient: bool
+
+
+def _mentions_a_card(case: Case) -> bool:
+    """The classifier can be sure and wrong: nobody gets an unblock without writing of a card."""
+    own = [case.subject, *(m.body for m in case.messages if m.sender == "customer")]
+    return any(_ABOUT_A_CARD.search(text) for text in own)
 
 
 def reports_loss(intent: str | None, subject: str, messages: Sequence[TicketMessage]) -> bool:
@@ -259,6 +295,8 @@ def _card_problem(case: Case) -> Decision:
         return _policy_answer(case)
     if case.facts.loss_reported:
         return _decide("suspected_fraud", "escalate_only", "suspected_fraud")
+    if not _mentions_a_card(case):
+        return _policy_answer(case)
     if any(c.blocked_reason != "wrong_pin_attempts" for c in blocked):
         return _evidence_gap()
     if len(blocked) > 1:

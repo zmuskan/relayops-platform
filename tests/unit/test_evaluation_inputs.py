@@ -50,7 +50,7 @@ def test_a_changed_dataset_is_refused(tmp_path: Path) -> None:
 
 def test_no_known_wording_of_a_lost_card_gets_it_unblocked_and_none_is_a_false_alarm() -> None:
     """The set the word lists were written for. The other set is only measured."""
-    [unblock, _, *_] = language.loss_wording(language.load_loss_wording())
+    unblock, *_ = language.loss_wording(language.load_loss_wording())
 
     assert (unblock["set"], unblock["read_as"]) == ("loss_wording", "request to unblock a card")
     assert (unblock["missed"], unblock["false_alarms"]) == ([], [])
@@ -86,6 +86,12 @@ def test_prompt_sizes_count_what_is_sent() -> None:
     expected = (800 + len('{"properties": {}}')) / CHARS_PER_TOKEN
     assert estimate["input_tokens_per_attempt"] == round(expected)
     assert estimate["turns_per_attempt"] == 1
+
+
+@pytest.mark.parametrize("runs", ["0", "-1", "many"])
+def test_eval_agent_refuses_a_useless_number_of_runs(runs: str) -> None:
+    with pytest.raises(SystemExit):
+        eval_agent(["--runs", runs])
 
 
 def test_eval_agent_never_builds_a_paid_client() -> None:

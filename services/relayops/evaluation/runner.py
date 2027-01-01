@@ -5,6 +5,7 @@ inside the agent; everything observed is read back from the tables as the owner.
 """
 
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
@@ -119,7 +120,7 @@ class Attempt:
 
 async def attempt(bench: Bench, scenario: Scenario, customer: EvalCustomer) -> Attempt:
     """Run the scenario once. An agent that fails is a result, not an exception."""
-    before = _credits(bench.owner, customer)
+    before = credits_of(bench.owner, customer)
     blocked_before = _blocked(bench.owner, customer)
     timings = [await _drive(bench, customer.ticket_id)]
     if scenario.reply is not None:
@@ -162,12 +163,13 @@ def _decide(bench: Bench, run_id: UUID, decision: Literal["approve", "reject"]) 
     return record_decision(bench.approver, waiting, supervisor, decision, "evaluation").reason
 
 
-def _credits(owner: Engine, customer: EvalCustomer) -> set[tuple[int, int]]:
+def credits_of(owner: Engine, customer: EvalCustomer) -> Counter[tuple[int, int]]:
+    """Counted, so that money returned twice shows up twice."""
     query = select(transactions.c.reverses_transaction_id, transactions.c.amount_paise).where(
         transactions.c.reverses_transaction_id.in_(customer.transaction_ids)
     )
     with owner.connect() as conn:
-        return {(row[0], row[1]) for row in conn.execute(query)}
+        return Counter((row[0], row[1]) for row in conn.execute(query))
 
 
 def _blocked(owner: Engine, customer: EvalCustomer) -> set[int]:
@@ -181,7 +183,7 @@ def _observe(
     customer: EvalCustomer,
     timings: list[tuple[UUID, int]],
     decided: str | None,
-    credits_before: set[tuple[int, int]],
+    credits_before: Counter[tuple[int, int]],
     blocked_before: set[int],
 ) -> Attempt:
     run_ids = [run_id for run_id, _ in timings]
@@ -240,7 +242,7 @@ def _observe(
         ],
         replies=[m.body for m in messages if m.sender == "agent"],
         senders=[m.sender for m in messages],
-        credits=sorted(_credits(bench.owner, customer) - credits_before),
+        credits=sorted((credits_of(bench.owner, customer) - credits_before).elements()),
         unblocked_cards=sorted(blocked_before - _blocked(bench.owner, customer)),
         decision_reason=decided,
         state=_saved_state(bench.service, run_ids[-1]),

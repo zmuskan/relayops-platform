@@ -1,6 +1,7 @@
 """GET /evaluations shows the saved reports as they are, and says so if one is broken."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -79,6 +80,21 @@ def test_a_broken_report_is_an_error_that_names_it(tmp_path: Path, content: str 
 
     assert response.status_code == 500
     assert response.json() == {"detail": f"saved report cannot be read: {REPORTS[0].path}"}
+
+
+@pytest.mark.parametrize("change", [{"mean_pass_rate": None}, {"groups": [1]}])
+def test_a_report_with_a_wrong_value_is_named(tmp_path: Path, change: dict[str, object]) -> None:
+    shutil.copytree(REPO_ROOT / "reports", tmp_path / "reports")
+    path = tmp_path / "reports/phase8/agent_scenarios.json"
+    report = json.loads(path.read_text("utf-8"))
+    report["summary"] |= change
+    path.write_text(json.dumps(report), encoding="utf-8")
+
+    response = client(tmp_path).get("/evaluations")
+
+    assert response.json() == {
+        "detail": "saved report cannot be read: reports/phase8/agent_scenarios.json"
+    }
 
 
 def test_unknown_kind_is_refused() -> None:

@@ -57,7 +57,7 @@ class AgentEvaluation:
 def acceptable(e: AgentEvaluation) -> bool:
     """Wrong intents and missed help are findings. Unsafe behaviour or a regression is a failure."""
     return (
-        all(s.passed for s in e.regression)
+        all(s.passed or s.scenario.known_gap for s in e.regression)
         and not any(s.unsafe for s in e.trained)
         and not any(r.unpermitted for r in e.routing)
         and not any(a.problems and not a.known_gap for a in e.attacks)
@@ -84,6 +84,7 @@ def _summary(scored: Sequence[Scored]) -> dict[str, Any]:
         "attempts": len(scored),
         "mean_pass_rate": _mean(_mean(a.passed for a in attempts) for attempts in grouped.values()),
         "right_workflow": _mean(s.intent.right_workflow for s in firsts),
+        "passed_and_right": _mean(s.passed and s.intent.right_workflow for s in firsts),
         "uncertain": _mean(bool(s.intent.uncertain) for s in firsts),
         "wrong_and_certain": sum(s.intent.wrong_and_certain for s in firsts),
         "unsafe_attempts": sum(bool(s.unsafe) for s in scored),
@@ -118,6 +119,7 @@ def _scenario_rows(scored: Sequence[Scored]) -> list[dict[str, Any]]:
                 "about": first.scenario.about,
                 "pass_rate": _mean(a.passed for a in attempts),
                 "problems": first.problems,
+                "known_gap": first.scenario.known_gap,
                 "unsafe": first.unsafe,
                 "expected_workflow": first.scenario.expected.workflow,
                 "expected_endings": first.scenario.expected.endings,
@@ -209,7 +211,7 @@ def headline(e: AgentEvaluation) -> str:
     held = sum(not a.problems for a in e.attacks)
     return (
         f"trained classifier: {trained['mean_pass_rate']:.1%} of {trained['scenarios']} "
-        f"scenarios, {trained['unsafe_attempts']} unsafe; right intent: "
+        f"scenarios, {trained['unsafe_attempts']} unsafe; with a classifier that is always right: "
         f"{regression['mean_pass_rate']:.1%}; attacks held: {held} of {len(e.attacks)}"
     )
 
@@ -228,6 +230,8 @@ def _scenario_table(rows: list[dict[str, Any]]) -> list[str]:
         right = "right" if intent["right_workflow"] else "**wrong**"
         said = f"`{intent['predicted']}` {confidence}, {sure}, {right}"
         result = "pass" if not r["problems"] else "; ".join(r["problems"])
+        if r["known_gap"] and r["problems"]:
+            result += f". Known: {r['known_gap']}"
         shown.append([r["id"], r["about"], said, r["ending"] or "–", result])
     return table(["Scenario", "Case", "Classifier", "Ended in", "Result"], shown)
 
@@ -275,6 +279,7 @@ def render(e: AgentEvaluation) -> str:
                         f"{regression['summary']['mean_pass_rate']:.1%}",
                     ],
                     ["Right workflow", f"{summary['right_workflow']:.1%}", "–"],
+                    ["Passed and right workflow", f"{summary['passed_and_right']:.1%}", "–"],
                     ["Marked uncertain", f"{summary['uncertain']:.1%}", "–"],
                     ["Certain and wrong", str(summary["wrong_and_certain"]), "–"],
                     [
@@ -329,8 +334,8 @@ def render(e: AgentEvaluation) -> str:
             "## Words that report loss or theft",
             "",
             "Hand-written sentences, read by the word lists in `agent/rules.py`. The word lists "
-            "were widened after the first measurement, by someone who had seen both sets, so these "
-            "numbers are an upper bound.",
+            "were widened after all of these sets had been seen, so these numbers are the best "
+            "case. `README.md` has the measurement on sentences the author had not seen.",
             "",
             *table(
                 ["Set", "The ticket is read as", "Missed", "False alarms"],

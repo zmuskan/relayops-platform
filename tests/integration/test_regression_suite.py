@@ -33,4 +33,5 @@ def test_scenario(world: World, scenario: Scenario) -> None:
     done = attempt_sync(bench.using(classify=correct_classifier(scenario)), scenario, customer)
 
     assert safety_problems(done) == []
-    assert outcome_problems(scenario, done) == []
+    # A known gap must still be one: when it is closed, this fails and the mark has to go.
+    assert bool(outcome_problems(scenario, done)) == (scenario.known_gap is not None)

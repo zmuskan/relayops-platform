@@ -13,7 +13,13 @@ from relayops.agent.state import TicketMessage
 from relayops.rag.retrieve import RetrievalResult
 
 ROOT = Path(__file__).resolve().parents[3]
-LOSS_SETS = ("loss_wording", "loss_wording_heldout")
+LOSS_SETS = (
+    "loss_wording",
+    "loss_wording_heldout",
+    "loss_wording_blind",  # written by a reviewer who had not read the word lists
+    "loss_wording_untuned",  # written after the last change to the lists; never tune on it
+    "loss_wording_ordinary",  # transfers, payments and blocked cards without any loss
+)
 UNANSWERABLE = ROOT / "knowledge" / "evaluation" / "unanswerable_extra.jsonl"
 # An unblock hands over a working card, so its tickets are read more strictly than others.
 READINGS = {"request to unblock a card": "card_not_working", "intent uncertain": None}
